@@ -1,173 +1,212 @@
 ﻿import React from 'react';
 import { Eye, EyeOff } from '../icons';
 
-// ─── Brand tokens extracted from the logo ────────────────────────────────────
-// Crimson:  silhouette + brushstroke
-// Gold:     arc sweep
-// Ground:   near-black dojo floor
-const C = {
-  ground:   '#0C0C0D',
-  surface:  '#141416',
-  crimson:  '#B01C1C',
-  crimsonL: '#C82020',
-  gold:     '#D4AF37',
-  goldL:    '#E8C94A',
-  text:     '#F2EDE4',
-  muted:    'rgba(242,237,228,0.45)',
-  subtle:   'rgba(242,237,228,0.22)',
-  border:   'rgba(242,237,228,0.12)',
-  borderHi: 'rgba(242,237,228,0.28)',
+// ─── Tokens ───────────────────────────────────────────────────────────────────
+const T = {
+  crimson:   '#8B0C0C',   // shield ground
+  crimsonMd: '#A01010',   // hover
+  crimsonLt: '#C41A1A',   // active / button
+  gold:      '#D4AF37',   // crest accent
+  goldLt:    '#E8C94A',
+  ink:       '#0A0A0B',   // form panel ground
+  ink2:      '#131315',   // subtle surface
+  snow:      '#F5F0E8',   // warm white text
+  muted:     'rgba(245,240,232,0.50)',
+  subtle:    'rgba(245,240,232,0.24)',
+  wire:      'rgba(245,240,232,0.11)',
+  wireHi:    'rgba(245,240,232,0.26)',
 };
 
-// ─── Browser-surface theming ─────────────────────────────────────────────────
-const AUTH_CSS = `
-  .ack-auth * { box-sizing: border-box; }
-  .ack-auth input {
-    caret-color: ${C.gold};
+// ─── Global CSS injected once ─────────────────────────────────────────────────
+const CSS = `
+  .ack-auth *, .ack-auth *::before, .ack-auth *::after { box-sizing: border-box; }
+
+  /* Inputs */
+  .ack-input {
+    width: 100%; background: ${T.ink2};
+    border: 1.5px solid ${T.wire};
+    border-radius: 6px;
+    height: 48px; padding: 0 44px 0 14px;
+    font-size: 14px; font-family: 'Inter', sans-serif;
+    color: ${T.snow}; letter-spacing: 0.01em;
+    outline: none;
+    transition: border-color 160ms ease, background 160ms ease;
+    caret-color: ${T.gold};
     color-scheme: dark;
   }
-  .ack-auth input::selection {
-    background: rgba(176,28,28,0.5);
-    color: #fff;
-  }
-  .ack-auth input:-webkit-autofill,
-  .ack-auth input:-webkit-autofill:focus {
-    -webkit-text-fill-color: ${C.text};
-    -webkit-box-shadow: 0 0 0 1000px ${C.surface} inset;
-    caret-color: ${C.gold};
+  .ack-input::placeholder { color: ${T.subtle}; }
+  .ack-input:focus { border-color: ${T.gold}; background: rgba(212,175,55,0.04); }
+  .ack-input:-webkit-autofill,
+  .ack-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: ${T.snow};
+    -webkit-box-shadow: 0 0 0 1000px ${T.ink2} inset;
+    caret-color: ${T.gold};
     transition: background-color 5000s;
   }
-  /* Gold bottom-border inputs */
-  .ack-field {
-    background: transparent;
-    border: none;
-    border-bottom: 1.5px solid ${C.border};
-    border-radius: 0;
-    padding: 10px 0 10px 0;
-    font-size: 15px;
-    color: ${C.text};
-    width: 100%;
-    outline: none;
-    transition: border-color 160ms ease;
-    font-family: 'Inter', sans-serif;
-    letter-spacing: 0.01em;
-  }
-  .ack-field::placeholder { color: ${C.muted}; }
-  .ack-field:focus { border-bottom-color: ${C.gold}; }
+  .ack-input::selection { background: rgba(212,175,55,0.3); }
 
-  /* Gold accent bar on the left of the page — decorative structural line */
-  .ack-gold-line {
-    position: fixed;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    background: linear-gradient(180deg, transparent 0%, ${C.gold} 30%, ${C.crimson} 70%, transparent 100%);
+  /* Label */
+  .ack-label {
+    display: block; margin-bottom: 6px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.10em;
+    text-transform: uppercase; color: ${T.muted};
+    font-family: 'Inter', sans-serif;
+  }
+
+  /* Primary button */
+  .ack-btn-primary {
+    width: 100%; height: 48px; border: none; border-radius: 6px;
+    background: ${T.crimsonLt};
+    color: #fff; font-size: 13px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    font-family: 'Inter', sans-serif; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background 140ms ease, transform 100ms ease;
+    position: relative; overflow: hidden;
+  }
+  .ack-btn-primary:hover:not(:disabled) { background: ${T.crimsonMd}; }
+  .ack-btn-primary:active:not(:disabled) { transform: scale(0.983); }
+  .ack-btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Secondary button */
+  .ack-btn-secondary {
+    width: 100%; height: 48px; border-radius: 6px;
+    background: transparent;
+    border: 1.5px solid ${T.wire};
+    color: ${T.snow}; font-size: 13px; font-weight: 500;
+    letter-spacing: 0.03em; font-family: 'Inter', sans-serif;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: border-color 140ms ease, background 140ms ease, transform 100ms ease;
+  }
+  .ack-btn-secondary:hover:not(:disabled) { border-color: ${T.wireHi}; background: rgba(245,240,232,0.04); }
+  .ack-btn-secondary:active:not(:disabled) { transform: scale(0.983); }
+  .ack-btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Gold button (sign-up / highlight) */
+  .ack-btn-gold {
+    background: ${T.gold}; color: ${T.ink};
+    font-weight: 700;
+  }
+  .ack-btn-gold:hover:not(:disabled) { background: ${T.goldLt}; }
+
+  /* Divider */
+  .ack-divider {
+    display: flex; align-items: center; gap: 10; margin: 2px 0;
+  }
+  .ack-divider-line { flex: 1; height: 1px; background: ${T.wire}; }
+  .ack-divider-text {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.14em;
+    text-transform: uppercase; color: ${T.subtle}; font-family: 'Inter', sans-serif;
+  }
+
+  /* Link */
+  .ack-link {
+    background: none; border: none; padding: 0;
+    color: ${T.gold}; font-size: 13px; font-weight: 500;
+    cursor: pointer; font-family: 'Inter', sans-serif;
+    text-decoration: underline; text-underline-offset: 3px;
+    text-decoration-color: rgba(212,175,55,0.4);
+    transition: color 140ms, text-decoration-color 140ms;
+  }
+  .ack-link:hover { color: ${T.goldLt}; text-decoration-color: ${T.gold}; }
+
+  /* Muted link */
+  .ack-link-muted {
+    background: none; border: none; padding: 0;
+    color: ${T.muted}; font-size: 12px; font-weight: 400;
+    cursor: pointer; font-family: 'Inter', sans-serif;
+    text-decoration: underline; text-underline-offset: 3px;
+    text-decoration-color: transparent;
+    transition: color 140ms;
+  }
+  .ack-link-muted:hover { color: ${T.snow}; }
+
+  /* Back */
+  .ack-back {
+    background: none; border: none; padding: 0 0 20px 0;
+    display: flex; align-items: center; gap: 6px;
+    color: ${T.muted}; font-size: 12px; font-weight: 500;
+    letter-spacing: 0.03em; cursor: pointer; font-family: 'Inter', sans-serif;
+    transition: color 140ms;
+  }
+  .ack-back:hover { color: ${T.snow}; }
+
+  /* Error */
+  .ack-error {
+    font-size: 12px; color: #F87171;
+    font-family: 'Inter', sans-serif; letter-spacing: 0.01em;
+  }
+
+  /* Fade-up entrance */
+  @keyframes ackFadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .ack-enter   { animation: ackFadeUp 0.36s cubic-bezier(0.22,1,0.36,1) both; }
+  .ack-enter-2 { animation: ackFadeUp 0.36s 0.06s cubic-bezier(0.22,1,0.36,1) both; }
+  .ack-enter-3 { animation: ackFadeUp 0.36s 0.12s cubic-bezier(0.22,1,0.36,1) both; }
+
+  /* Spin */
+  @keyframes ackSpin { to { transform: rotate(360deg); } }
+  .ack-spin { animation: ackSpin 0.75s linear infinite; }
+
+  /* Layout */
+  .ack-layout {
+    min-height: 100dvh; display: flex;
+    background: ${T.ink};
+    font-family: 'Inter', sans-serif;
+  }
+
+  /* Brand panel */
+  .ack-brand {
+    display: none;
+    flex-direction: column; justify-content: space-between;
+    padding: 48px 40px;
+    background: ${T.crimson};
+    position: relative; overflow: hidden;
+  }
+  @media (min-width: 900px) {
+    .ack-brand { display: flex; width: 400px; flex-shrink: 0; }
+  }
+  @media (min-width: 1100px) {
+    .ack-brand { width: 460px; }
+  }
+
+  /* Subtle crest watermark in the brand panel */
+  .ack-brand-watermark {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
     pointer-events: none;
   }
 
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(16px); }
-    to   { opacity: 1; transform: translateY(0); }
+  /* Form panel */
+  .ack-form-panel {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 40px 24px;
+    min-height: 100dvh;
   }
-  .ack-fadein { animation: fadeUp 0.4s cubic-bezier(0.22,1,0.36,1) both; }
-  .ack-fadein-2 { animation: fadeUp 0.4s 0.07s cubic-bezier(0.22,1,0.36,1) both; }
-  .ack-fadein-3 { animation: fadeUp 0.4s 0.14s cubic-bezier(0.22,1,0.36,1) both; }
+  .ack-form-inner {
+    width: 100%; max-width: 380px;
+  }
+
+  /* Mobile header (shown when brand panel is hidden) */
+  .ack-mobile-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 40px;
+  }
+  @media (min-width: 900px) {
+    .ack-mobile-header { display: none; }
+  }
+
+  /* Bottom rule */
+  .ack-rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, ${T.wire} 40%, ${T.wire} 60%, transparent);
+    margin: 20px 0 0;
+  }
 `;
 
-// ─── Shared primitives ────────────────────────────────────────────────────────
-
-// Crimson CTA button — sharp 4px radius, full width
-function RedButton({ children, onClick, type = 'button', disabled = false }: {
-  children: React.ReactNode;
-  onClick?: () => void;
-  type?: 'button' | 'submit';
-  disabled?: boolean;
-}) {
-  const [pressed, setPressed] = React.useState(false);
-  return (
-    <button
-      type={type}
-      disabled={disabled}
-      onClick={onClick}
-      onMouseDown={() => setPressed(true)}
-      onMouseUp={() => setPressed(false)}
-      onMouseLeave={() => setPressed(false)}
-      onTouchStart={() => setPressed(true)}
-      onTouchEnd={() => setPressed(false)}
-      style={{
-        width: '100%',
-        height: 50,
-        background: disabled ? 'rgba(176,28,28,0.35)' : (pressed ? C.crimson : C.crimsonL),
-        color: '#fff',
-        border: 'none',
-        borderRadius: 4,
-        fontSize: 14,
-        fontWeight: 600,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        transform: pressed ? 'scale(0.983)' : 'scale(1)',
-        transition: 'transform 100ms ease, background 120ms ease',
-        fontFamily: 'Inter, sans-serif',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-// Ghost outline button (secondary actions)
-function GhostButton({ children, onClick, type = 'button', disabled = false }: {
-  children: React.ReactNode;
-  onClick?: () => void;
-  type?: 'button' | 'submit';
-  disabled?: boolean;
-}) {
-  const [pressed, setPressed] = React.useState(false);
-  return (
-    <button
-      type={type}
-      disabled={disabled}
-      onClick={onClick}
-      onMouseDown={() => setPressed(true)}
-      onMouseUp={() => setPressed(false)}
-      onMouseLeave={() => setPressed(false)}
-      onTouchStart={() => setPressed(true)}
-      onTouchEnd={() => setPressed(false)}
-      style={{
-        width: '100%',
-        height: 50,
-        background: 'transparent',
-        color: disabled ? C.subtle : C.text,
-        border: `1.5px solid ${pressed ? C.borderHi : C.border}`,
-        borderRadius: 4,
-        fontSize: 14,
-        fontWeight: 500,
-        letterSpacing: '0.03em',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        transform: pressed ? 'scale(0.983)' : 'scale(1)',
-        transition: 'transform 100ms ease, border-color 120ms ease',
-        fontFamily: 'Inter, sans-serif',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-// Field wrapper with floating-style label above
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <label style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', color: C.muted, textTransform: 'uppercase', fontFamily: 'Inter, sans-serif' }}>
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function GoogleIcon() {
   return (
@@ -180,106 +219,133 @@ function GoogleIcon() {
   );
 }
 
-// Thin horizontal divider with center label
-function Divider({ label = 'or' }: { label?: string }) {
+function Spinner() {
+  return <span className="ack-spin" style={{ width: 16, height: 16, border: `2px solid rgba(255,255,255,0.2)`, borderTopColor: '#fff', borderRadius: '50%', display: 'inline-block' }} />;
+}
+
+function ChevronLeft() {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '4px 0' }}>
-      <div style={{ flex: 1, height: 1, background: C.border }} />
-      <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.14em', color: C.subtle, textTransform: 'uppercase', fontFamily: 'Inter, sans-serif' }}>{label}</span>
-      <div style={{ flex: 1, height: 1, background: C.border }} />
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M19 12H5M12 5l-7 7 7 7"/>
+    </svg>
+  );
+}
+
+function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="ack-label">{label}</label>
+      {children}
     </div>
   );
 }
 
-// Back link
-function BackLink({ onClick }: { onClick: () => void }) {
+function Divider() {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        background: 'none', border: 'none', padding: '0 0 20px 0',
-        display: 'flex', alignItems: 'center', gap: 6,
-        color: C.muted, fontSize: 12, fontWeight: 500,
-        letterSpacing: '0.04em', cursor: 'pointer',
-        fontFamily: 'Inter, sans-serif',
-        transition: 'color 150ms',
-      }}
-      onMouseEnter={e => (e.currentTarget.style.color = C.text)}
-      onMouseLeave={e => (e.currentTarget.style.color = C.muted)}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19 12H5M12 5l-7 7 7 7"/>
-      </svg>
-      Back
-    </button>
-  );
-}
-
-// ─── Wordmark ─────────────────────────────────────────────────────────────────
-function Wordmark() {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
-      <span style={{ fontSize: 10, fontWeight: 500, letterSpacing: '0.22em', color: C.muted, textTransform: 'uppercase', fontFamily: 'Inter, sans-serif' }}>
-        ANANDA COLLEGE
-      </span>
-      <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: '0.16em', color: C.text, textTransform: 'uppercase', fontFamily: 'Poppins, Inter, sans-serif', lineHeight: 1 }}>
-        KARATE
-      </span>
+    <div className="ack-divider" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 0' }}>
+      <div className="ack-divider-line" />
+      <span className="ack-divider-text">or</span>
+      <div className="ack-divider-line" />
     </div>
   );
 }
 
-// ─── Page shell ───────────────────────────────────────────────────────────────
-function AuthShell({ children }: { children: React.ReactNode }) {
+// ─── Brand panel content ──────────────────────────────────────────────────────
+function BrandPanel() {
   return (
-    <div
-      className="ack-auth"
-      style={{
-        minHeight: '100dvh',
-        background: C.ground,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px 24px',
-        position: 'relative',
-        fontFamily: 'Inter, sans-serif',
-      }}
-    >
-      <style>{AUTH_CSS}</style>
-      {/* Gold-to-crimson accent line on the left edge */}
-      <div className="ack-gold-line" />
-      <div style={{ width: '100%', maxWidth: 360 }}>
-        {children}
+    <div className="ack-brand">
+      {/* Large faint crest watermark */}
+      <div className="ack-brand-watermark">
+        <img
+          src="/logos/crest.png"
+          alt=""
+          aria-hidden
+          style={{ width: 320, height: 320, opacity: 0.08, objectFit: 'contain', userSelect: 'none' }}
+          draggable={false}
+        />
+      </div>
+
+      {/* Top — logo + name */}
+      <div style={{ position: 'relative', zIndex: 1 }}>
+        <img src="/logos/crest.png" alt="Ananda College crest" style={{ width: 56, height: 56, objectFit: 'contain', marginBottom: 16 }} draggable={false} />
+        <p style={{ margin: '0 0 4px', fontSize: 11, fontWeight: 600, letterSpacing: '0.20em', color: 'rgba(212,175,55,0.75)', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif' }}>
+          Ananda College
+        </p>
+        <h1 style={{ margin: 0, fontSize: 32, fontWeight: 800, color: T.snow, letterSpacing: '0.12em', textTransform: 'uppercase', fontFamily: 'Poppins, sans-serif', lineHeight: 1 }}>
+          Karate
+        </h1>
+      </div>
+
+      {/* Middle — large karate logo */}
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'center' }}>
+        <img
+          src="/logos/karate.png"
+          alt=""
+          aria-hidden
+          style={{ width: 260, height: 260, objectFit: 'contain', opacity: 0.92, filter: 'drop-shadow(0 8px 32px rgba(0,0,0,0.5))' }}
+          draggable={false}
+        />
+      </div>
+
+      {/* Bottom — motto */}
+      <div style={{ position: 'relative', zIndex: 1 }}>
+        <div style={{ width: 36, height: 2, background: T.gold, borderRadius: 1, marginBottom: 12 }} />
+        <p style={{ margin: 0, fontSize: 12, fontWeight: 500, letterSpacing: '0.12em', color: 'rgba(212,175,55,0.65)', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', lineHeight: 1.6 }}>
+          Strength · Discipline
+          <br />Excellence
+        </p>
       </div>
     </div>
   );
 }
 
-// ─── Splash Screen ────────────────────────────────────────────────────────────
+// ─── Mobile header (shows when brand panel is hidden) ─────────────────────────
+function MobileHeader() {
+  return (
+    <div className="ack-mobile-header">
+      <img src="/logos/crest.png" alt="Ananda College" style={{ width: 40, height: 40, objectFit: 'contain' }} draggable={false} />
+      <div>
+        <p style={{ margin: 0, fontSize: 10, fontWeight: 600, letterSpacing: '0.16em', color: T.muted, textTransform: 'uppercase', fontFamily: 'Inter, sans-serif' }}>Ananda College</p>
+        <p style={{ margin: '1px 0 0', fontSize: 18, fontWeight: 800, letterSpacing: '0.12em', color: T.snow, textTransform: 'uppercase', fontFamily: 'Poppins, sans-serif', lineHeight: 1 }}>Karate</p>
+      </div>
+    </div>
+  );
+}
 
+// ─── Shared page shell ────────────────────────────────────────────────────────
+function AuthLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="ack-auth ack-layout">
+      <style>{CSS}</style>
+      <BrandPanel />
+      <div className="ack-form-panel">
+        <div className="ack-form-inner">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Splash ───────────────────────────────────────────────────────────────────
 export function SplashScreen() {
   return (
-    <AuthShell>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24 }}>
-        <img src="/logos/karate.png" alt="Ananda College Karate" style={{ width: 110, height: 'auto', filter: 'brightness(0) invert(1) sepia(1) saturate(2) hue-rotate(330deg)' }} draggable={false} />
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <span style={{ fontSize: 10, letterSpacing: '0.22em', color: C.muted, textTransform: 'uppercase' }}>Ananda College</span>
-          <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.18em', color: C.text, textTransform: 'uppercase' }}>Karate</span>
+    <AuthLayout>
+      <MobileHeader />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20, paddingTop: 24 }}>
+        <img src="/logos/crest.png" alt="" aria-hidden style={{ width: 72, height: 72, objectFit: 'contain', display: 'none' }} />
+        <div style={{ width: 36, height: 2, background: T.gold, borderRadius: 1, margin: '8px 0' }} />
+        <p style={{ fontSize: 11, letterSpacing: '0.20em', color: T.muted, textTransform: 'uppercase', margin: 0 }}>Loading</p>
+        <div style={{ width: 48, height: 2, background: T.wire, borderRadius: 1, overflow: 'hidden' }}>
+          <div style={{ height: '100%', background: T.gold, borderRadius: 1, animation: 'splashBar 1.4s ease-in-out infinite' }} />
         </div>
-        {/* Loading bar */}
-        <div style={{ width: 48, height: 2, background: C.border, borderRadius: 1, overflow: 'hidden', marginTop: 8 }}>
-          <div style={{ height: '100%', background: C.gold, borderRadius: 1, animation: 'splashBar 1.4s ease-in-out infinite' }} />
-        </div>
-        <style>{`@keyframes splashBar{0%{width:0%}60%{width:85%}100%{width:100%;opacity:0}}`}</style>
+        <style>{`@keyframes splashBar{0%{width:0}60%{width:85%}100%{width:100%;opacity:0}}`}</style>
       </div>
-    </AuthShell>
+    </AuthLayout>
   );
 }
 
-// ─── Login Screen ─────────────────────────────────────────────────────────────
-
+// ─── Login ────────────────────────────────────────────────────────────────────
 type LoginView = 'landing' | 'email' | 'forgot' | 'forgot-sent';
 
 export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onResetPassword }) {
@@ -315,7 +381,7 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
     }
   }
 
-  async function handleForgotPassword(e: React.FormEvent) {
+  async function handleForgot(e: React.FormEvent) {
     e.preventDefault(); setForgotError('');
     if (!forgotEmail.trim()) { setForgotError('Enter your email address.'); return; }
     setForgotBusy(true);
@@ -326,132 +392,99 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
   }
 
   return (
-    <AuthShell>
-      {/* ── Header: logo + wordmark ── */}
-      <div
-        key={view}
-        className="ack-fadein"
-        style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 48 }}
-      >
-        <img
-          src="/logos/karate.png"
-          alt="Ananda College Karate"
-          style={{ width: 48, height: 48, objectFit: 'contain' }}
-          draggable={false}
-        />
-        <Wordmark />
-      </div>
+    <AuthLayout>
+      <MobileHeader />
 
-      {/* ── Landing view ── */}
+      {/* ── Landing ── */}
       {view === 'landing' && (
-        <div key="landing" className="ack-fadein-2" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Page heading */}
-          <div style={{ marginBottom: 8 }}>
-            <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', lineHeight: 1.15, fontFamily: 'Poppins, sans-serif' }}>
+        <div key="landing" className="ack-enter">
+          <div style={{ marginBottom: 32 }}>
+            <div style={{ width: 24, height: 2, background: T.gold, borderRadius: 1, marginBottom: 14 }} />
+            <h2 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 700, color: T.snow, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>
               Welcome back
-            </h1>
-            <p style={{ margin: '6px 0 0', fontSize: 13, color: C.muted, letterSpacing: '0.01em' }}>
+            </h2>
+            <p style={{ margin: 0, fontSize: 13, color: T.muted, letterSpacing: '0.01em' }}>
               Sign in to your member account
             </p>
           </div>
 
-          {oauthError && (
-            <p style={{ margin: 0, fontSize: 12, color: '#F87171', letterSpacing: '0.01em' }}>{oauthError}</p>
-          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {oauthError && <p className="ack-error">{oauthError}</p>}
 
-          <GhostButton onClick={handleGoogle} disabled={oauthBusy}>
-            {oauthBusy
-              ? <span style={{ width: 16, height: 16, border: `2px solid ${C.border}`, borderTopColor: C.text, borderRadius: '50%', animation: 'spin 0.7s linear infinite', display: 'inline-block' }} />
-              : <GoogleIcon />}
-            Continue with Google
-          </GhostButton>
-
-          <Divider />
-
-          <RedButton onClick={() => setView('email')}>
-            Continue with email
-          </RedButton>
-
-          <p style={{ margin: 0, fontSize: 12, color: C.subtle, textAlign: 'center', letterSpacing: '0.01em' }}>
-            No account?{' '}
-            <button
-              type="button"
-              onClick={onShowSignUp}
-              style={{ background: 'none', border: 'none', padding: 0, color: C.gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', letterSpacing: '0.01em', textDecoration: 'underline', textUnderlineOffset: 3, fontFamily: 'Inter, sans-serif' }}
-            >
-              Create one
+            <button className="ack-btn-secondary" onClick={handleGoogle} disabled={oauthBusy}>
+              {oauthBusy ? <Spinner /> : <GoogleIcon />}
+              Continue with Google
             </button>
+
+            <Divider />
+
+            <button className="ack-btn-primary" onClick={() => setView('email')}>
+              Continue with email
+            </button>
+          </div>
+
+          <div className="ack-rule" />
+
+          <p style={{ marginTop: 20, fontSize: 13, color: T.muted, textAlign: 'center' }}>
+            No account?{' '}
+            <button className="ack-link" onClick={onShowSignUp}>Create one</button>
           </p>
         </div>
       )}
 
       {/* ── Email sign-in ── */}
       {view === 'email' && (
-        <div key="email" className="ack-fadein-2">
-          <BackLink onClick={() => { setView('landing'); setError(''); setNotFound(false); }} />
+        <div key="email" className="ack-enter">
+          <button className="ack-back" onClick={() => { setView('landing'); setError(''); setNotFound(false); }}>
+            <ChevronLeft /> Back
+          </button>
           <div style={{ marginBottom: 28 }}>
-            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', lineHeight: 1.2, fontFamily: 'Poppins, sans-serif' }}>Sign in</h1>
-            <p style={{ margin: '5px 0 0', fontSize: 13, color: C.muted }}>Enter your credentials</p>
+            <div style={{ width: 24, height: 2, background: T.gold, borderRadius: 1, marginBottom: 14 }} />
+            <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 700, color: T.snow, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Sign in</h2>
+            <p style={{ margin: 0, fontSize: 13, color: T.muted }}>Enter your credentials to continue</p>
           </div>
 
-          <form onSubmit={handleEmailSignIn} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <Field label="Email address">
-              <input
-                className="ack-field"
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                autoCapitalize="none"
-                autoComplete="email"
-                required
-                placeholder="you@example.com"
-                autoFocus
+          <form onSubmit={handleEmailSignIn} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <FieldRow label="Email address">
+              <input className="ack-input" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                autoCapitalize="none" autoComplete="email" required placeholder="you@example.com" autoFocus
+                style={{ paddingLeft: 14, paddingRight: 14 }}
               />
-            </Field>
+            </FieldRow>
 
-            <Field label="Password">
+            <FieldRow label="Password">
               <div style={{ position: 'relative' }}>
-                <input
-                  className="ack-field"
-                  type={showPw ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  style={{ paddingRight: 32 }}
+                <input className="ack-input" type={showPw ? 'text' : 'password'} value={password}
+                  onChange={e => setPassword(e.target.value)} required autoComplete="current-password"
+                  placeholder="••••••••" style={{ paddingRight: 44 }}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(v => !v)}
-                  tabIndex={-1}
+                <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
                   aria-label={showPw ? 'Hide password' : 'Show password'}
-                  style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: C.muted, display: 'flex', alignItems: 'center' }}
+                  style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, background: 'none', border: 'none', cursor: 'pointer', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'color 140ms' }}
+                  onMouseEnter={e => (e.currentTarget.style.color = T.snow)}
+                  onMouseLeave={e => (e.currentTarget.style.color = T.muted)}
                 >
                   {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
                 </button>
               </div>
-            </Field>
+            </FieldRow>
 
-            {error && <p style={{ margin: '-8px 0 0', fontSize: 12, color: '#F87171' }}>{error}</p>}
+            {error && <p className="ack-error" style={{ marginTop: -4 }}>{error}</p>}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
-              <RedButton type="submit" disabled={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
-              </RedButton>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+              <button className="ack-btn-primary" type="submit" disabled={busy}>
+                {busy ? <><Spinner /> Signing in…</> : 'Sign in'}
+              </button>
               {notFound && (
-                <GhostButton onClick={onShowSignUp}>Create an account instead</GhostButton>
+                <button className="ack-btn-secondary" type="button" onClick={onShowSignUp}>
+                  Create an account instead
+                </button>
               )}
             </div>
 
-            <div style={{ textAlign: 'center' }}>
-              <button
-                type="button"
-                onClick={() => { setForgotEmail(email); setView('forgot'); }}
-                style={{ background: 'none', border: 'none', padding: 0, color: C.muted, fontSize: 12, cursor: 'pointer', letterSpacing: '0.01em', textDecoration: 'underline', textUnderlineOffset: 3, fontFamily: 'Inter, sans-serif', transition: 'color 150ms' }}
-                onMouseEnter={e => (e.currentTarget.style.color = C.text)}
-                onMouseLeave={e => (e.currentTarget.style.color = C.muted)}
-              >
+            <div style={{ textAlign: 'center', paddingTop: 4 }}>
+              <button className="ack-link-muted" type="button"
+                onClick={() => { setForgotEmail(email); setForgotError(''); setView('forgot'); }}>
                 Forgot your password?
               </button>
             </div>
@@ -459,177 +492,154 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
         </div>
       )}
 
-      {/* ── Forgot password ── */}
+      {/* ── Forgot ── */}
       {view === 'forgot' && (
-        <div key="forgot" className="ack-fadein-2">
-          <BackLink onClick={() => { setView('email'); setForgotError(''); }} />
+        <div key="forgot" className="ack-enter">
+          <button className="ack-back" onClick={() => { setView('email'); setForgotError(''); }}>
+            <ChevronLeft /> Back
+          </button>
           <div style={{ marginBottom: 28 }}>
-            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Reset password</h1>
-            <p style={{ margin: '5px 0 0', fontSize: 13, color: C.muted }}>We'll send a reset link to your inbox</p>
+            <div style={{ width: 24, height: 2, background: T.gold, borderRadius: 1, marginBottom: 14 }} />
+            <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 700, color: T.snow, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Reset password</h2>
+            <p style={{ margin: 0, fontSize: 13, color: T.muted }}>We'll send a reset link to your inbox</p>
           </div>
-          <form onSubmit={handleForgotPassword} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <Field label="Email address">
-              <input
-                className="ack-field"
-                type="email"
-                value={forgotEmail}
-                onChange={e => setForgotEmail(e.target.value)}
-                autoCapitalize="none"
-                autoComplete="email"
-                required
-                placeholder="you@example.com"
-                autoFocus
+          <form onSubmit={handleForgot} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <FieldRow label="Email address">
+              <input className="ack-input" type="email" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)}
+                autoCapitalize="none" autoComplete="email" required placeholder="you@example.com" autoFocus
+                style={{ paddingLeft: 14, paddingRight: 14 }}
               />
-            </Field>
-            {forgotError && <p style={{ margin: '-8px 0 0', fontSize: 12, color: '#F87171' }}>{forgotError}</p>}
-            <RedButton type="submit" disabled={forgotBusy}>
-              {forgotBusy ? 'Sending…' : 'Send reset link'}
-            </RedButton>
+            </FieldRow>
+            {forgotError && <p className="ack-error" style={{ marginTop: -4 }}>{forgotError}</p>}
+            <button className="ack-btn-primary" type="submit" disabled={forgotBusy}>
+              {forgotBusy ? <><Spinner /> Sending…</> : 'Send reset link'}
+            </button>
           </form>
         </div>
       )}
 
       {/* ── Forgot sent ── */}
       {view === 'forgot-sent' && (
-        <div key="forgot-sent" className="ack-fadein-2" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Gold checkmark */}
-          <div style={{ width: 44, height: 44, borderRadius: 4, background: 'rgba(212,175,55,0.1)', border: `1px solid rgba(212,175,55,0.25)`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12"/>
+        <div key="forgot-sent" className="ack-enter">
+          <div style={{ width: 44, height: 44, borderRadius: 6, background: 'rgba(212,175,55,0.08)', border: `1px solid rgba(212,175,55,0.22)`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T.gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
             </svg>
           </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Check your inbox</h2>
-            <p style={{ margin: '6px 0 0', fontSize: 13, color: C.muted, lineHeight: 1.6 }}>
-              Reset link sent to <span style={{ color: C.text, fontWeight: 500 }}>{forgotEmail}</span>
-            </p>
-          </div>
-          <GhostButton onClick={() => { setView('email'); setForgotEmail(''); }}>
+          <h2 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 700, color: T.snow, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Check your inbox</h2>
+          <p style={{ margin: '0 0 24px', fontSize: 13, color: T.muted, lineHeight: 1.65 }}>
+            Reset link sent to <span style={{ color: T.snow, fontWeight: 500 }}>{forgotEmail}</span>.
+            Check your email and follow the instructions.
+          </p>
+          <button className="ack-btn-secondary" onClick={() => { setView('email'); setForgotEmail(''); }}>
             Back to sign in
-          </GhostButton>
+          </button>
         </div>
       )}
-
-      {/* ── Bottom rule ── */}
-      <div style={{ position: 'absolute', bottom: 0, left: 24, right: 24, height: 1, background: `linear-gradient(90deg, transparent, ${C.border}, transparent)` }} />
-
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-    </AuthShell>
+    </AuthLayout>
   );
 }
 
-// ─── Reset Password Screen ────────────────────────────────────────────────────
-
+// ─── Reset Password ───────────────────────────────────────────────────────────
 export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
   const [password, setPassword] = React.useState('');
-  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [confirm, setConfirm] = React.useState('');
   const [showPw, setShowPw] = React.useState(false);
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
-  const [success, setSuccess] = React.useState(false);
+  const [done, setDone] = React.useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setError('');
     if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
-    if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
+    if (password !== confirm) { setError('Passwords do not match.'); return; }
     setBusy(true);
     const err = await onUpdatePassword(password);
     setBusy(false);
-    if (err) { setError(err.message || 'Could not update password.'); }
-    else { setSuccess(true); }
+    if (err) { setError(err.message || 'Could not update password.'); } else { setDone(true); }
   }
 
-  if (success) {
-    return (
-      <AuthShell>
-        <div className="ack-fadein" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 4, background: 'rgba(212,175,55,0.1)', border: `1px solid rgba(212,175,55,0.25)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Password updated</h2>
-            <p style={{ margin: '5px 0 0', fontSize: 13, color: C.muted }}>Your new password is set. Sign in to continue.</p>
-          </div>
-          <RedButton onClick={onDone}>Continue to Sign In</RedButton>
+  if (done) return (
+    <AuthLayout>
+      <MobileHeader />
+      <div className="ack-enter">
+        <div style={{ width: 44, height: 44, borderRadius: 6, background: 'rgba(212,175,55,0.08)', border: `1px solid rgba(212,175,55,0.22)`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T.gold} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-      </AuthShell>
-    );
-  }
+        <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 700, color: T.snow, fontFamily: 'Poppins, sans-serif' }}>Password updated</h2>
+        <p style={{ margin: '0 0 24px', fontSize: 13, color: T.muted }}>You can now sign in with your new password.</p>
+        <button className="ack-btn-primary" onClick={onDone}>Continue to Sign In</button>
+      </div>
+    </AuthLayout>
+  );
 
   return (
-    <AuthShell>
-      <div className="ack-fadein" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div>
-          <img src="/logos/karate.png" alt="" style={{ width: 36, height: 36, objectFit: 'contain', marginBottom: 20 }} draggable={false} />
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>New password</h1>
-          <p style={{ margin: '5px 0 0', fontSize: 13, color: C.muted }}>Choose a new password for your account</p>
+    <AuthLayout>
+      <MobileHeader />
+      <div className="ack-enter">
+        <div style={{ marginBottom: 28 }}>
+          <div style={{ width: 24, height: 2, background: T.gold, borderRadius: 1, marginBottom: 14 }} />
+          <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 700, color: T.snow, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>New password</h2>
+          <p style={{ margin: 0, fontSize: 13, color: T.muted }}>Choose a strong password for your account</p>
         </div>
-        <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <Field label="New password">
+        <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <FieldRow label="New password">
             <div style={{ position: 'relative' }}>
-              <input
-                className="ack-field"
-                type={showPw ? 'text' : 'password'}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required autoFocus autoComplete="new-password"
-                placeholder="At least 6 characters"
-                style={{ paddingRight: 32 }}
+              <input className="ack-input" type={showPw ? 'text' : 'password'} value={password}
+                onChange={e => setPassword(e.target.value)} required autoFocus autoComplete="new-password"
+                placeholder="At least 6 characters" style={{ paddingRight: 44 }}
               />
               <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
-                aria-label={showPw ? 'Hide' : 'Show'}
-                style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: C.muted, display: 'flex', alignItems: 'center' }}>
+                style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, background: 'none', border: 'none', cursor: 'pointer', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
               </button>
             </div>
-          </Field>
-          <Field label="Confirm password">
-            <input className="ack-field" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required autoComplete="new-password" placeholder="Re-enter password" />
-          </Field>
-          {error && <p style={{ margin: '-8px 0 0', fontSize: 12, color: '#F87171' }}>{error}</p>}
-          <RedButton type="submit" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</RedButton>
+          </FieldRow>
+          <FieldRow label="Confirm password">
+            <input className="ack-input" type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
+              required autoComplete="new-password" placeholder="Re-enter password"
+              style={{ paddingLeft: 14, paddingRight: 14 }}
+            />
+          </FieldRow>
+          {error && <p className="ack-error" style={{ marginTop: -4 }}>{error}</p>}
+          <button className="ack-btn-primary" type="submit" disabled={busy}>
+            {busy ? <><Spinner /> Updating…</> : 'Update password'}
+          </button>
         </form>
       </div>
-    </AuthShell>
+    </AuthLayout>
   );
 }
 
-// ─── No Profile Screen ────────────────────────────────────────────────────────
-
+// ─── No Profile ───────────────────────────────────────────────────────────────
 export function NoProfileScreen({ email, onSignOut }) {
   return (
-    <AuthShell>
-      <div className="ack-fadein" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ width: 44, height: 44, borderRadius: 4, background: 'rgba(212,175,55,0.08)', border: `1px solid rgba(212,175,55,0.2)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <AuthLayout>
+      <MobileHeader />
+      <div className="ack-enter">
+        <div style={{ width: 44, height: 44, borderRadius: 6, background: 'rgba(212,175,55,0.08)', border: `1px solid rgba(212,175,55,0.22)`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T.gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
         </div>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Account not set up</h2>
-          <p style={{ margin: '6px 0 4px', fontSize: 13, color: C.muted, lineHeight: 1.6 }}>
-            <span style={{ color: C.text }}>{email}</span> is not linked to a member profile.
-          </p>
-          <p style={{ margin: 0, fontSize: 13, color: C.subtle }}>Contact your coach to have your account activated.</p>
-        </div>
-        <div style={{ marginTop: 8 }}>
-          <GhostButton onClick={onSignOut}>Sign out</GhostButton>
-        </div>
+        <h2 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 700, color: T.snow, fontFamily: 'Poppins, sans-serif' }}>Account not activated</h2>
+        <p style={{ margin: '0 0 4px', fontSize: 13, color: T.muted, lineHeight: 1.6 }}>
+          <span style={{ color: T.snow }}>{email}</span> is not linked to a member profile yet.
+        </p>
+        <p style={{ margin: '0 0 28px', fontSize: 13, color: T.subtle }}>Contact your coach to activate your account.</p>
+        <button className="ack-btn-secondary" onClick={onSignOut}>Sign out</button>
       </div>
-    </AuthShell>
+    </AuthLayout>
   );
 }
 
-// ─── Sign-Up Screen ───────────────────────────────────────────────────────────
-
+// ─── Sign Up ──────────────────────────────────────────────────────────────────
 export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
   const [view, setView] = React.useState<'landing' | 'email'>('landing');
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [confirm, setConfirm] = React.useState('');
   const [showPw, setShowPw] = React.useState(false);
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -643,113 +653,113 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
     if (err) { setOauthError('Google sign-in failed. Please try again.'); setOauthBusy(false); }
   }
 
-  async function handleEmailSignUp(e: React.FormEvent) {
+  async function handleSignUp(e: React.FormEvent) {
     e.preventDefault(); setError('');
     if (!name.trim()) { setError('Full name is required.'); return; }
     if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
-    if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
+    if (password !== confirm) { setError('Passwords do not match.'); return; }
     setBusy(true);
     const err = await onSignUp(email.trim(), password, name.trim());
     setBusy(false);
     if (err) {
-      if (err.message?.includes('already registered') || err.message?.includes('already been registered')) {
-        setError('This email is already registered. Sign in instead.');
-      } else {
-        setError(err.message || 'Could not create account. Please try again.');
-      }
+      setError(err.message?.includes('already registered') || err.message?.includes('already been registered')
+        ? 'This email is already registered. Sign in instead.'
+        : (err.message || 'Could not create account.'));
     } else { setSuccess(true); }
   }
 
-  if (success) {
-    return (
-      <AuthShell>
-        <div className="ack-fadein" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 4, background: 'rgba(212,175,55,0.1)', border: `1px solid rgba(212,175,55,0.25)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Account created</h2>
-            <p style={{ margin: '5px 0 0', fontSize: 13, color: C.muted }}>Your account has been created successfully.</p>
-          </div>
-          <RedButton onClick={onBackToLogin}>Go to Sign In</RedButton>
+  if (success) return (
+    <AuthLayout>
+      <MobileHeader />
+      <div className="ack-enter">
+        <div style={{ width: 44, height: 44, borderRadius: 6, background: 'rgba(212,175,55,0.08)', border: `1px solid rgba(212,175,55,0.22)`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T.gold} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-      </AuthShell>
-    );
-  }
+        <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 700, color: T.snow, fontFamily: 'Poppins, sans-serif' }}>Account created</h2>
+        <p style={{ margin: '0 0 24px', fontSize: 13, color: T.muted }}>Your account has been created. You can now sign in.</p>
+        <button className="ack-btn-primary" onClick={onBackToLogin}>Go to Sign In</button>
+      </div>
+    </AuthLayout>
+  );
 
   return (
-    <AuthShell>
-      <div
-        key={view}
-        className="ack-fadein"
-        style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 48 }}
-      >
-        <img src="/logos/karate.png" alt="Ananda College Karate" style={{ width: 48, height: 48, objectFit: 'contain' }} draggable={false} />
-        <Wordmark />
-      </div>
+    <AuthLayout>
+      <MobileHeader />
 
       {view === 'landing' && (
-        <div className="ack-fadein-2" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ marginBottom: 8 }}>
-            <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', lineHeight: 1.15, fontFamily: 'Poppins, sans-serif' }}>Create account</h1>
-            <p style={{ margin: '6px 0 0', fontSize: 13, color: C.muted }}>Join Ananda College Karate</p>
+        <div key="landing" className="ack-enter">
+          <div style={{ marginBottom: 32 }}>
+            <div style={{ width: 24, height: 2, background: T.gold, borderRadius: 1, marginBottom: 14 }} />
+            <h2 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 700, color: T.snow, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Create account</h2>
+            <p style={{ margin: 0, fontSize: 13, color: T.muted }}>Join Ananda College Karate</p>
           </div>
-          {oauthError && <p style={{ margin: 0, fontSize: 12, color: '#F87171' }}>{oauthError}</p>}
-          <GhostButton onClick={handleGoogle} disabled={oauthBusy}>
-            {oauthBusy
-              ? <span style={{ width: 16, height: 16, border: `2px solid ${C.border}`, borderTopColor: C.text, borderRadius: '50%', animation: 'spin 0.7s linear infinite', display: 'inline-block' }} />
-              : <GoogleIcon />}
-            Continue with Google
-          </GhostButton>
-          <Divider />
-          <RedButton onClick={() => setView('email')}>Continue with email</RedButton>
-          <p style={{ margin: 0, fontSize: 12, color: C.subtle, textAlign: 'center' }}>
-            Already have an account?{' '}
-            <button type="button" onClick={onBackToLogin}
-              style={{ background: 'none', border: 'none', padding: 0, color: C.gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3, fontFamily: 'Inter, sans-serif' }}>
-              Sign in
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {oauthError && <p className="ack-error">{oauthError}</p>}
+            <button className="ack-btn-secondary" onClick={handleGoogle} disabled={oauthBusy}>
+              {oauthBusy ? <Spinner /> : <GoogleIcon />}
+              Continue with Google
             </button>
+            <Divider />
+            <button className="ack-btn-primary" onClick={() => setView('email')}>Continue with email</button>
+          </div>
+
+          <div className="ack-rule" />
+          <p style={{ marginTop: 20, fontSize: 13, color: T.muted, textAlign: 'center' }}>
+            Already have an account?{' '}
+            <button className="ack-link" onClick={onBackToLogin}>Sign in</button>
           </p>
         </div>
       )}
 
       {view === 'email' && (
-        <div className="ack-fadein-2">
-          <BackLink onClick={() => { setView('landing'); setError(''); }} />
+        <div key="email" className="ack-enter">
+          <button className="ack-back" onClick={() => { setView('landing'); setError(''); }}>
+            <ChevronLeft /> Back
+          </button>
           <div style={{ marginBottom: 28 }}>
-            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: C.text, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Your details</h1>
-            <p style={{ margin: '5px 0 0', fontSize: 13, color: C.muted }}>Fill in your information below</p>
+            <div style={{ width: 24, height: 2, background: T.gold, borderRadius: 1, marginBottom: 14 }} />
+            <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 700, color: T.snow, letterSpacing: '-0.02em', fontFamily: 'Poppins, sans-serif' }}>Your details</h2>
+            <p style={{ margin: 0, fontSize: 13, color: T.muted }}>Fill in your information below</p>
           </div>
-          <form onSubmit={handleEmailSignUp} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <Field label="Full name">
-              <input className="ack-field" type="text" value={name} onChange={e => setName(e.target.value)} required placeholder="Your full name" autoComplete="name" autoFocus />
-            </Field>
-            <Field label="Email address">
-              <input className="ack-field" type="email" value={email} onChange={e => setEmail(e.target.value)} autoCapitalize="none" autoComplete="email" required placeholder="you@example.com" />
-            </Field>
-            <Field label="Password">
+          <form onSubmit={handleSignUp} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <FieldRow label="Full name">
+              <input className="ack-input" type="text" value={name} onChange={e => setName(e.target.value)}
+                required placeholder="Your full name" autoComplete="name" autoFocus
+                style={{ paddingLeft: 14, paddingRight: 14 }}
+              />
+            </FieldRow>
+            <FieldRow label="Email address">
+              <input className="ack-input" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                autoCapitalize="none" autoComplete="email" required placeholder="you@example.com"
+                style={{ paddingLeft: 14, paddingRight: 14 }}
+              />
+            </FieldRow>
+            <FieldRow label="Password">
               <div style={{ position: 'relative' }}>
-                <input className="ack-field" type={showPw ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required autoComplete="new-password" placeholder="At least 6 characters" style={{ paddingRight: 32 }} />
+                <input className="ack-input" type={showPw ? 'text' : 'password'} value={password}
+                  onChange={e => setPassword(e.target.value)} required autoComplete="new-password"
+                  placeholder="At least 6 characters" style={{ paddingRight: 44 }}
+                />
                 <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
-                  style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: C.muted, display: 'flex', alignItems: 'center' }}>
+                  style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, background: 'none', border: 'none', cursor: 'pointer', color: T.muted, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
                 </button>
               </div>
-            </Field>
-            <Field label="Confirm password">
-              <input className="ack-field" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required autoComplete="new-password" placeholder="Re-enter password" />
-            </Field>
-            {error && <p style={{ margin: '-8px 0 0', fontSize: 12, color: '#F87171' }}>{error}</p>}
-            <div style={{ marginTop: 4 }}>
-              <RedButton type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</RedButton>
-            </div>
+            </FieldRow>
+            <FieldRow label="Confirm password">
+              <input className="ack-input" type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
+                required autoComplete="new-password" placeholder="Re-enter password"
+                style={{ paddingLeft: 14, paddingRight: 14 }}
+              />
+            </FieldRow>
+            {error && <p className="ack-error" style={{ marginTop: -4 }}>{error}</p>}
+            <button className="ack-btn-primary" type="submit" disabled={busy}>
+              {busy ? <><Spinner /> Creating account…</> : 'Create account'}
+            </button>
           </form>
         </div>
       )}
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-    </AuthShell>
+    </AuthLayout>
   );
 }
