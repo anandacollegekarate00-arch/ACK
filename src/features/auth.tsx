@@ -1,219 +1,310 @@
 ﻿import React from 'react';
 import { Eye, EyeOff } from '../icons';
 
-// ─── Design tokens ─────────────────────────────────────────────────────────────
-// Extracted directly from the school crest: crimson shield, gold detail.
-const D = {
-  // Surfaces
-  bg:        '#080809',
-  panel:     '#0E0E10',
-  brand:     '#7A0C0C',    // crest crimson, slightly darkened for legibility
-  brandDark: '#5C0808',
+// ─── Tokens ────────────────────────────────────────────────────────────────────
+const C = {
+  // Brand
+  crimson:    '#8B0C0C',
+  crimsonMid: '#B01818',
+  crimsonBtn: '#B91C1C',
+  crimsonHov: '#9B1515',
+  gold:       '#C9A227',
+  goldText:   '#D4AF37',
+  goldFaint:  'rgba(201,162,39,0.18)',
 
-  // Accents
-  red:       '#B91C1C',
-  redHov:    '#991717',
-  gold:      '#C9A227',
-  goldText:  '#D4AF37',
+  // Surfaces
+  ink:        '#09090B',      // deepest background
+  ink2:       '#0F0F12',      // panel ground
+  ink3:       '#161619',      // input fill
+  charcoal:   '#1C1C20',      // subtle surface
 
   // Text
-  white:     '#F4EFE6',    // warm white — not cold #fff
-  muted:     '#8B8580',
-  subtle:    '#4A4642',
-  placeholder: '#5A5450',
+  snow:       '#F0EBE2',      // warm off-white — not cold #fff
+  muted:      '#7A7570',
+  subtle:     '#3F3D3A',
+  placeholder:'#504D4A',
 
   // Borders
-  border:    '#252320',
-  borderFoc: '#C9A227',    // gold focus
-  borderHov: '#3A3734',
+  wire:       '#252320',
+  wireHov:    '#3A3734',
+  wireFoc:    '#C9A227',      // gold focus ring
 };
 
-// ─── Injected CSS ───────────────────────────────────────────────────────────────
+// ─── Injected CSS ──────────────────────────────────────────────────────────────
 const CSS = `
   .ak *, .ak *::before, .ak *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  /* ── Layout ── */
-  .ak { display:flex; min-height:100dvh; background:${D.bg}; font-family:'Inter',system-ui,sans-serif; }
+  /* ═══ OUTER SHELL ═══════════════════════════════════════════════════════════ */
+  .ak {
+    display: flex; min-height: 100dvh;
+    background: ${C.ink};
+    font-family: 'Inter', system-ui, sans-serif;
+  }
 
-  /* Brand panel — hidden below 920px */
+  /* ═══ BRAND PANEL ═══════════════════════════════════════════════════════════ */
   .ak-brand {
-    width: 420px; flex-shrink: 0;
+    width: 52%; flex-shrink: 0;
     display: none;
-    flex-direction: column;
-    background: ${D.brand};
     position: relative; overflow: hidden;
+    /* Layered background: deep ink base + crimson atmospheric bloom */
+    background:
+      /* Crimson radial light — the fire behind the fighter */
+      radial-gradient(ellipse 70% 60% at 48% 55%,
+        rgba(139,12,12,0.60) 0%,
+        rgba(90,5,5,0.30) 40%,
+        transparent 72%),
+      /* Warm charcoal layer */
+      radial-gradient(ellipse 100% 80% at 50% 100%,
+        rgba(25,15,10,0.9) 0%,
+        transparent 60%),
+      /* Base ground */
+      linear-gradient(160deg, #100A0A 0%, #0A0808 60%, #080808 100%);
   }
-  @media(min-width:920px){ .ak-brand { display:flex; } }
-  @media(min-width:1200px){ .ak-brand { width:480px; } }
+  @media(min-width: 880px) { .ak-brand { display: flex; flex-direction: column; } }
+  @media(min-width: 1200px) { .ak-brand { width: 54%; } }
 
-  /* Subtle radial vignette on brand panel */
-  .ak-brand::after {
-    content:''; position:absolute; inset:0; pointer-events:none;
-    background: radial-gradient(ellipse at 30% 70%, rgba(0,0,0,0.35) 0%, transparent 65%);
-  }
-
-  /* Thin gold rule at the right edge of brand panel */
+  /* Subtle vertical grain / texture on brand panel — pure CSS, no images */
   .ak-brand::before {
-    content:''; position:absolute; top:0; right:0; bottom:0; width:1px;
-    background: linear-gradient(180deg, transparent 0%, ${D.gold} 25%, ${D.gold} 75%, transparent 100%);
-    opacity: 0.3; z-index: 2;
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background-image:
+      repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 3px,
+        rgba(255,255,255,0.008) 3px,
+        rgba(255,255,255,0.008) 4px
+      );
   }
 
-  .ak-brand-inner {
-    position: relative; z-index: 3;
-    display: flex; flex-direction: column;
-    height: 100%; padding: 48px 44px;
+  /* Thin gold separator line on right edge */
+  .ak-brand::after {
+    content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 1px;
+    background: linear-gradient(180deg,
+      transparent 0%,
+      rgba(201,162,39,0.35) 20%,
+      rgba(201,162,39,0.5) 50%,
+      rgba(201,162,39,0.35) 80%,
+      transparent 100%);
+    z-index: 10;
   }
 
-  /* Form panel */
+  .ak-brand-body {
+    position: relative; z-index: 5;
+    display: flex; flex-direction: column; justify-content: space-between;
+    height: 100%; padding: 44px 48px;
+  }
+
+  /* ── Hero figure: the karate logo, large and atmospheric ── */
+  .ak-hero-wrap {
+    position: absolute;
+    /* Center the figure slightly lower — where the crimson bloom is */
+    left: 50%; top: 50%;
+    transform: translate(-50%, -48%);
+    z-index: 3; pointer-events: none;
+  }
+  .ak-hero-img {
+    /* Large: fills most of the panel height */
+    height: min(68vh, 560px);
+    width: auto;
+    object-fit: contain;
+    /* Multiply mode on the logo makes the white areas transparent —
+       the red figure stands against the crimson atmosphere perfectly */
+    mix-blend-mode: lighten;
+    opacity: 0.88;
+    filter: drop-shadow(0 0 60px rgba(139,12,12,0.6))
+            drop-shadow(0 0 20px rgba(139,12,12,0.4));
+    user-select: none;
+  }
+
+  /* ═══ FORM PANEL ═════════════════════════════════════════════════════════════ */
   .ak-form {
     flex: 1; display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     padding: 40px 24px; min-height: 100dvh;
+    /* Subtle warm surface — not flat black */
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 0%,
+        rgba(201,162,39,0.025) 0%, transparent 60%),
+      linear-gradient(180deg, ${C.ink2} 0%, ${C.ink} 100%);
   }
-  .ak-form-inner { width: 100%; max-width: 360px; }
+  .ak-form-inner { width: 100%; max-width: 358px; }
 
-  /* ── Mobile header (desktop hides it) ── */
+  /* ═══ MOBILE HEADER ══════════════════════════════════════════════════════════ */
+  /*
+     On mobile, the brand panel is hidden. We show a compact
+     atmospheric header instead — crimson bloom behind the logo.
+  */
   .ak-mhead {
-    display: flex; align-items: center; gap: 14px;
-    margin-bottom: 44px;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 32px 24px 28px;
+    text-align: center;
+    /* Mini crimson bloom on mobile */
+    background: radial-gradient(ellipse 100% 100% at 50% 80%,
+      rgba(139,12,12,0.45) 0%,
+      rgba(100,8,8,0.15) 50%,
+      transparent 75%);
+    position: relative; overflow: hidden; margin: -40px -24px 32px;
   }
-  @media(min-width:920px){ .ak-mhead { display:none; } }
+  .ak-mhead::after {
+    /* Thin gold line at bottom of mobile header */
+    content: ''; position: absolute; bottom: 0; left: 10%; right: 10%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(201,162,39,0.4), transparent);
+  }
+  .ak-mhead-logo {
+    height: min(38vw, 160px); width: auto; object-fit: contain;
+    mix-blend-mode: lighten; opacity: 0.9;
+    filter: drop-shadow(0 0 24px rgba(139,12,12,0.7));
+    margin-bottom: 12px;
+  }
+  @media(min-width: 880px) { .ak-mhead { display: none; } }
 
-  /* ── Inputs ── */
+  /* ═══ INPUTS ═════════════════════════════════════════════════════════════════ */
   .ak-input {
     display: block; width: 100%; height: 46px;
-    background: ${D.panel}; border: 1px solid ${D.border};
+    background: ${C.ink3}; border: 1px solid ${C.wire};
     border-radius: 5px; padding: 0 40px 0 13px;
     font-size: 14px; font-family: inherit;
-    color: ${D.white}; letter-spacing: 0.01em;
-    outline: none; transition: border-color 150ms, background 150ms;
-    caret-color: ${D.goldText}; color-scheme: dark;
+    color: ${C.snow}; letter-spacing: 0.01em;
+    outline: none;
+    transition: border-color 150ms, background 150ms;
+    caret-color: ${C.goldText}; color-scheme: dark;
   }
-  .ak-input::placeholder { color: ${D.placeholder}; }
-  .ak-input:hover { border-color: ${D.borderHov}; }
-  .ak-input:focus { border-color: ${D.borderFoc}; background: rgba(201,162,39,0.03); }
-  .ak-input::selection { background: rgba(201,162,39,0.25); }
+  .ak-input::placeholder { color: ${C.placeholder}; }
+  .ak-input:hover { border-color: ${C.wireHov}; }
+  .ak-input:focus { border-color: ${C.wireFoc}; background: rgba(201,162,39,0.025); }
+  .ak-input::selection { background: rgba(201,162,39,0.22); }
   .ak-input:-webkit-autofill,
   .ak-input:-webkit-autofill:focus {
-    -webkit-text-fill-color: ${D.white};
-    -webkit-box-shadow: 0 0 0 1000px ${D.panel} inset;
-    caret-color: ${D.goldText}; transition: background-color 5000s;
+    -webkit-text-fill-color: ${C.snow};
+    -webkit-box-shadow: 0 0 0 1000px ${C.ink3} inset;
+    caret-color: ${C.goldText}; transition: background-color 5000s;
   }
 
-  /* ── Field label ── */
+  /* ═══ BUTTONS ════════════════════════════════════════════════════════════════ */
+  /* Crimson primary */
+  .ak-btn-red {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; height: 48px; border: none; border-radius: 5px;
+    background: ${C.crimsonBtn}; color: #fff;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+    font-family: inherit; cursor: pointer;
+    transition: background 140ms, transform 100ms;
+  }
+  .ak-btn-red:hover:not(:disabled)  { background: ${C.crimsonHov}; }
+  .ak-btn-red:active:not(:disabled) { transform: scale(0.985); }
+  .ak-btn-red:disabled { opacity: 0.35; cursor: not-allowed; }
+  .ak-btn-red:focus-visible { outline: 2px solid ${C.goldText}; outline-offset: 2px; }
+
+  /* Ghost / secondary */
+  .ak-btn-ghost {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; height: 48px; border-radius: 5px;
+    background: rgba(255,255,255,0.03); border: 1px solid ${C.wire};
+    color: ${C.snow}; font-size: 13px; font-weight: 500; letter-spacing: 0.01em;
+    font-family: inherit; cursor: pointer;
+    transition: border-color 140ms, background 140ms, transform 100ms;
+  }
+  .ak-btn-ghost:hover:not(:disabled)  { border-color: ${C.wireHov}; background: rgba(255,255,255,0.055); }
+  .ak-btn-ghost:active:not(:disabled) { transform: scale(0.985); }
+  .ak-btn-ghost:disabled { opacity: 0.35; cursor: not-allowed; }
+  .ak-btn-ghost:focus-visible { outline: 2px solid ${C.goldText}; outline-offset: 2px; }
+
+  /* ═══ TYPOGRAPHY HELPERS ════════════════════════════════════════════════════ */
+  .ak-eyebrow {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.18em;
+    text-transform: uppercase; color: ${C.muted};
+    display: block; margin-bottom: 8px;
+  }
+  .ak-h1 {
+    font-size: 26px; font-weight: 700; color: ${C.snow};
+    letter-spacing: -0.025em; line-height: 1.18;
+    font-family: 'Poppins', sans-serif;
+    margin-bottom: 7px;
+  }
+  .ak-lead { font-size: 13px; color: ${C.muted}; line-height: 1.55; }
   .ak-label {
     display: block; margin-bottom: 7px;
     font-size: 11px; font-weight: 500; letter-spacing: 0.09em;
-    text-transform: uppercase; color: ${D.muted};
+    text-transform: uppercase; color: ${C.muted};
   }
 
-  /* ── Primary (red) button ── */
-  .ak-btn-red {
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    width: 100%; height: 46px; border: none; border-radius: 5px;
-    background: ${D.red}; color: #fff;
-    font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-    font-family: inherit; cursor: pointer;
-    transition: background 140ms, transform 90ms;
-  }
-  .ak-btn-red:hover:not(:disabled) { background: ${D.redHov}; }
-  .ak-btn-red:active:not(:disabled) { transform: scale(0.985); }
-  .ak-btn-red:disabled { opacity: 0.38; cursor: not-allowed; }
-  .ak-btn-red:focus-visible { outline: 2px solid ${D.gold}; outline-offset: 2px; }
-
-  /* ── Ghost button (Google / secondary) ── */
-  .ak-btn-ghost {
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    width: 100%; height: 46px; border-radius: 5px;
-    background: transparent; border: 1px solid ${D.border};
-    color: ${D.white}; font-size: 13px; font-weight: 500; letter-spacing: 0.01em;
-    font-family: inherit; cursor: pointer;
-    transition: border-color 140ms, background 140ms, transform 90ms;
-  }
-  .ak-btn-ghost:hover:not(:disabled) { border-color: ${D.borderHov}; background: rgba(255,255,255,0.03); }
-  .ak-btn-ghost:active:not(:disabled) { transform: scale(0.985); }
-  .ak-btn-ghost:disabled { opacity: 0.38; cursor: not-allowed; }
-  .ak-btn-ghost:focus-visible { outline: 2px solid ${D.gold}; outline-offset: 2px; }
-
-  /* ── Divider ── */
+  /* ═══ MISC COMPONENTS ════════════════════════════════════════════════════════ */
   .ak-divider {
-    display: flex; align-items: center; gap: 12px; margin: 4px 0;
+    display: flex; align-items: center; gap: 10px; margin: 2px 0;
   }
-  .ak-divider hr {
-    flex: 1; border: none; border-top: 1px solid ${D.border};
-  }
+  .ak-divider hr { flex: 1; border: none; border-top: 1px solid ${C.wire}; }
   .ak-divider span {
-    font-size: 10px; font-weight: 500; letter-spacing: 0.14em;
-    text-transform: uppercase; color: ${D.subtle};
+    font-size: 10px; font-weight: 500; letter-spacing: 0.16em;
+    text-transform: uppercase; color: ${C.subtle};
   }
 
-  /* ── Links ── */
   .ak-link-gold {
     background: none; border: none; padding: 0; cursor: pointer;
     font-family: inherit; font-size: inherit; font-weight: 500;
-    color: ${D.goldText}; text-decoration: underline;
-    text-decoration-color: rgba(212,175,55,0.35);
-    text-underline-offset: 3px; transition: color 140ms, text-decoration-color 140ms;
+    color: ${C.goldText}; text-decoration: underline;
+    text-decoration-color: rgba(212,175,55,0.3); text-underline-offset: 3px;
+    transition: color 130ms, text-decoration-color 130ms;
   }
   .ak-link-gold:hover { color: #E8C94A; text-decoration-color: #E8C94A; }
 
   .ak-link-muted {
     background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit; font-size: inherit;
-    color: ${D.muted}; text-decoration: underline;
-    text-decoration-color: transparent; text-underline-offset: 3px;
-    transition: color 140ms;
+    font-family: inherit; font-size: 12px; color: ${C.muted};
+    text-decoration: underline; text-decoration-color: transparent;
+    text-underline-offset: 3px; transition: color 130ms;
   }
-  .ak-link-muted:hover { color: ${D.white}; }
+  .ak-link-muted:hover { color: ${C.snow}; }
 
-  /* ── Back row ── */
   .ak-back {
     display: flex; align-items: center; gap: 7px;
     background: none; border: none; cursor: pointer;
-    color: ${D.muted}; font-size: 12px; font-family: inherit;
-    margin-bottom: 24px; padding: 0;
+    color: ${C.muted}; font-size: 12px; font-family: inherit;
+    padding: 0; margin-bottom: 24px;
     transition: color 130ms;
   }
-  .ak-back:hover { color: ${D.white}; }
+  .ak-back:hover { color: ${C.snow}; }
 
-  /* ── Error ── */
-  .ak-err {
-    font-size: 12px; color: #EF7070; letter-spacing: 0.01em;
-    padding: 8px 10px; background: rgba(185,28,28,0.12);
-    border: 1px solid rgba(185,28,28,0.25); border-radius: 4px;
+  .ak-rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, ${C.wire} 30%, ${C.wire} 70%, transparent);
+    margin: 16px 0 0;
   }
 
-  /* ── Icon box (success/warning) ── */
+  .ak-err {
+    font-size: 12px; color: #EF8080;
+    padding: 9px 11px;
+    background: rgba(185,28,28,0.10);
+    border: 1px solid rgba(185,28,28,0.22);
+    border-radius: 4px; letter-spacing: 0.01em;
+  }
+
   .ak-icon-box {
     width: 42px; height: 42px; border-radius: 5px;
     display: flex; align-items: center; justify-content: center;
     margin-bottom: 18px;
+    background: rgba(201,162,39,0.07);
+    border: 1px solid rgba(201,162,39,0.18);
   }
 
-  /* ── Spinner ── */
-  @keyframes ak-spin { to { transform:rotate(360deg); } }
-  .ak-spinner {
-    width:15px; height:15px; border-radius:50%;
-    border: 2px solid rgba(255,255,255,0.18);
-    border-top-color: #fff;
+  /* ═══ SPINNER ════════════════════════════════════════════════════════════════ */
+  @keyframes ak-spin { to { transform: rotate(360deg); } }
+  .ak-spin {
+    width: 15px; height: 15px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.15);
+    border-top-color: #fff; flex-shrink: 0;
     animation: ak-spin 0.65s linear infinite;
-    flex-shrink: 0;
+    display: inline-block;
   }
 
-  /* ── Fade-up ── */
+  /* ═══ ENTRANCE ═══════════════════════════════════════════════════════════════ */
   @keyframes ak-up {
-    from { opacity:0; transform:translateY(10px); }
-    to   { opacity:1; transform:translateY(0); }
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
-  .ak-in   { animation: ak-up 0.32s cubic-bezier(0.22,1,0.36,1) both; }
-  .ak-in-b { animation: ak-up 0.32s 0.055s cubic-bezier(0.22,1,0.36,1) both; }
-
-  /* ── Misc ── */
-  .ak-rule { height:1px; background:${D.border}; margin: 18px 0 0; }
+  .ak-in { animation: ak-up 0.30s cubic-bezier(0.22,1,0.36,1) both; }
 `;
 
-// ─── Primitives ─────────────────────────────────────────────────────────────────
+// ─── Primitives ────────────────────────────────────────────────────────────────
 
 function GoogleLogo() {
   return (
@@ -226,24 +317,18 @@ function GoogleLogo() {
   );
 }
 
-function Spinner() {
-  return <span className="ak-spinner" />;
+function Spin() {
+  return <span className="ak-spin" />;
 }
 
-function ArrowLeft() {
+function Back({ onClick }: { onClick: () => void }) {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M19 12H5M12 5l-7 7 7 7"/>
-    </svg>
-  );
-}
-
-function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="ak-label">{label}</label>
-      {children}
-    </div>
+    <button className="ak-back" onClick={onClick} type="button">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M19 12H5M12 5l-7 7 7 7"/>
+      </svg>
+      Back
+    </button>
   );
 }
 
@@ -255,68 +340,81 @@ function Or() {
   );
 }
 
-// ─── Brand panel ────────────────────────────────────────────────────────────────
+function F({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><label className="ak-label">{label}</label>{children}</div>;
+}
+
+// ─── Brand panel ───────────────────────────────────────────────────────────────
 function BrandPanel() {
   return (
     <div className="ak-brand">
-      <div className="ak-brand-inner">
-        {/* Crest + wordmark */}
+      <div className="ak-brand-body">
+
+        {/* Top — crest + wordmark */}
         <div style={{ display:'flex', alignItems:'center', gap:14 }}>
-          <img src="/logos/crest.png" alt="Ananda College" style={{ width:46, height:46, objectFit:'contain', flexShrink:0 }} draggable={false} />
+          <img
+            src="/logos/crest.png" alt="Ananda College"
+            style={{ width:44, height:44, objectFit:'contain', flexShrink:0,
+              filter:'drop-shadow(0 2px 8px rgba(0,0,0,0.6))' }}
+            draggable={false}
+          />
           <div>
-            <p style={{ fontSize:10, fontWeight:600, letterSpacing:'0.20em', color:'rgba(212,175,55,0.65)', textTransform:'uppercase' }}>
+            <span style={{ display:'block', fontSize:9, fontWeight:600,
+              letterSpacing:'0.22em', color:'rgba(201,162,39,0.6)',
+              textTransform:'uppercase' }}>
               Ananda College
-            </p>
-            <p style={{ fontSize:21, fontWeight:800, letterSpacing:'0.14em', color:D.white, textTransform:'uppercase', fontFamily:'Poppins,sans-serif', lineHeight:1 }}>
+            </span>
+            <span style={{ display:'block', fontSize:19, fontWeight:800,
+              letterSpacing:'0.14em', color:C.snow,
+              textTransform:'uppercase', fontFamily:'Poppins,sans-serif',
+              lineHeight:1 }}>
               Karate
-            </p>
+            </span>
           </div>
         </div>
 
-        {/* Karate logo — the hero of the brand panel */}
-        <div style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center' }}>
-          <img
-            src="/logos/karate.png"
-            alt=""
-            aria-hidden
-            style={{ width:280, height:280, objectFit:'contain', filter:'drop-shadow(0 12px 40px rgba(0,0,0,0.6))', userSelect:'none' }}
-            draggable={false}
-          />
-        </div>
-
-        {/* Footer — motto */}
+        {/* Bottom — motto */}
         <div>
-          <div style={{ width:28, height:1, background:D.gold, marginBottom:14, opacity:0.7 }} />
-          <p style={{ fontSize:11, fontWeight:500, letterSpacing:'0.16em', color:'rgba(212,175,55,0.5)', textTransform:'uppercase', lineHeight:1.9 }}>
-            Strength<br/>Discipline<br/>Excellence
+          <div style={{ width:24, height:1, background:C.goldText, opacity:0.5, marginBottom:12 }} />
+          <p style={{ fontSize:10, fontWeight:500, letterSpacing:'0.20em',
+            color:'rgba(201,162,39,0.45)', textTransform:'uppercase',
+            lineHeight:2.2 }}>
+            Strength<br />Discipline<br />Excellence
           </p>
         </div>
       </div>
 
-      {/* Large watermark crest */}
-      <img
-        src="/logos/crest.png" alt="" aria-hidden
-        style={{ position:'absolute', right:'-15%', bottom:'-8%', width:380, height:380, objectFit:'contain', opacity:0.055, userSelect:'none', pointerEvents:'none', zIndex:1 }}
-        draggable={false}
-      />
-    </div>
-  );
-}
-
-// ─── Mobile header ───────────────────────────────────────────────────────────────
-function MobileHeader() {
-  return (
-    <div className="ak-mhead">
-      <img src="/logos/crest.png" alt="Ananda College" style={{ width:38, height:38, objectFit:'contain', flexShrink:0 }} draggable={false} />
-      <div>
-        <p style={{ fontSize:9, fontWeight:600, letterSpacing:'0.20em', color:D.muted, textTransform:'uppercase' }}>Ananda College</p>
-        <p style={{ fontSize:17, fontWeight:800, letterSpacing:'0.14em', color:D.white, textTransform:'uppercase', fontFamily:'Poppins,sans-serif', lineHeight:1.1 }}>Karate</p>
+      {/* Hero figure — large karate logo, atmospheric */}
+      <div className="ak-hero-wrap">
+        <img
+          src="/logos/karate.png" alt=""
+          aria-hidden className="ak-hero-img"
+          draggable={false}
+        />
       </div>
     </div>
   );
 }
 
-// ─── Shell ───────────────────────────────────────────────────────────────────────
+// ─── Mobile header ─────────────────────────────────────────────────────────────
+function MobileHead() {
+  return (
+    <div className="ak-mhead">
+      <img src="/logos/karate.png" alt="" aria-hidden className="ak-mhead-logo" draggable={false} />
+      <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+        <img src="/logos/crest.png" alt="Ananda College" style={{ width:28, height:28, objectFit:'contain', flexShrink:0 }} draggable={false} />
+        <div style={{ textAlign:'left' }}>
+          <span style={{ display:'block', fontSize:9, fontWeight:600, letterSpacing:'0.20em',
+            color:'rgba(201,162,39,0.55)', textTransform:'uppercase' }}>Ananda College</span>
+          <span style={{ display:'block', fontSize:16, fontWeight:800, letterSpacing:'0.12em',
+            color:C.snow, textTransform:'uppercase', fontFamily:'Poppins,sans-serif', lineHeight:1.1 }}>Karate</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Shell ─────────────────────────────────────────────────────────────────────
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="ak">
@@ -329,16 +427,16 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-// ─── Splash ──────────────────────────────────────────────────────────────────────
+// ─── Splash ────────────────────────────────────────────────────────────────────
 export function SplashScreen() {
   return (
     <Shell>
-      <MobileHeader />
-      <div style={{ display:'flex', flexDirection:'column', gap:14, paddingTop:16 }}>
-        <div style={{ width:28, height:1, background:D.gold, opacity:0.6 }} />
-        <p style={{ fontSize:11, letterSpacing:'0.16em', color:D.muted, textTransform:'uppercase' }}>Loading</p>
-        <div style={{ width:48, height:1, background:D.border, overflow:'hidden' }}>
-          <div style={{ height:'100%', background:D.gold, animation:'splashBar 1.4s ease-in-out infinite' }} />
+      <MobileHead />
+      <div style={{ display:'flex', flexDirection:'column', gap:12, paddingTop:8 }}>
+        <div style={{ width:24, height:1, background:C.goldText, opacity:0.5 }} />
+        <p style={{ fontSize:10, letterSpacing:'0.16em', color:C.muted, textTransform:'uppercase' }}>Loading</p>
+        <div style={{ width:48, height:1, background:C.wire, overflow:'hidden' }}>
+          <div style={{ height:'100%', background:C.goldText, animation:'splashBar 1.4s ease-in-out infinite' }} />
         </div>
         <style>{`@keyframes splashBar{0%{width:0}60%{width:85%}100%{width:100%;opacity:0}}`}</style>
       </div>
@@ -346,7 +444,7 @@ export function SplashScreen() {
   );
 }
 
-// ─── Login ───────────────────────────────────────────────────────────────────────
+// ─── Login ──────────────────────────────────────────────────────────────────────
 type LV = 'landing' | 'email' | 'forgot' | 'sent';
 
 export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onResetPassword }) {
@@ -374,8 +472,9 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
     const er = await onSignIn(email.trim(), pw);
     setBusy(false);
     if (er) {
-      if (er.message?.includes('Invalid login credentials')) { setErr('No account found with these details.'); setNotFound(true); }
-      else setErr(er.message || 'Sign in failed. Please try again.');
+      if (er.message?.includes('Invalid login credentials')) {
+        setErr('No account found with these details.'); setNotFound(true);
+      } else setErr(er.message || 'Sign in failed. Please try again.');
     }
   }
 
@@ -391,67 +490,51 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
 
   return (
     <Shell>
-      <MobileHeader />
+      <MobileHead />
 
-      {/* ── LANDING ── */}
       {view === 'landing' && (
-        <div key="l" className="ak-in">
+        <div key="a" className="ak-in">
           <div style={{ marginBottom:36 }}>
-            <p style={{ fontSize:11, fontWeight:600, letterSpacing:'0.14em', color:D.muted, textTransform:'uppercase', marginBottom:10 }}>Member portal</p>
-            <h1 style={{ fontSize:28, fontWeight:700, color:D.white, letterSpacing:'-0.025em', lineHeight:1.18, fontFamily:'Poppins,sans-serif' }}>
-              Welcome back
-            </h1>
-            <p style={{ marginTop:7, fontSize:14, color:D.muted, lineHeight:1.5 }}>
-              Sign in to your Ananda College Karate account
-            </p>
+            <span className="ak-eyebrow">Member portal</span>
+            <h1 className="ak-h1">Welcome back</h1>
+            <p className="ak-lead">Sign in to your Ananda College Karate account</p>
           </div>
 
           <div style={{ display:'flex', flexDirection:'column', gap:9 }}>
             {gErr && <p className="ak-err">{gErr}</p>}
-
-            {/* Google */}
             <button className="ak-btn-ghost" onClick={signInGoogle} disabled={gBusy}>
-              {gBusy ? <Spinner /> : <GoogleLogo />}
+              {gBusy ? <Spin /> : <GoogleLogo />}
               Continue with Google
             </button>
-
             <Or />
-
-            {/* Email */}
             <button className="ak-btn-red" onClick={() => setView('email')}>
               Continue with email
             </button>
           </div>
 
           <div className="ak-rule" />
-          <p style={{ marginTop:18, fontSize:13, color:D.muted, textAlign:'center' }}>
+          <p style={{ marginTop:18, fontSize:13, color:C.muted, textAlign:'center' }}>
             No account?{' '}<button className="ak-link-gold" onClick={onShowSignUp}>Create one</button>
           </p>
         </div>
       )}
 
-      {/* ── EMAIL SIGN-IN ── */}
       {view === 'email' && (
-        <div key="e" className="ak-in">
-          <button className="ak-back" onClick={() => { setView('landing'); setErr(''); setNotFound(false); }}>
-            <ArrowLeft /> Back
-          </button>
-
+        <div key="b" className="ak-in">
+          <Back onClick={() => { setView('landing'); setErr(''); setNotFound(false); }} />
           <div style={{ marginBottom:30 }}>
-            <h2 style={{ fontSize:22, fontWeight:700, color:D.white, letterSpacing:'-0.02em', fontFamily:'Poppins,sans-serif', marginBottom:5 }}>Sign in</h2>
-            <p style={{ fontSize:13, color:D.muted }}>Enter your credentials to continue</p>
+            <h1 className="ak-h1" style={{ fontSize:22 }}>Sign in</h1>
+            <p className="ak-lead">Enter your credentials to continue</p>
           </div>
-
-          <form onSubmit={signInEmail} noValidate style={{ display:'flex', flexDirection:'column', gap:16 }}>
-            <FieldRow label="Email">
+          <form onSubmit={signInEmail} noValidate style={{ display:'flex', flexDirection:'column', gap:15 }}>
+            <F label="Email">
               <input className="ak-input" type="email" value={email}
                 onChange={e => setEmail(e.target.value)} autoCapitalize="none"
                 autoComplete="email" required placeholder="you@example.com" autoFocus
                 style={{ paddingLeft:13, paddingRight:13 }}
               />
-            </FieldRow>
-
-            <FieldRow label="Password">
+            </F>
+            <F label="Password">
               <div style={{ position:'relative' }}>
                 <input className="ak-input" type={showPw ? 'text' : 'password'} value={pw}
                   onChange={e => setPw(e.target.value)} required autoComplete="current-password"
@@ -459,20 +542,21 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
                 />
                 <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
                   aria-label={showPw ? 'Hide password' : 'Show password'}
-                  style={{ position:'absolute', right:0, top:0, bottom:0, width:40, background:'none', border:'none', cursor:'pointer', color:D.muted, display:'flex', alignItems:'center', justifyContent:'center', transition:'color 130ms' }}
-                  onMouseEnter={e => (e.currentTarget.style.color = D.white)}
-                  onMouseLeave={e => (e.currentTarget.style.color = D.muted)}
+                  style={{ position:'absolute', right:0, top:0, bottom:0, width:40,
+                    background:'none', border:'none', cursor:'pointer', color:C.muted,
+                    display:'flex', alignItems:'center', justifyContent:'center',
+                    transition:'color 130ms' }}
+                  onMouseEnter={e => (e.currentTarget.style.color = C.snow)}
+                  onMouseLeave={e => (e.currentTarget.style.color = C.muted)}
                 >
                   {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
                 </button>
               </div>
-            </FieldRow>
-
+            </F>
             {err && <p className="ak-err">{err}</p>}
-
             <div style={{ display:'flex', flexDirection:'column', gap:8, marginTop:2 }}>
               <button className="ak-btn-red" type="submit" disabled={busy}>
-                {busy ? <><Spinner /> Signing in…</> : 'Sign in'}
+                {busy ? <><Spin /> Signing in…</> : 'Sign in'}
               </button>
               {notFound && (
                 <button className="ak-btn-ghost" type="button" onClick={onShowSignUp}>
@@ -480,9 +564,8 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
                 </button>
               )}
             </div>
-
             <p style={{ textAlign:'center', marginTop:4 }}>
-              <button className="ak-link-muted" type="button" style={{ fontSize:12 }}
+              <button className="ak-link-muted" type="button"
                 onClick={() => { setFEmail(email); setFErr(''); setView('forgot'); }}>
                 Forgot your password?
               </button>
@@ -491,43 +574,40 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
         </div>
       )}
 
-      {/* ── FORGOT ── */}
       {view === 'forgot' && (
-        <div key="f" className="ak-in">
-          <button className="ak-back" onClick={() => { setView('email'); setFErr(''); }}>
-            <ArrowLeft /> Back
-          </button>
+        <div key="c" className="ak-in">
+          <Back onClick={() => { setView('email'); setFErr(''); }} />
           <div style={{ marginBottom:30 }}>
-            <h2 style={{ fontSize:22, fontWeight:700, color:D.white, letterSpacing:'-0.02em', fontFamily:'Poppins,sans-serif', marginBottom:5 }}>Reset password</h2>
-            <p style={{ fontSize:13, color:D.muted }}>We'll email you a link to reset your password</p>
+            <h1 className="ak-h1" style={{ fontSize:22 }}>Reset password</h1>
+            <p className="ak-lead">We'll email you a reset link</p>
           </div>
-          <form onSubmit={forgot} noValidate style={{ display:'flex', flexDirection:'column', gap:16 }}>
-            <FieldRow label="Email">
+          <form onSubmit={forgot} noValidate style={{ display:'flex', flexDirection:'column', gap:15 }}>
+            <F label="Email">
               <input className="ak-input" type="email" value={fEmail}
                 onChange={e => setFEmail(e.target.value)} autoCapitalize="none"
                 autoComplete="email" required placeholder="you@example.com" autoFocus
                 style={{ paddingLeft:13, paddingRight:13 }}
               />
-            </FieldRow>
+            </F>
             {fErr && <p className="ak-err">{fErr}</p>}
             <button className="ak-btn-red" type="submit" disabled={fBusy}>
-              {fBusy ? <><Spinner /> Sending…</> : 'Send reset link'}
+              {fBusy ? <><Spin /> Sending…</> : 'Send reset link'}
             </button>
           </form>
         </div>
       )}
 
-      {/* ── SENT ── */}
       {view === 'sent' && (
-        <div key="s" className="ak-in">
-          <div className="ak-icon-box" style={{ background:'rgba(201,162,39,0.08)', border:`1px solid rgba(201,162,39,0.2)` }}>
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={D.gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+        <div key="d" className="ak-in">
+          <div className="ak-icon-box">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"/>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
             </svg>
           </div>
-          <h2 style={{ fontSize:21, fontWeight:700, color:D.white, letterSpacing:'-0.02em', fontFamily:'Poppins,sans-serif', marginBottom:8 }}>Check your inbox</h2>
-          <p style={{ fontSize:13, color:D.muted, lineHeight:1.65, marginBottom:24 }}>
-            Reset link sent to <span style={{ color:D.white, fontWeight:500 }}>{fEmail}</span>.
+          <h1 className="ak-h1" style={{ fontSize:21, marginBottom:8 }}>Check your inbox</h1>
+          <p className="ak-lead" style={{ marginBottom:24 }}>
+            Reset link sent to <span style={{ color:C.snow, fontWeight:500 }}>{fEmail}</span>.
           </p>
           <button className="ak-btn-ghost" onClick={() => { setView('email'); setFEmail(''); }}>
             Back to sign in
@@ -538,7 +618,7 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
   );
 }
 
-// ─── Reset Password ───────────────────────────────────────────────────────────────
+// ─── Reset Password ─────────────────────────────────────────────────────────────
 export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
   const [pw, setPw] = React.useState('');
   const [pw2, setPw2] = React.useState('');
@@ -559,51 +639,49 @@ export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
   }
 
   if (done) return (
-    <Shell>
-      <MobileHeader />
+    <Shell><MobileHead />
       <div className="ak-in">
-        <div className="ak-icon-box" style={{ background:'rgba(201,162,39,0.08)', border:`1px solid rgba(201,162,39,0.2)` }}>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={D.gold} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <div className="ak-icon-box">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </div>
-        <h2 style={{ fontSize:21, fontWeight:700, color:D.white, fontFamily:'Poppins,sans-serif', marginBottom:7 }}>Password updated</h2>
-        <p style={{ fontSize:13, color:D.muted, marginBottom:24 }}>You can now sign in with your new password.</p>
+        <h1 className="ak-h1" style={{ fontSize:21, marginBottom:7 }}>Password updated</h1>
+        <p className="ak-lead" style={{ marginBottom:24 }}>You can now sign in with your new password.</p>
         <button className="ak-btn-red" onClick={onDone}>Continue to Sign In</button>
       </div>
     </Shell>
   );
 
   return (
-    <Shell>
-      <MobileHeader />
+    <Shell><MobileHead />
       <div className="ak-in">
         <div style={{ marginBottom:30 }}>
-          <h2 style={{ fontSize:22, fontWeight:700, color:D.white, letterSpacing:'-0.02em', fontFamily:'Poppins,sans-serif', marginBottom:5 }}>New password</h2>
-          <p style={{ fontSize:13, color:D.muted }}>Choose a strong password</p>
+          <h1 className="ak-h1" style={{ fontSize:22 }}>New password</h1>
+          <p className="ak-lead">Choose a strong password for your account</p>
         </div>
-        <form onSubmit={submit} noValidate style={{ display:'flex', flexDirection:'column', gap:16 }}>
-          <FieldRow label="New password">
+        <form onSubmit={submit} noValidate style={{ display:'flex', flexDirection:'column', gap:15 }}>
+          <F label="New password">
             <div style={{ position:'relative' }}>
               <input className="ak-input" type={showPw ? 'text' : 'password'} value={pw}
                 onChange={e => setPw(e.target.value)} required autoFocus autoComplete="new-password"
                 placeholder="At least 6 characters"
               />
               <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
-                style={{ position:'absolute', right:0, top:0, bottom:0, width:40, background:'none', border:'none', cursor:'pointer', color:D.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                style={{ position:'absolute', right:0, top:0, bottom:0, width:40, background:'none', border:'none', cursor:'pointer', color:C.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
               </button>
             </div>
-          </FieldRow>
-          <FieldRow label="Confirm password">
+          </F>
+          <F label="Confirm password">
             <input className="ak-input" type="password" value={pw2}
               onChange={e => setPw2(e.target.value)} required autoComplete="new-password"
               placeholder="Re-enter password" style={{ paddingLeft:13, paddingRight:13 }}
             />
-          </FieldRow>
+          </F>
           {err && <p className="ak-err">{err}</p>}
           <button className="ak-btn-red" type="submit" disabled={busy}>
-            {busy ? <><Spinner /> Updating…</> : 'Update password'}
+            {busy ? <><Spin /> Updating…</> : 'Update password'}
           </button>
         </form>
       </div>
@@ -611,29 +689,28 @@ export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
   );
 }
 
-// ─── No Profile ───────────────────────────────────────────────────────────────────
+// ─── No Profile ────────────────────────────────────────────────────────────────
 export function NoProfileScreen({ email, onSignOut }) {
   return (
-    <Shell>
-      <MobileHeader />
+    <Shell><MobileHead />
       <div className="ak-in">
-        <div className="ak-icon-box" style={{ background:'rgba(201,162,39,0.08)', border:`1px solid rgba(201,162,39,0.2)` }}>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={D.gold} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <div className="ak-icon-box">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
         </div>
-        <h2 style={{ fontSize:20, fontWeight:700, color:D.white, fontFamily:'Poppins,sans-serif', marginBottom:8 }}>Account not activated</h2>
-        <p style={{ fontSize:13, color:D.muted, lineHeight:1.65, marginBottom:4 }}>
-          <span style={{ color:D.white }}>{email}</span> is not linked to a member profile.
+        <h1 className="ak-h1" style={{ fontSize:20, marginBottom:8 }}>Account not activated</h1>
+        <p className="ak-lead" style={{ marginBottom:4 }}>
+          <span style={{ color:C.snow }}>{email}</span> is not linked to a member profile.
         </p>
-        <p style={{ fontSize:13, color:D.subtle, marginBottom:28 }}>Contact your coach to activate your account.</p>
+        <p style={{ fontSize:13, color:C.subtle, marginBottom:28 }}>Contact your coach to activate your account.</p>
         <button className="ak-btn-ghost" onClick={onSignOut}>Sign out</button>
       </div>
     </Shell>
   );
 }
 
-// ─── Sign Up ──────────────────────────────────────────────────────────────────────
+// ─── Sign Up ───────────────────────────────────────────────────────────────────
 export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
   const [view, setView] = React.useState<'landing' | 'form'>('landing');
   const [name, setName] = React.useState('');
@@ -669,16 +746,15 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
   }
 
   if (success) return (
-    <Shell>
-      <MobileHeader />
+    <Shell><MobileHead />
       <div className="ak-in">
-        <div className="ak-icon-box" style={{ background:'rgba(201,162,39,0.08)', border:`1px solid rgba(201,162,39,0.2)` }}>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={D.gold} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <div className="ak-icon-box">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </div>
-        <h2 style={{ fontSize:21, fontWeight:700, color:D.white, fontFamily:'Poppins,sans-serif', marginBottom:7 }}>Account created</h2>
-        <p style={{ fontSize:13, color:D.muted, marginBottom:24 }}>Your account has been created successfully.</p>
+        <h1 className="ak-h1" style={{ fontSize:21, marginBottom:7 }}>Account created</h1>
+        <p className="ak-lead" style={{ marginBottom:24 }}>Your account has been created successfully.</p>
         <button className="ak-btn-red" onClick={onBackToLogin}>Go to Sign In</button>
       </div>
     </Shell>
@@ -686,74 +762,72 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
 
   return (
     <Shell>
-      <MobileHeader />
+      <MobileHead />
 
       {view === 'landing' && (
-        <div key="l" className="ak-in">
+        <div key="x" className="ak-in">
           <div style={{ marginBottom:36 }}>
-            <p style={{ fontSize:11, fontWeight:600, letterSpacing:'0.14em', color:D.muted, textTransform:'uppercase', marginBottom:10 }}>Member portal</p>
-            <h1 style={{ fontSize:26, fontWeight:700, color:D.white, letterSpacing:'-0.025em', lineHeight:1.2, fontFamily:'Poppins,sans-serif' }}>Create account</h1>
-            <p style={{ marginTop:7, fontSize:14, color:D.muted }}>Join Ananda College Karate</p>
+            <span className="ak-eyebrow">Member portal</span>
+            <h1 className="ak-h1" style={{ fontSize:24 }}>Create account</h1>
+            <p className="ak-lead">Join Ananda College Karate</p>
           </div>
           <div style={{ display:'flex', flexDirection:'column', gap:9 }}>
             {gErr && <p className="ak-err">{gErr}</p>}
             <button className="ak-btn-ghost" onClick={signInGoogle} disabled={gBusy}>
-              {gBusy ? <Spinner /> : <GoogleLogo />}
+              {gBusy ? <Spin /> : <GoogleLogo />}
               Continue with Google
             </button>
             <Or />
             <button className="ak-btn-red" onClick={() => setView('form')}>Continue with email</button>
           </div>
           <div className="ak-rule" />
-          <p style={{ marginTop:18, fontSize:13, color:D.muted, textAlign:'center' }}>
+          <p style={{ marginTop:18, fontSize:13, color:C.muted, textAlign:'center' }}>
             Already have an account?{' '}<button className="ak-link-gold" onClick={onBackToLogin}>Sign in</button>
           </p>
         </div>
       )}
 
       {view === 'form' && (
-        <div key="f" className="ak-in">
-          <button className="ak-back" onClick={() => { setView('landing'); setErr(''); }}>
-            <ArrowLeft /> Back
-          </button>
+        <div key="y" className="ak-in">
+          <Back onClick={() => { setView('landing'); setErr(''); }} />
           <div style={{ marginBottom:28 }}>
-            <h2 style={{ fontSize:22, fontWeight:700, color:D.white, letterSpacing:'-0.02em', fontFamily:'Poppins,sans-serif', marginBottom:5 }}>Your details</h2>
-            <p style={{ fontSize:13, color:D.muted }}>Fill in your information below</p>
+            <h1 className="ak-h1" style={{ fontSize:22 }}>Your details</h1>
+            <p className="ak-lead">Fill in your information below</p>
           </div>
-          <form onSubmit={signUp} noValidate style={{ display:'flex', flexDirection:'column', gap:15 }}>
-            <FieldRow label="Full name">
+          <form onSubmit={signUp} noValidate style={{ display:'flex', flexDirection:'column', gap:14 }}>
+            <F label="Full name">
               <input className="ak-input" type="text" value={name} onChange={e => setName(e.target.value)}
                 required placeholder="Your full name" autoComplete="name" autoFocus
                 style={{ paddingLeft:13, paddingRight:13 }}
               />
-            </FieldRow>
-            <FieldRow label="Email">
+            </F>
+            <F label="Email">
               <input className="ak-input" type="email" value={email} onChange={e => setEmail(e.target.value)}
                 autoCapitalize="none" autoComplete="email" required placeholder="you@example.com"
                 style={{ paddingLeft:13, paddingRight:13 }}
               />
-            </FieldRow>
-            <FieldRow label="Password">
+            </F>
+            <F label="Password">
               <div style={{ position:'relative' }}>
                 <input className="ak-input" type={showPw ? 'text' : 'password'} value={pw}
                   onChange={e => setPw(e.target.value)} required autoComplete="new-password"
                   placeholder="At least 6 characters"
                 />
                 <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
-                  style={{ position:'absolute', right:0, top:0, bottom:0, width:40, background:'none', border:'none', cursor:'pointer', color:D.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  style={{ position:'absolute', right:0, top:0, bottom:0, width:40, background:'none', border:'none', cursor:'pointer', color:C.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
                   {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
                 </button>
               </div>
-            </FieldRow>
-            <FieldRow label="Confirm password">
-              <input className="ak-input" type="password" value={pw2} onChange={e => setPw2(e.target.value)}
-                required autoComplete="new-password" placeholder="Re-enter password"
-                style={{ paddingLeft:13, paddingRight:13 }}
+            </F>
+            <F label="Confirm password">
+              <input className="ak-input" type="password" value={pw2}
+                onChange={e => setPw2(e.target.value)} required autoComplete="new-password"
+                placeholder="Re-enter password" style={{ paddingLeft:13, paddingRight:13 }}
               />
-            </FieldRow>
+            </F>
             {err && <p className="ak-err">{err}</p>}
             <button className="ak-btn-red" type="submit" disabled={busy} style={{ marginTop:4 }}>
-              {busy ? <><Spinner /> Creating…</> : 'Create account'}
+              {busy ? <><Spin /> Creating…</> : 'Create account'}
             </button>
           </form>
         </div>
