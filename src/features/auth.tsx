@@ -2,17 +2,14 @@
 import { Eye, EyeOff } from '../icons';
 
 /*
-  ACK Login — Athletic Heritage × Soft Sky Blue
-  Composition: deep navy hero panel (top 42%) → overlapping white card (bottom)
-  - ananda.png (white-on-transparent) used on navy hero — no white box
-  - Card overlaps hero by 28px with 24px top-left/right radius
-  - Footer pinned to screen bottom
-  Colour: #245477 navy hero · #F0F6FB page · #FFFFFF card
+  ACK Login — Refined Soft Sky Blue
+  Single brand mark (karate.png) on light background
+  Clean three-section vertical composition
+  Palette: #F0F6FB bg · #FFFFFF card · #397BAA primary · #245477 deep
 */
 
 const T = {
   page:   '#F0F6FB',
-  hero:   '#1A3D54',   // deep navy — slightly richer than #245477 alone
   card:   '#FFFFFF',
   pale:   '#E3F0F8',
   blue:   '#397BAA',
@@ -34,182 +31,146 @@ const CSS = `
     min-height: 100dvh;
     background: ${T.page};
     display: flex; flex-direction: column; align-items: center;
-    font-family: -apple-system, 'Inter', system-ui, sans-serif;
-    overflow-x: hidden;
+    font-family: -apple-system, 'Inter', system-ui, 'SF Pro Display', sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* ── Single-column, max 430px ── */
+  /* ── Single-column, max 420px ── */
   .ak-col {
-    width: 100%; max-width: 430px;
+    width: 100%; max-width: 420px;
     min-height: 100dvh;
     display: flex; flex-direction: column;
-    position: relative;
   }
 
   /* ══════════════════════════════════════════════════════
-     HERO — deep navy athletic panel
-     Height: 42vh on mobile, min 220px, max 320px
+     BRAND HEADER — single logo on light bg
   ══════════════════════════════════════════════════════ */
-  .ak-hero {
-    background: ${T.hero};
-    min-height: 220px;
-    height: 42vh;
-    max-height: 320px;
-    flex-shrink: 0;
-    position: relative;
-    overflow: hidden;
-    padding-top: max(env(safe-area-inset-top), 20px);
+  .ak-brand {
+    padding: max(env(safe-area-inset-top), 44px) 24px 32px;
+    display: flex; flex-direction: column; align-items: center;
   }
-
-  /* Subtle pale-blue radial — depth without noise */
-  .ak-hero::before {
-    content: '';
-    position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse 90% 70% at 50% 110%,
-      rgba(57,123,170,0.22) 0%, transparent 65%);
-  }
-
-  /* Thin gold accent stripe along the bottom of the hero */
-  .ak-hero::after {
-    content: '';
-    position: absolute; bottom: 0; left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg,
-      transparent 0%,
-      ${T.gold} 20%,
-      ${T.gold} 80%,
-      transparent 100%);
-    opacity: 0.55;
-  }
-
-  /* ── Top bar: crest + wordmark ── */
-  .ak-hero-top {
-    position: relative; z-index: 2;
-    display: flex; align-items: center; gap: 10px;
-    padding: 14px 20px 0;
-  }
-  .ak-hero-crest {
-    width: 36px; height: 36px; object-fit: contain; flex-shrink: 0;
-  }
-  .ak-hero-wm { display: flex; flex-direction: column; }
-  .ak-hero-wm-top {
-    font-size: 8px; font-weight: 500; letter-spacing: 0.20em;
-    text-transform: uppercase; color: rgba(255,255,255,0.55); line-height: 1;
-  }
-  .ak-hero-wm-name {
-    font-size: 15px; font-weight: 800; letter-spacing: 0.10em;
-    text-transform: uppercase; color: #fff; line-height: 1.1;
-  }
-
-  /* ── Large white karate silhouette ── */
-  .ak-hero-fig {
-    position: absolute;
-    bottom: -4px; left: 50%; transform: translateX(-50%);
-    height: 88%; width: auto;
-    pointer-events: none; z-index: 1;
-    display: flex; align-items: flex-end;
-  }
-  .ak-hero-fig img {
-    height: 100%; width: auto;
-    object-fit: contain;
-    opacity: 0.92;
-    /* ananda.png is white-on-transparent — renders cleanly on navy */
-    filter: drop-shadow(0 2px 16px rgba(0,0,0,0.30));
+  .ak-brand-logo {
+    width: 200px; height: auto; object-fit: contain;
   }
 
   /* ══════════════════════════════════════════════════════
-     CARD — overlaps hero by 28px, curved top edge
+     CARD — white surface, refined shadow
   ══════════════════════════════════════════════════════ */
-  .ak-card-outer {
+  .ak-card-wrap {
     flex: 1;
-    background: ${T.page};
     display: flex; flex-direction: column;
-    margin-top: -28px;        /* overlap the hero */
+    padding: 0 20px;
   }
 
   .ak-card {
     background: ${T.card};
-    border-radius: 24px 24px 0 0;
-    padding: 28px 24px 24px;
+    border-radius: 20px;
+    padding: 32px 28px 28px;
     box-shadow:
-      0 -2px 12px rgba(26,61,84,0.10),
-      0 1px 0 rgba(255,255,255,0.8) inset;
-    border-top: 1px solid rgba(26,61,84,0.07);
+      0 1px 2px rgba(36,84,119,0.04),
+      0 4px 16px rgba(36,84,119,0.08),
+      0 12px 48px rgba(36,84,119,0.08);
+    border: 1px solid ${T.border};
   }
 
   /* ── Card heading ── */
-  .ak-ch { margin-bottom: 22px; }
+  .ak-ch { margin-bottom: 24px; text-align: center; }
   .ak-h1 {
-    font-size: 23px; font-weight: 700; color: ${T.text};
-    letter-spacing: -0.025em; line-height: 1.2; margin-bottom: 4px;
+    font-size: 26px; font-weight: 700; color: ${T.text};
+    letter-spacing: -0.030em; line-height: 1.15; margin-bottom: 6px;
   }
-  .ak-lead { font-size: 14px; color: ${T.muted}; line-height: 1.5; }
+  .ak-lead {
+    font-size: 15px; color: ${T.muted}; line-height: 1.5;
+    letter-spacing: -0.005em;
+  }
 
   /* ── Buttons ── */
   .ak-btn-g {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    width: 100%; height: 50px;
-    background: ${T.card}; border: 1.5px solid ${T.border}; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 11px;
+    width: 100%; height: 52px;
+    background: ${T.card}; border: 1.5px solid ${T.border}; border-radius: 13px;
     color: ${T.text}; font-size: 15px; font-weight: 500; font-family: inherit;
-    cursor: pointer; transition: background 140ms, border-color 140ms, transform 100ms;
+    cursor: pointer;
+    transition: all 160ms cubic-bezier(0.4,0,0.2,1);
   }
-  .ak-btn-g:hover:not(:disabled) { background: ${T.pale}; border-color: #C6DAEA; }
-  .ak-btn-g:active:not(:disabled) { transform: scale(0.985); }
+  .ak-btn-g:hover:not(:disabled) {
+    background: ${T.pale}; border-color: #B8D3E5;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(36,84,119,0.08);
+  }
+  .ak-btn-g:active:not(:disabled) { transform: translateY(0); }
   .ak-btn-g:disabled { opacity: 0.4; cursor: not-allowed; }
-  .ak-btn-g:focus-visible { outline: 2px solid ${T.blue}; outline-offset: 2px; }
+  .ak-btn-g:focus-visible {
+    outline: 2px solid ${T.blue}; outline-offset: 2px;
+  }
 
   .ak-btn-p {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    width: 100%; height: 50px;
-    background: ${T.deep}; border: none; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 11px;
+    width: 100%; height: 52px;
+    background: ${T.deep}; border: none; border-radius: 13px;
     color: #fff; font-size: 15px; font-weight: 600; font-family: inherit;
     cursor: pointer;
-    transition: background 140ms, box-shadow 140ms, transform 100ms;
-    box-shadow: 0 2px 10px rgba(36,84,119,0.24);
+    transition: all 160ms cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 0 2px 10px rgba(36,84,119,0.20);
   }
-  .ak-btn-p:hover:not(:disabled) { background: #1E4668; box-shadow: 0 4px 16px rgba(36,84,119,0.34); }
-  .ak-btn-p:active:not(:disabled) { transform: scale(0.985); }
+  .ak-btn-p:hover:not(:disabled) {
+    background: #1E4668;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(36,84,119,0.28);
+  }
+  .ak-btn-p:active:not(:disabled) { transform: translateY(0); }
   .ak-btn-p:disabled { opacity: 0.4; cursor: not-allowed; }
-  .ak-btn-p:focus-visible { outline: 2px solid ${T.blue}; outline-offset: 2px; }
+  .ak-btn-p:focus-visible {
+    outline: 2px solid ${T.blue}; outline-offset: 2px;
+  }
 
   .ak-btn-s {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    width: 100%; height: 50px;
-    background: ${T.pale}; border: 1.5px solid #C6DAEA; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 11px;
+    width: 100%; height: 52px;
+    background: ${T.pale}; border: 1.5px solid #C0DBEC; border-radius: 13px;
     color: ${T.deep}; font-size: 15px; font-weight: 500; font-family: inherit;
-    cursor: pointer; transition: background 140ms, transform 100ms;
+    cursor: pointer;
+    transition: all 160ms cubic-bezier(0.4,0,0.2,1);
   }
-  .ak-btn-s:hover:not(:disabled) { background: #D4E9F4; }
-  .ak-btn-s:active:not(:disabled) { transform: scale(0.985); }
+  .ak-btn-s:hover:not(:disabled) {
+    background: #D4E9F4;
+    transform: translateY(-1px);
+  }
+  .ak-btn-s:active:not(:disabled) { transform: translateY(0); }
   .ak-btn-s:disabled { opacity: 0.4; cursor: not-allowed; }
-  .ak-btn-s:focus-visible { outline: 2px solid ${T.blue}; outline-offset: 2px; }
+  .ak-btn-s:focus-visible {
+    outline: 2px solid ${T.blue}; outline-offset: 2px;
+  }
 
   /* ── Divider ── */
-  .ak-or { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .ak-or {
+    display: flex; align-items: center; gap: 12px;
+    margin: 8px 0;
+  }
   .ak-or hr { flex: 1; border: none; border-top: 1px solid ${T.border}; }
   .ak-or span {
-    font-size: 11px; font-weight: 500; letter-spacing: 0.12em;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
     text-transform: uppercase; color: ${T.muted};
   }
 
   /* ── Field ── */
   .ak-label {
-    display: block; font-size: 12px; font-weight: 500;
-    letter-spacing: 0.04em; color: ${T.text}; margin-bottom: 7px;
+    display: block; font-size: 13px; font-weight: 500;
+    letter-spacing: -0.005em; color: ${T.text}; margin-bottom: 8px;
   }
   .ak-input {
-    display: block; width: 100%; height: 48px;
-    background: ${T.pale}; border: 1.5px solid ${T.border}; border-radius: 10px;
-    padding: 0 42px 0 14px; font-size: 15px; font-family: inherit;
+    display: block; width: 100%; height: 50px;
+    background: ${T.pale}; border: 1.5px solid ${T.border}; border-radius: 11px;
+    padding: 0 42px 0 15px; font-size: 15px; font-family: inherit;
     color: ${T.text}; outline: none;
-    transition: border-color 150ms, background 150ms, box-shadow 150ms;
+    transition: all 180ms cubic-bezier(0.4,0,0.2,1);
     caret-color: ${T.blue};
   }
-  .ak-input::placeholder { color: #9FB7C8; }
-  .ak-input:hover { border-color: #BACED9; }
+  .ak-input::placeholder { color: #98B4C7; }
+  .ak-input:hover { border-color: #B8D3E5; }
   .ak-input:focus {
     border-color: ${T.blue}; background: ${T.card};
-    box-shadow: 0 0 0 3px rgba(57,123,170,0.14);
+    box-shadow: 0 0 0 3px rgba(57,123,170,0.12);
   }
   .ak-input::selection { background: rgba(57,123,170,0.18); }
   .ak-input:-webkit-autofill, .ak-input:-webkit-autofill:focus {
@@ -220,78 +181,86 @@ const CSS = `
 
   /* ── Misc ── */
   .ak-back {
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; gap: 7px;
     background: none; border: none; cursor: pointer;
-    color: ${T.muted}; font-size: 13px; font-family: inherit;
-    padding: 0; margin-bottom: 20px; transition: color 130ms;
+    color: ${T.muted}; font-size: 14px; font-weight: 500; font-family: inherit;
+    padding: 0; margin-bottom: 24px;
+    transition: color 150ms cubic-bezier(0.4,0,0.2,1);
   }
   .ak-back:hover { color: ${T.deep}; }
 
-  .ak-acct { text-align: center; font-size: 14px; color: ${T.muted}; margin-top: 18px; }
+  .ak-acct {
+    text-align: center; font-size: 14px; color: ${T.muted};
+    margin-top: 20px; letter-spacing: -0.005em;
+  }
   .ak-acct-link {
     background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit; font-size: 14px; font-weight: 500; color: ${T.blue};
-    text-decoration: underline; text-underline-offset: 3px;
-    text-decoration-color: rgba(57,123,170,0.35);
-    transition: color 130ms, text-decoration-color 130ms;
+    font-family: inherit; font-size: 14px; font-weight: 600; color: ${T.blue};
+    text-decoration: none;
+    transition: color 150ms cubic-bezier(0.4,0,0.2,1);
   }
-  .ak-acct-link:hover { color: ${T.deep}; text-decoration-color: ${T.deep}; }
+  .ak-acct-link:hover { color: ${T.deep}; }
 
   .ak-forgot {
     background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit; font-size: 13px; color: ${T.muted};
-    text-decoration: underline; text-underline-offset: 3px;
-    text-decoration-color: transparent; transition: color 130ms;
-    display: block; text-align: center; margin-top: 14px;
+    font-family: inherit; font-size: 14px; font-weight: 500;
+    color: ${T.muted}; text-decoration: none;
+    transition: color 150ms cubic-bezier(0.4,0,0.2,1);
+    display: block; text-align: center; margin-top: 16px;
   }
   .ak-forgot:hover { color: ${T.blue}; }
 
   .ak-err {
-    font-size: 13px; color: ${T.err}; padding: 10px 13px;
-    background: rgba(198,83,83,0.07); border: 1px solid rgba(198,83,83,0.18);
-    border-radius: 8px; line-height: 1.5;
+    font-size: 13px; color: ${T.err}; padding: 11px 14px;
+    background: rgba(198,83,83,0.06); border: 1px solid rgba(198,83,83,0.16);
+    border-radius: 10px; line-height: 1.5; letter-spacing: -0.005em;
   }
 
   .ak-ibox {
-    width: 52px; height: 52px; border-radius: 13px;
+    width: 56px; height: 56px; border-radius: 14px;
     display: flex; align-items: center; justify-content: center;
-    background: ${T.pale}; border: 1.5px solid #C6DAEA; margin-bottom: 18px;
+    background: ${T.pale}; border: 1.5px solid #C0DBEC;
+    margin: 0 auto 20px;
   }
 
-  /* ── Page footer — below the card, page bg ── */
+  /* ── Page footer ── */
   .ak-footer {
-    background: ${T.page};
-    display: flex; align-items: center; gap: 10px;
-    padding: 14px 24px max(env(safe-area-inset-bottom), 16px);
+    display: flex; align-items: center; gap: 12px;
+    padding: 20px 24px max(env(safe-area-inset-bottom), 24px);
   }
   .ak-footer hr { flex: 1; border: none; border-top: 1px solid ${T.border}; }
   .ak-footer-t {
-    font-size: 10px; font-weight: 500; letter-spacing: 0.18em;
-    text-transform: uppercase; color: ${T.muted}; opacity: 0.6; white-space: nowrap;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
+    text-transform: uppercase; color: ${T.muted}; opacity: 0.55;
+    white-space: nowrap;
   }
 
-  /* ── Sub-view shell (email/forgot/etc) — no hero, plain light bg ── */
+  /* ── Sub-view shell (email/forgot/etc) ── */
   .ak-sub {
     min-height: 100dvh;
     background: ${T.page};
     display: flex; flex-direction: column; align-items: center;
-    font-family: -apple-system, 'Inter', system-ui, sans-serif;
-    padding: max(env(safe-area-inset-top), 32px) 20px
-             max(env(safe-area-inset-bottom), 20px);
+    font-family: -apple-system, 'Inter', system-ui, 'SF Pro Display', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: max(env(safe-area-inset-top), 44px) 20px
+             max(env(safe-area-inset-bottom), 24px);
   }
   .ak-sub-inner {
-    width: 100%; max-width: 390px; flex: 1;
+    width: 100%; max-width: 400px; flex: 1;
     display: flex; flex-direction: column; justify-content: center;
   }
   .ak-sub-card {
     background: ${T.card};
-    border-radius: 18px;
-    padding: 28px 24px 24px;
-    box-shadow: 0 1px 3px rgba(26,61,84,0.06), 0 6px 20px rgba(26,61,84,0.08);
+    border-radius: 20px;
+    padding: 32px 28px 28px;
+    box-shadow:
+      0 1px 2px rgba(36,84,119,0.04),
+      0 4px 16px rgba(36,84,119,0.08),
+      0 12px 48px rgba(36,84,119,0.08);
     border: 1px solid ${T.border};
   }
   .ak-sub-footer {
-    display: flex; align-items: center; gap: 10px; margin-top: 20px;
+    display: flex; align-items: center; gap: 12px; margin-top: 24px;
   }
   .ak-sub-footer hr { flex: 1; border: none; border-top: 1px solid ${T.border}; }
 
@@ -305,16 +274,15 @@ const CSS = `
   .ak-spin-dk { border-color: rgba(36,84,119,0.2); border-top-color: ${T.deep}; }
 
   /* ── Entrance ── */
-  @keyframes ak-up { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-  .ak-anim { animation: ak-up 0.26s cubic-bezier(0.22,1,0.36,1) both; }
+  @keyframes ak-up { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  .ak-anim { animation: ak-up 0.32s cubic-bezier(0.22,1,0.36,1) both; }
   @media(prefers-reduced-motion:reduce) { .ak-anim { animation:none; } }
 
-  /* ── Desktop: cap and centre ── */
+  /* ── Desktop ── */
   @media(min-width:640px) {
-    .ak { justify-content: center; padding: 32px 20px; }
-    .ak-col { min-height: unset; border-radius: 24px; overflow: hidden; box-shadow: 0 8px 48px rgba(26,61,84,0.14); }
-    .ak-hero { max-height: 280px; }
-    .ak-card { border-radius: 0; }
+    .ak { justify-content: center; padding: 48px 20px; }
+    .ak-col { min-height: unset; }
+    .ak-brand { padding-top: 48px; padding-bottom: 36px; }
     .ak-sub { justify-content: center; padding: 48px 20px; }
   }
 `;
@@ -362,22 +330,16 @@ function F({ label, children }: { label: string; children: React.ReactNode }) {
   return <div><label className="ak-label">{label}</label>{children}</div>;
 }
 
-// ─── Hero panel ───────────────────────────────────────────────────────────────
-function Hero() {
+// ─── Brand header — single logo ────────────────────────────────────────────────
+function Brand() {
   return (
-    <div className="ak-hero">
-      {/* Top bar: crest + wordmark */}
-      <div className="ak-hero-top">
-        <img src="/logos/crest.png" alt="Ananda College" className="ak-hero-crest" draggable={false} />
-        <div className="ak-hero-wm">
-          <span className="ak-hero-wm-top">Ananda College</span>
-          <span className="ak-hero-wm-name">Karate</span>
-        </div>
-      </div>
-      {/* White karate silhouette — ananda.png is white-on-transparent */}
-      <div className="ak-hero-fig">
-        <img src="/logos/ananda.png" alt="" aria-hidden draggable={false} />
-      </div>
+    <div className="ak-brand">
+      <img
+        src="/logos/karate.png"
+        alt="Ananda College Karate"
+        className="ak-brand-logo"
+        draggable={false}
+      />
     </div>
   );
 }
@@ -418,19 +380,19 @@ export function SplashScreen() {
     <div className="ak">
       <style>{CSS}</style>
       <div className="ak-col">
-        <Hero />
-        <div className="ak-card-outer">
+        <Brand />
+        <div className="ak-card-wrap">
           <div className="ak-card">
-            <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap: 14, padding:'8px 0' }}>
-              <div style={{ width: 24, height: 2, background: T.gold, borderRadius: 1, opacity: 0.65 }} />
-              <p style={{ fontSize: 11, letterSpacing:'0.14em', color: T.muted, textTransform:'uppercase' }}>Loading</p>
-              <div style={{ width: 48, height: 2, background: T.border, borderRadius: 1, overflow:'hidden' }}>
+            <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap: 16, padding:'12px 0' }}>
+              <div style={{ width: 28, height: 2, background: T.gold, borderRadius: 1, opacity: 0.65 }} />
+              <p style={{ fontSize: 11, letterSpacing:'0.14em', color: T.muted, textTransform:'uppercase', fontWeight: 600 }}>Loading</p>
+              <div style={{ width: 56, height: 2, background: T.border, borderRadius: 1, overflow:'hidden' }}>
                 <div style={{ height:'100%', background: T.blue, borderRadius: 1, animation:'splashBar 1.4s ease-in-out infinite' }} />
               </div>
             </div>
           </div>
-          <Footer />
         </div>
+        <Footer />
       </div>
       <style>{`@keyframes splashBar{0%{width:0}60%{width:85%}100%{width:100%;opacity:0}}`}</style>
     </div>
@@ -488,12 +450,12 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
           <h1 className="ak-h1" style={{ fontSize: 22 }}>Sign in</h1>
           <p className="ak-lead">Enter your credentials to continue</p>
         </div>
-        <form onSubmit={doEmail} noValidate style={{ display:'flex', flexDirection:'column', gap: 14 }}>
+        <form onSubmit={doEmail} noValidate style={{ display:'flex', flexDirection:'column', gap: 16 }}>
           <F label="Email">
             <input className="ak-input" type="email" value={email}
               onChange={e => setEmail(e.target.value)} autoCapitalize="none"
               autoComplete="email" required placeholder="you@example.com" autoFocus
-              style={{ paddingLeft: 14, paddingRight: 14 }}
+              style={{ paddingLeft: 15, paddingRight: 15 }}
             />
           </F>
           <F label="Password">
@@ -506,7 +468,8 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
                 aria-label={showPw ? 'Hide password' : 'Show password'}
                 style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 42,
                   background:'none', border:'none', cursor:'pointer', color: T.muted,
-                  display:'flex', alignItems:'center', justifyContent:'center', transition:'color 130ms' }}
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  transition:'color 150ms cubic-bezier(0.4,0,0.2,1)' }}
                 onMouseEnter={e => (e.currentTarget.style.color = T.deep)}
                 onMouseLeave={e => (e.currentTarget.style.color = T.muted)}
               >
@@ -515,7 +478,7 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
             </div>
           </F>
           {err && <p className="ak-err">{err}</p>}
-          <div style={{ display:'flex', flexDirection:'column', gap: 8, marginTop: 2 }}>
+          <div style={{ display:'flex', flexDirection:'column', gap: 10, marginTop: 4 }}>
             <button className="ak-btn-p" type="submit" disabled={busy}>
               {busy ? <Spin /> : 'Sign in'}
             </button>
@@ -577,20 +540,20 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
     </SubShell>
   );
 
-  // Landing view — hero + overlapping card
+  // Landing view
   return (
     <div className="ak">
       <style>{CSS}</style>
       <div className="ak-col">
-        <Hero />
-        <div className="ak-card-outer">
+        <Brand />
+        <div className="ak-card-wrap">
           <div className="ak-card ak-anim">
             <div className="ak-ch">
               <h1 className="ak-h1">Welcome back</h1>
               <p className="ak-lead">Sign in to your member account</p>
             </div>
-            {gErr && <p className="ak-err" style={{ marginBottom: 14 }}>{gErr}</p>}
-            <div style={{ display:'flex', flexDirection:'column', gap: 10 }}>
+            {gErr && <p className="ak-err" style={{ marginBottom: 16 }}>{gErr}</p>}
+            <div style={{ display:'flex', flexDirection:'column', gap: 11 }}>
               <button className="ak-btn-g" onClick={doGoogle} disabled={gBusy}>
                 {gBusy ? <Spin dk /> : <G />}
                 Continue with Google
@@ -605,8 +568,8 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
               No account? <button className="ak-acct-link" onClick={onShowSignUp}>Create one</button>
             </p>
           </div>
-          <Footer />
         </div>
+        <Footer />
       </div>
     </div>
   );
@@ -762,15 +725,15 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
     <div className="ak">
       <style>{CSS}</style>
       <div className="ak-col">
-        <Hero />
-        <div className="ak-card-outer">
+        <Brand />
+        <div className="ak-card-wrap">
           <div className="ak-card ak-anim">
             <div className="ak-ch">
               <h1 className="ak-h1">Create account</h1>
               <p className="ak-lead">Join Ananda College Karate</p>
             </div>
-            {gErr && <p className="ak-err" style={{ marginBottom: 14 }}>{gErr}</p>}
-            <div style={{ display:'flex', flexDirection:'column', gap: 10 }}>
+            {gErr && <p className="ak-err" style={{ marginBottom: 16 }}>{gErr}</p>}
+            <div style={{ display:'flex', flexDirection:'column', gap: 11 }}>
               <button className="ak-btn-g" onClick={doGoogle} disabled={gBusy}>
                 {gBusy ? <Spin dk /> : <G />}
                 Continue with Google
@@ -785,8 +748,8 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
               Already have an account? <button className="ak-acct-link" onClick={onBackToLogin}>Sign in</button>
             </p>
           </div>
-          <Footer />
         </div>
+        <Footer />
       </div>
     </div>
   );
