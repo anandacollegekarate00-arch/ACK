@@ -18,6 +18,9 @@ import {
   Star,
   LogOut,
   RefreshCw,
+  Key,
+  Link,
+  Shield,
 } from '../icons';
 import { MiniBarChart } from '../components/charts';
 import {
@@ -40,6 +43,11 @@ import { statsFor, monthlySeries } from '../lib/attendance';
 import { downloadCSV, parseCSV, csvToStudents } from '../lib/csv';
 import { AddAchievementModal } from './/achievements';
 import { CreateParentLoginModal, ResetParentPasswordDialog } from './/profile';
+import { 
+  GenerateLinkingCodeModal, 
+  ManualLinkParentStudentModal, 
+  ViewActiveLinkingCodesModal 
+} from './/linkingCodes';
 
 // Cross-references used by the profile page — module-level so the memo that
 // consumes them stays dependency-clean.
@@ -906,6 +914,10 @@ export function StudentProfilePage({
   onUpdateAchievement = undefined,
   onDeleteAchievement = undefined,
   onCreateParentAccount = undefined,
+  onGenerateLinkingCode = undefined,
+  onManualLinkParentStudent = undefined,
+  onRevokeLinkingCode = undefined,
+  onGetActiveLinkingCodes = undefined,
   onResetParentPassword = undefined,
   openTournament = undefined,
 }) {
@@ -918,6 +930,9 @@ export function StudentProfilePage({
   const [confirmErase, setConfirmErase] = React.useState(false);
   const [showRecord, setShowRecord] = React.useState(false);
   const [showCreateParentLogin, setShowCreateParentLogin] = React.useState(false);
+  const [showGenerateLinkingCode, setShowGenerateLinkingCode] = React.useState(false);
+  const [showManualLink, setShowManualLink] = React.useState(false);
+  const [showActiveCodes, setShowActiveCodes] = React.useState(false);
   const [resetParentTarget, setResetParentTarget] = React.useState(null);
   const isFormer = !!student.left_at;
   const st = statsFor(student.id, attendance);
@@ -1151,15 +1166,38 @@ export function StudentProfilePage({
           )}
           <p className="text-xs text-[var(--ack-muted)] mb-3">
             {parentProfiles.length > 0
-              ? 'Add another parent login (e.g. a second guardian) using a different WhatsApp number.'
-              : 'No parent login yet. Create one using their WhatsApp number — a random one-time password is generated, and they must change it on first sign-in.'}
+              ? 'Share a linking code with parents so they can link their account themselves, or manually link an existing parent account.'
+              : 'Generate a secure linking code for parents to redeem, or create a new parent account using their WhatsApp number.'}
           </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              onClick={() => setShowGenerateLinkingCode(true)}
+              className="w-full py-2.5 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+              style={{ background: ROYAL }}
+            >
+              <Key size={14} /> Generate Linking Code
+            </button>
+            <button
+              onClick={() => setShowManualLink(true)}
+              className="w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border"
+              style={{ borderColor: ROYAL, color: ROYAL }}
+            >
+              <Link size={14} /> Manual Link
+            </button>
+          </div>
           <button
             onClick={() => setShowCreateParentLogin(true)}
-            className="w-full py-2.5 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5"
-            style={{ background: ROYAL }}
+            className="w-full py-2.5 rounded-xl text-xs font-semibold mt-2 flex items-center justify-center gap-1.5 border"
+            style={{ borderColor: 'var(--ack-border)', color: 'var(--ack-text)' }}
           >
-            <UserPlus size={14} /> {parentProfiles.length > 0 ? 'Add Another Parent Login' : 'Create Parent Login'}
+            <UserPlus size={14} /> Or Create New Parent Account
+          </button>
+          <button
+            onClick={() => setShowActiveCodes(true)}
+            className="w-full py-2 rounded-xl text-[11px] font-semibold mt-2 flex items-center justify-center gap-1"
+            style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
+          >
+            <Shield size={12} /> View Active Codes
           </button>
         </Card>
       )}
@@ -1358,6 +1396,30 @@ export function StudentProfilePage({
       )}
       {showCreateParentLogin && (
         <CreateParentLoginModal student={student} onClose={() => setShowCreateParentLogin(false)} onCreate={onCreateParentAccount} />
+      )}
+      {showGenerateLinkingCode && onGenerateLinkingCode && (
+        <GenerateLinkingCodeModal 
+          student={student} 
+          onClose={() => setShowGenerateLinkingCode(false)} 
+          onGenerate={onGenerateLinkingCode} 
+        />
+      )}
+      {showManualLink && onManualLinkParentStudent && (
+        <ManualLinkParentStudentModal
+          student={student}
+          profiles={profiles}
+          parentLinks={parentLinks}
+          onClose={() => setShowManualLink(false)}
+          onLink={onManualLinkParentStudent}
+        />
+      )}
+      {showActiveCodes && onGetActiveLinkingCodes && onRevokeLinkingCode && (
+        <ViewActiveLinkingCodesModal
+          student={student}
+          onClose={() => setShowActiveCodes(false)}
+          onRevoke={onRevokeLinkingCode}
+          onGetCodes={onGetActiveLinkingCodes}
+        />
       )}
       {resetParentTarget && (
         <ResetParentPasswordDialog

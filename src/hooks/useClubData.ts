@@ -527,6 +527,80 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     [refetch, supabaseClient]
   );
 
+  // === LINKING CODE FUNCTIONS ===
+  
+  const generateLinkingCode = React.useCallback(
+    async (studentId: string): Promise<string> => {
+      const { data, error } = await supabaseClient.rpc('generate_linking_code', {
+        p_student_id: studentId,
+      });
+      if (error) throw new Error(error.message || 'Could not generate linking code');
+      return data; // Returns the plain code (shown only once)
+    },
+    [supabaseClient]
+  );
+
+  const redeemLinkingCode = React.useCallback(
+    async (code: string, parentId: string) => {
+      const { data, error } = await supabaseClient.rpc('redeem_linking_code', {
+        p_code: code,
+        p_parent_id: parentId,
+      });
+      if (error) throw new Error(error.message || 'Invalid or expired linking code');
+      await Promise.all([refetch('parent_students'), refetch('profiles')]);
+      return data; // Returns { success, student_id, link_created, was_already_linked }
+    },
+    [refetch, supabaseClient]
+  );
+
+  const revokeLinkingCode = React.useCallback(
+    async (codeId: string): Promise<boolean> => {
+      const { data, error } = await supabaseClient.rpc('revoke_linking_code', {
+        p_code_id: codeId,
+      });
+      if (error) throw new Error(error.message || 'Could not revoke linking code');
+      return data;
+    },
+    [supabaseClient]
+  );
+
+  const manualLinkParentStudent = React.useCallback(
+    async (parentId: string, studentId: string): Promise<boolean> => {
+      const { data, error } = await supabaseClient.rpc('manual_link_parent_student', {
+        p_parent_id: parentId,
+        p_student_id: studentId,
+      });
+      if (error) throw new Error(error.message || 'Could not link parent to student');
+      await refetch('parent_students');
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const removeParentStudentLink = React.useCallback(
+    async (parentId: string, studentId: string): Promise<boolean> => {
+      const { data, error } = await supabaseClient.rpc('remove_parent_student_link', {
+        p_parent_id: parentId,
+        p_student_id: studentId,
+      });
+      if (error) throw new Error(error.message || 'Could not remove link');
+      await refetch('parent_students');
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const getActiveLinkingCodes = React.useCallback(
+    async (studentId: string) => {
+      const { data, error } = await supabaseClient.rpc('get_active_linking_codes', {
+        p_student_id: studentId,
+      });
+      if (error) throw new Error(error.message || 'Could not fetch linking codes');
+      return data || [];
+    },
+    [supabaseClient]
+  );
+
   // === USER MANAGEMENT FUNCTIONS ===
   
   const createStaffAccount = React.useCallback(
@@ -716,6 +790,12 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     resetParentPassword,
     linkParentToStudent,
     unlinkParentFromStudent,
+    generateLinkingCode,
+    redeemLinkingCode,
+    revokeLinkingCode,
+    manualLinkParentStudent,
+    removeParentStudentLink,
+    getActiveLinkingCodes,
     refetchAll,
     createStaffAccount,
     updateUserPermissions,

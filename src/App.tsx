@@ -177,6 +177,7 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
           eventRegistrations={data.eventRegistrations}
           supabaseClient={supabaseClient}
           onSignOut={signOut}
+          onRedeemLinkingCode={data.redeemLinkingCode}
         />
         {forcePwChange && <ChangePasswordModal supabaseClient={supabaseClient} required onClose={() => setForcePwChange(false)} />}
       </div>
@@ -232,6 +233,10 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         onUpdateAchievement={isReadOnly('can_add_achievements') ? undefined : data.updateAchievement}
         onDeleteAchievement={isReadOnly('can_add_achievements') ? undefined : data.deleteAchievement}
         onCreateParentAccount={data.createParentAccountByPhone}
+        onGenerateLinkingCode={data.generateLinkingCode}
+        onManualLinkParentStudent={data.manualLinkParentStudent}
+        onRevokeLinkingCode={data.revokeLinkingCode}
+        onGetActiveLinkingCodes={data.getActiveLinkingCodes}
         onResetParentPassword={data.resetParentPassword}
         openTournament={openTournament}
       />

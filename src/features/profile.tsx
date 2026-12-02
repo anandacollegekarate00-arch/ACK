@@ -9,6 +9,7 @@ import { MiniBarChart } from '../components/charts';
 import { ProgressRing } from '../components/ui';
 import { AttendanceOverview } from '../types';
 import { UserManagementPanel } from './userManagement';
+import { RedeemLinkingCodeModal } from './linkingCodes';
 
 export function EditProfileModal({ profile, onClose, onSave }) {
   const [name, setName] = React.useState(profile.name || '');
@@ -705,12 +706,14 @@ export function ParentView({
   eventRegistrations,
   supabaseClient,
   onSignOut,
+  onRedeemLinkingCode,
 }) {
   const [selectedId, setSelectedId] = React.useState('');
   const [mode, setMode] = React.useState<'child' | 'overview'>('child');
   const [overview, setOverview] = React.useState<AttendanceOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = React.useState(false);
   const [overviewError, setOverviewError] = React.useState('');
+  const [showRedeemCode, setShowRedeemCode] = React.useState(false);
 
   const linked = React.useMemo(
     () =>
@@ -814,6 +817,19 @@ export function ParentView({
                   ))}
                 </div>
               )}
+              
+              {onRedeemLinkingCode && (
+                <div className="p-4 pt-3">
+                  <button
+                    onClick={() => setShowRedeemCode(true)}
+                    className="w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border"
+                    style={{ borderColor: ROYAL, color: ROYAL, background: 'var(--ack-bg)' }}
+                  >
+                    <Plus size={14} /> Link New Child
+                  </button>
+                </div>
+              )}
+              
               {activeStudent ? (
                 <StudentProfilePage
                   student={activeStudent}
@@ -924,6 +940,14 @@ export function ParentView({
             </div>
           )}
         </>
+      )}
+      
+      {showRedeemCode && onRedeemLinkingCode && (
+        <RedeemLinkingCodeModal
+          parentId={profile.id}
+          onClose={() => setShowRedeemCode(false)}
+          onRedeem={onRedeemLinkingCode}
+        />
       )}
     </div>
   );
