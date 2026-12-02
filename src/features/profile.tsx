@@ -544,6 +544,9 @@ export function ProfileView({
   function roleLabel(role: string): string {
     if (role === 'captain') return 'Club Captain';
     if (role === 'senior_player') return 'Senior Player';
+    if (role === 'admin') return 'Admin';
+    if (role === 'super_admin') return 'Super Admin';
+    if (role === 'parent') return 'Parent';
     return 'Coach';
   }
 
@@ -582,8 +585,19 @@ export function ProfileView({
             </span>
           )}
         </div>
-        <span className="mt-3 text-[11px] font-bold px-3 py-1 rounded-full" style={{ background: `${ROYAL}1A`, color: ROYAL }}>
-          {profile.role === 'captain' ? 'Captain' : profile.role === 'senior_player' ? 'Senior Player' : 'Coach'}
+        <span 
+          className="mt-3 text-[11px] font-bold px-3 py-1 rounded-full" 
+          style={{ 
+            background: profile.role === 'super_admin' ? '#fbbf2420' : profile.role === 'admin' ? '#3b82f620' : `${ROYAL}1A`, 
+            color: profile.role === 'super_admin' ? '#fbbf24' : profile.role === 'admin' ? '#3b82f6' : ROYAL 
+          }}
+        >
+          {profile.role === 'super_admin' ? 'Super Admin' : 
+           profile.role === 'admin' ? 'Admin' :
+           profile.role === 'captain' ? 'Captain' : 
+           profile.role === 'senior_player' ? 'Senior Player' : 
+           profile.role === 'parent' ? 'Parent' :
+           'Coach'}
         </span>
       </Card>
 
