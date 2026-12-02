@@ -68,7 +68,7 @@ const CSS = `
   /* ── Logo area ── */
   .sk-brand {
     display: flex; flex-direction: column; align-items: center;
-    margin-bottom: 32px; gap: 12px;
+    margin-bottom: 24px;
   }
   .sk-crest {
     width: 72px; height: 72px; object-fit: contain;
@@ -358,17 +358,13 @@ function F({ label, children }: { label: string; children: React.ReactNode }) {
 function Brand() {
   return (
     <div className="sk-brand">
+      {/* karate.png contains the full logo — figure + arc + crest + wordmark */}
       <img
-        src="/logos/crest.png"
-        alt="Ananda College crest"
-        className="sk-crest"
+        src="/logos/karate.png"
+        alt="Ananda College Karate"
+        style={{ width: 180, height: 'auto', objectFit: 'contain' }}
         draggable={false}
       />
-      <div className="sk-org">
-        <span className="sk-org-top">Ananda College</span>
-        <span className="sk-org-name">Karate</span>
-        <div className="sk-org-rule" />
-      </div>
     </div>
   );
 }
