@@ -1,314 +1,335 @@
 ﻿import React from 'react';
 import { Eye, EyeOff } from '../icons';
 
-// ─── Tokens ────────────────────────────────────────────────────────────────────
-const C = {
-  // Brand
-  crimson:    '#8B0C0C',
-  crimsonMid: '#B01818',
-  crimsonBtn: '#B91C1C',
-  crimsonHov: '#9B1515',
-  gold:       '#C9A227',
-  goldText:   '#D4AF37',
-  goldFaint:  'rgba(201,162,39,0.18)',
+/*
+  Design reference: full-bleed cinematic mobile-first login.
+  - Near-black ground with the karate logo as a large background figure
+  - Top-left: crest + divider + wordmark
+  - Top-right: faint 空手 kanji ghost text
+  - Red accent line above heading
+  - "Welcome back" with crimson accent on "back"
+  - Bottom: Google (outline) / OR / Email (crimson fill) / gold link
+  - Footer: brushstroke accent + motto strip
+*/
 
-  // Surfaces
-  ink:        '#09090B',      // deepest background
-  ink2:       '#0F0F12',      // panel ground
-  ink3:       '#161619',      // input fill
-  charcoal:   '#1C1C20',      // subtle surface
+const BG   = '#0A0A0A';
+const RED  = '#CC1414';
+const REDB = '#B01010';    // button hover
+const GOLD = '#D4AF37';
+const WHT  = '#F2ECE4';    // warm white
+const MUT  = '#7A746E';
+const SUB  = '#3A3632';
 
-  // Text
-  snow:       '#F0EBE2',      // warm off-white — not cold #fff
-  muted:      '#7A7570',
-  subtle:     '#3F3D3A',
-  placeholder:'#504D4A',
-
-  // Borders
-  wire:       '#252320',
-  wireHov:    '#3A3734',
-  wireFoc:    '#C9A227',      // gold focus ring
-};
-
-// ─── Injected CSS ──────────────────────────────────────────────────────────────
+// ─── Global CSS ───────────────────────────────────────────────────────────────
 const CSS = `
-  .ak *, .ak *::before, .ak *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  .lk *, .lk *::before, .lk *::after {
+    box-sizing: border-box; margin: 0; padding: 0;
+  }
 
-  /* ═══ OUTER SHELL ═══════════════════════════════════════════════════════════ */
-  .ak {
-    display: flex; min-height: 100dvh;
-    background: ${C.ink};
+  /* ── Outer wrapper — always full-bleed single column ── */
+  .lk {
+    min-height: 100dvh;
+    background: ${BG};
+    display: flex; flex-direction: column;
     font-family: 'Inter', system-ui, sans-serif;
-  }
-
-  /* ═══ BRAND PANEL ═══════════════════════════════════════════════════════════ */
-  .ak-brand {
-    width: 52%; flex-shrink: 0;
-    display: none;
     position: relative; overflow: hidden;
-    /* Layered background: deep ink base + crimson atmospheric bloom */
-    background:
-      /* Crimson radial light — the fire behind the fighter */
-      radial-gradient(ellipse 70% 60% at 48% 55%,
-        rgba(139,12,12,0.60) 0%,
-        rgba(90,5,5,0.30) 40%,
-        transparent 72%),
-      /* Warm charcoal layer */
-      radial-gradient(ellipse 100% 80% at 50% 100%,
-        rgba(25,15,10,0.9) 0%,
-        transparent 60%),
-      /* Base ground */
-      linear-gradient(160deg, #100A0A 0%, #0A0808 60%, #080808 100%);
-  }
-  @media(min-width: 880px) { .ak-brand { display: flex; flex-direction: column; } }
-  @media(min-width: 1200px) { .ak-brand { width: 54%; } }
-
-  /* Subtle vertical grain / texture on brand panel — pure CSS, no images */
-  .ak-brand::before {
-    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-    background-image:
-      repeating-linear-gradient(
-        90deg,
-        transparent 0px,
-        transparent 3px,
-        rgba(255,255,255,0.008) 3px,
-        rgba(255,255,255,0.008) 4px
-      );
   }
 
-  /* Thin gold separator line on right edge */
-  .ak-brand::after {
-    content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 1px;
-    background: linear-gradient(180deg,
-      transparent 0%,
-      rgba(201,162,39,0.35) 20%,
-      rgba(201,162,39,0.5) 50%,
-      rgba(201,162,39,0.35) 80%,
-      transparent 100%);
-    z-index: 10;
-  }
-
-  .ak-brand-body {
-    position: relative; z-index: 5;
-    display: flex; flex-direction: column; justify-content: space-between;
-    height: 100%; padding: 44px 48px;
-  }
-
-  /* ── Hero figure: the karate logo, large and atmospheric ── */
-  .ak-hero-wrap {
+  /* ── Atmospheric background figure ── */
+  /* The karate PNG (white bg) is used here as a large background figure.
+     We desaturate + darken it via CSS filters and position it in the
+     upper-center of the screen so only the dark silhouette reads through. */
+  .lk-bgfig {
     position: absolute;
-    /* Center the figure slightly lower — where the crimson bloom is */
-    left: 50%; top: 50%;
-    transform: translate(-50%, -48%);
-    z-index: 3; pointer-events: none;
+    top: 0; left: 50%; transform: translateX(-50%);
+    width: min(100%, 480px);
+    height: 62%;
+    pointer-events: none; z-index: 0;
+    display: flex; align-items: flex-start; justify-content: center;
+    overflow: hidden;
   }
-  .ak-hero-img {
-    /* Large: fills most of the panel height */
-    height: min(68vh, 560px);
-    width: auto;
-    object-fit: contain;
-    /* Multiply mode on the logo makes the white areas transparent —
-       the red figure stands against the crimson atmosphere perfectly */
+  .lk-bgfig img {
+    width: 100%; height: 100%; object-fit: cover; object-position: top center;
+    filter: grayscale(1) brightness(0.22) contrast(1.4);
     mix-blend-mode: lighten;
-    opacity: 0.88;
-    filter: drop-shadow(0 0 60px rgba(139,12,12,0.6))
-            drop-shadow(0 0 20px rgba(139,12,12,0.4));
+    opacity: 0.95;
+    transform: scale(1.05);
+  }
+
+  /* ── Top gradient — fades background figure into black at bottom ── */
+  .lk-topfade {
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 100%;
+    background: linear-gradient(
+      180deg,
+      rgba(10,10,10,0.08) 0%,
+      rgba(10,10,10,0.00) 20%,
+      rgba(10,10,10,0.00) 45%,
+      rgba(10,10,10,0.75) 62%,
+      rgba(10,10,10,0.97) 75%,
+      rgba(10,10,10,1.00) 85%
+    );
+    pointer-events: none; z-index: 1;
+  }
+
+  /* ── Red left-edge paint strokes (top + bottom) ── */
+  .lk-stroke-t {
+    position: absolute; top: 0; left: 0;
+    width: 14px; height: 42%;
+    background: linear-gradient(180deg, #A00000 0%, #7A0000 40%, transparent 100%);
+    clip-path: polygon(0 0, 100% 0, 85% 70%, 100% 100%, 0 100%);
+    opacity: 0.75; pointer-events: none; z-index: 2;
+  }
+  .lk-stroke-b {
+    position: absolute; bottom: 0; right: 0;
+    width: 18px; height: 36%;
+    background: linear-gradient(0deg, #9A0000 0%, #700000 50%, transparent 100%);
+    clip-path: polygon(15% 0, 100% 0, 100% 100%, 0 100%, 20% 30%);
+    opacity: 0.80; pointer-events: none; z-index: 2;
+  }
+
+  /* ── Kanji ghost — top right ── */
+  .lk-kanji {
+    position: absolute; top: 48px; right: 20px;
+    font-size: clamp(72px, 18vw, 100px);
+    font-weight: 900; line-height: 1;
+    color: rgba(255,255,255,0.055);
+    pointer-events: none; z-index: 2;
+    letter-spacing: -0.02em;
+    font-family: 'Poppins', 'Inter', sans-serif;
     user-select: none;
   }
 
-  /* ═══ FORM PANEL ═════════════════════════════════════════════════════════════ */
-  .ak-form {
-    flex: 1; display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    padding: 40px 24px; min-height: 100dvh;
-    /* Subtle warm surface — not flat black */
-    background:
-      radial-gradient(ellipse 80% 50% at 50% 0%,
-        rgba(201,162,39,0.025) 0%, transparent 60%),
-      linear-gradient(180deg, ${C.ink2} 0%, ${C.ink} 100%);
-  }
-  .ak-form-inner { width: 100%; max-width: 358px; }
-
-  /* ═══ MOBILE HEADER ══════════════════════════════════════════════════════════ */
-  /*
-     On mobile, the brand panel is hidden. We show a compact
-     atmospheric header instead — crimson bloom behind the logo.
-  */
-  .ak-mhead {
-    display: flex; flex-direction: column; align-items: center;
-    padding: 32px 24px 28px;
-    text-align: center;
-    /* Mini crimson bloom on mobile */
-    background: radial-gradient(ellipse 100% 100% at 50% 80%,
-      rgba(139,12,12,0.45) 0%,
-      rgba(100,8,8,0.15) 50%,
-      transparent 75%);
-    position: relative; overflow: hidden; margin: -40px -24px 32px;
-  }
-  .ak-mhead::after {
-    /* Thin gold line at bottom of mobile header */
-    content: ''; position: absolute; bottom: 0; left: 10%; right: 10%; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(201,162,39,0.4), transparent);
-  }
-  .ak-mhead-logo {
-    height: min(38vw, 160px); width: auto; object-fit: contain;
-    mix-blend-mode: lighten; opacity: 0.9;
-    filter: drop-shadow(0 0 24px rgba(139,12,12,0.7));
-    margin-bottom: 12px;
-  }
-  @media(min-width: 880px) { .ak-mhead { display: none; } }
-
-  /* ═══ INPUTS ═════════════════════════════════════════════════════════════════ */
-  .ak-input {
-    display: block; width: 100%; height: 46px;
-    background: ${C.ink3}; border: 1px solid ${C.wire};
-    border-radius: 5px; padding: 0 40px 0 13px;
-    font-size: 14px; font-family: inherit;
-    color: ${C.snow}; letter-spacing: 0.01em;
-    outline: none;
-    transition: border-color 150ms, background 150ms;
-    caret-color: ${C.goldText}; color-scheme: dark;
-  }
-  .ak-input::placeholder { color: ${C.placeholder}; }
-  .ak-input:hover { border-color: ${C.wireHov}; }
-  .ak-input:focus { border-color: ${C.wireFoc}; background: rgba(201,162,39,0.025); }
-  .ak-input::selection { background: rgba(201,162,39,0.22); }
-  .ak-input:-webkit-autofill,
-  .ak-input:-webkit-autofill:focus {
-    -webkit-text-fill-color: ${C.snow};
-    -webkit-box-shadow: 0 0 0 1000px ${C.ink3} inset;
-    caret-color: ${C.goldText}; transition: background-color 5000s;
+  /* ── Page inner layout ── */
+  .lk-inner {
+    position: relative; z-index: 5;
+    display: flex; flex-direction: column;
+    min-height: 100dvh;
+    padding: 0 28px;
+    max-width: 480px; margin: 0 auto; width: 100%;
   }
 
-  /* ═══ BUTTONS ════════════════════════════════════════════════════════════════ */
-  /* Crimson primary */
-  .ak-btn-red {
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    width: 100%; height: 48px; border: none; border-radius: 5px;
-    background: ${C.crimsonBtn}; color: #fff;
-    font-size: 13px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+  /* ── Header: crest + wordmark ── */
+  .lk-header {
+    display: flex; align-items: center; gap: 12px;
+    padding-top: max(env(safe-area-inset-top), 20px);
+    padding-top: max(env(safe-area-inset-top), 44px);
+  }
+  .lk-crest { width: 42px; height: 42px; object-fit: contain; flex-shrink: 0; }
+  .lk-hdiv {
+    width: 1px; height: 32px;
+    background: rgba(255,255,255,0.22); flex-shrink: 0;
+  }
+  .lk-wm { display: flex; flex-direction: column; }
+  .lk-wm-top {
+    font-size: 9px; font-weight: 500; letter-spacing: 0.22em;
+    text-transform: uppercase; color: rgba(255,255,255,0.55);
+    line-height: 1;
+  }
+  .lk-wm-bot {
+    font-size: 17px; font-weight: 800; letter-spacing: 0.16em;
+    text-transform: uppercase; color: ${WHT};
+    font-family: 'Poppins', sans-serif; line-height: 1.1;
+  }
+
+  /* ── Content block — pushed down ── */
+  .lk-content {
+    flex: 1;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding-bottom: 28px;
+  }
+
+  /* ── Red accent bar ── */
+  .lk-accentbar {
+    width: 36px; height: 3px; background: ${RED};
+    border-radius: 2px; margin-bottom: 20px;
+  }
+
+  /* ── Heading ── */
+  .lk-h1 {
+    font-size: clamp(32px, 9vw, 42px);
+    font-weight: 800; line-height: 1.1; letter-spacing: -0.025em;
+    color: ${WHT}; font-family: 'Poppins', sans-serif;
+    margin-bottom: 10px;
+  }
+  .lk-h1 em {
+    font-style: normal; color: ${RED};
+  }
+
+  .lk-lead {
+    font-size: 14px; color: ${MUT};
+    line-height: 1.6; letter-spacing: 0.01em;
+    margin-bottom: 32px;
+  }
+
+  /* ── Buttons ── */
+  .lk-btn-g {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; height: 54px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid rgba(255,255,255,0.14);
+    color: ${WHT}; font-size: 15px; font-weight: 500;
+    font-family: inherit; cursor: pointer;
+    transition: background 140ms, border-color 140ms, transform 100ms;
+    margin-bottom: 16px;
+  }
+  .lk-btn-g:hover:not(:disabled) {
+    background: rgba(255,255,255,0.09);
+    border-color: rgba(255,255,255,0.22);
+  }
+  .lk-btn-g:active:not(:disabled) { transform: scale(0.985); }
+  .lk-btn-g:disabled { opacity: 0.35; cursor: not-allowed; }
+  .lk-btn-g:focus-visible { outline: 2px solid ${GOLD}; outline-offset: 2px; }
+
+  .lk-or {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 16px;
+  }
+  .lk-or hr { flex: 1; border: none; border-top: 1px solid rgba(255,255,255,0.10); }
+  .lk-or span {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.18em;
+    text-transform: uppercase; color: ${SUB};
+  }
+
+  .lk-btn-r {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; height: 54px;
+    border-radius: 10px; border: none;
+    background: ${RED}; color: #fff;
+    font-size: 15px; font-weight: 600;
     font-family: inherit; cursor: pointer;
     transition: background 140ms, transform 100ms;
+    margin-bottom: 20px;
   }
-  .ak-btn-red:hover:not(:disabled)  { background: ${C.crimsonHov}; }
-  .ak-btn-red:active:not(:disabled) { transform: scale(0.985); }
-  .ak-btn-red:disabled { opacity: 0.35; cursor: not-allowed; }
-  .ak-btn-red:focus-visible { outline: 2px solid ${C.goldText}; outline-offset: 2px; }
+  .lk-btn-r:hover:not(:disabled) { background: ${REDB}; }
+  .lk-btn-r:active:not(:disabled) { transform: scale(0.985); }
+  .lk-btn-r:disabled { opacity: 0.35; cursor: not-allowed; }
+  .lk-btn-r:focus-visible { outline: 2px solid ${GOLD}; outline-offset: 2px; }
 
-  /* Ghost / secondary */
-  .ak-btn-ghost {
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    width: 100%; height: 48px; border-radius: 5px;
-    background: rgba(255,255,255,0.03); border: 1px solid ${C.wire};
-    color: ${C.snow}; font-size: 13px; font-weight: 500; letter-spacing: 0.01em;
-    font-family: inherit; cursor: pointer;
-    transition: border-color 140ms, background 140ms, transform 100ms;
+  /* ── Account link ── */
+  .lk-acct {
+    text-align: center; font-size: 13px; color: ${MUT};
+    margin-bottom: 28px;
   }
-  .ak-btn-ghost:hover:not(:disabled)  { border-color: ${C.wireHov}; background: rgba(255,255,255,0.055); }
-  .ak-btn-ghost:active:not(:disabled) { transform: scale(0.985); }
-  .ak-btn-ghost:disabled { opacity: 0.35; cursor: not-allowed; }
-  .ak-btn-ghost:focus-visible { outline: 2px solid ${C.goldText}; outline-offset: 2px; }
-
-  /* ═══ TYPOGRAPHY HELPERS ════════════════════════════════════════════════════ */
-  .ak-eyebrow {
-    font-size: 10px; font-weight: 600; letter-spacing: 0.18em;
-    text-transform: uppercase; color: ${C.muted};
-    display: block; margin-bottom: 8px;
-  }
-  .ak-h1 {
-    font-size: 26px; font-weight: 700; color: ${C.snow};
-    letter-spacing: -0.025em; line-height: 1.18;
-    font-family: 'Poppins', sans-serif;
-    margin-bottom: 7px;
-  }
-  .ak-lead { font-size: 13px; color: ${C.muted}; line-height: 1.55; }
-  .ak-label {
-    display: block; margin-bottom: 7px;
-    font-size: 11px; font-weight: 500; letter-spacing: 0.09em;
-    text-transform: uppercase; color: ${C.muted};
-  }
-
-  /* ═══ MISC COMPONENTS ════════════════════════════════════════════════════════ */
-  .ak-divider {
-    display: flex; align-items: center; gap: 10px; margin: 2px 0;
-  }
-  .ak-divider hr { flex: 1; border: none; border-top: 1px solid ${C.wire}; }
-  .ak-divider span {
-    font-size: 10px; font-weight: 500; letter-spacing: 0.16em;
-    text-transform: uppercase; color: ${C.subtle};
-  }
-
-  .ak-link-gold {
+  .lk-acct-link {
     background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit; font-size: inherit; font-weight: 500;
-    color: ${C.goldText}; text-decoration: underline;
-    text-decoration-color: rgba(212,175,55,0.3); text-underline-offset: 3px;
-    transition: color 130ms, text-decoration-color 130ms;
-  }
-  .ak-link-gold:hover { color: #E8C94A; text-decoration-color: #E8C94A; }
-
-  .ak-link-muted {
-    background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit; font-size: 12px; color: ${C.muted};
-    text-decoration: underline; text-decoration-color: transparent;
-    text-underline-offset: 3px; transition: color 130ms;
-  }
-  .ak-link-muted:hover { color: ${C.snow}; }
-
-  .ak-back {
-    display: flex; align-items: center; gap: 7px;
-    background: none; border: none; cursor: pointer;
-    color: ${C.muted}; font-size: 12px; font-family: inherit;
-    padding: 0; margin-bottom: 24px;
+    color: ${GOLD}; font-size: 13px; font-weight: 500; font-family: inherit;
+    text-decoration: underline; text-underline-offset: 3px;
+    text-decoration-color: rgba(212,175,55,0.35);
     transition: color 130ms;
   }
-  .ak-back:hover { color: ${C.snow}; }
+  .lk-acct-link:hover { color: #E8C94A; text-decoration-color: #E8C94A; }
 
-  .ak-rule {
-    height: 1px;
-    background: linear-gradient(90deg, transparent, ${C.wire} 30%, ${C.wire} 70%, transparent);
-    margin: 16px 0 0;
+  /* ── Footer motto ── */
+  .lk-footer {
+    display: flex; align-items: center; gap: 10px;
+    padding-bottom: max(env(safe-area-inset-bottom), 20px);
+    margin-bottom: 8px;
+  }
+  .lk-footer hr { flex: 1; border: none; border-top: 1px solid rgba(255,255,255,0.08); }
+  .lk-footer span {
+    font-size: 9px; font-weight: 500; letter-spacing: 0.22em;
+    text-transform: uppercase; color: rgba(255,255,255,0.22);
+    white-space: nowrap;
   }
 
-  .ak-err {
+  /* ── Form screens (email, forgot) ── */
+  /* On sub-views the background figure is hidden; ground is solid dark */
+  .lk-form-wrap {
+    flex: 1; display: flex; flex-direction: column; justify-content: center;
+    padding: 32px 0;
+  }
+  .lk-h2 {
+    font-size: 24px; font-weight: 700; letter-spacing: -0.02em;
+    color: ${WHT}; font-family: 'Poppins', sans-serif;
+    margin-bottom: 7px;
+  }
+  .lk-sub { font-size: 13px; color: ${MUT}; line-height: 1.6; margin-bottom: 28px; }
+
+  /* Field label */
+  .lk-label {
+    display: block; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: ${MUT}; margin-bottom: 7px;
+  }
+
+  /* Input */
+  .lk-input {
+    display: block; width: 100%; height: 50px;
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid rgba(255,255,255,0.10);
+    border-radius: 8px;
+    padding: 0 44px 0 14px;
+    font-size: 15px; font-family: inherit;
+    color: ${WHT}; letter-spacing: 0.01em;
+    outline: none;
+    transition: border-color 150ms, background 150ms;
+    caret-color: ${GOLD}; color-scheme: dark;
+  }
+  .lk-input::placeholder { color: rgba(255,255,255,0.22); }
+  .lk-input:hover { border-color: rgba(255,255,255,0.18); }
+  .lk-input:focus { border-color: ${GOLD}; background: rgba(212,175,55,0.04); }
+  .lk-input::selection { background: rgba(212,175,55,0.22); color: ${WHT}; }
+  .lk-input:-webkit-autofill,
+  .lk-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: ${WHT};
+    -webkit-box-shadow: 0 0 0 1000px #111 inset;
+    caret-color: ${GOLD}; transition: background-color 5000s;
+  }
+
+  /* Back button */
+  .lk-back {
+    display: flex; align-items: center; gap: 7px;
+    background: none; border: none; cursor: pointer;
+    color: ${MUT}; font-size: 12px; font-family: inherit;
+    padding: 0; margin-bottom: 24px; transition: color 130ms;
+  }
+  .lk-back:hover { color: ${WHT}; }
+
+  /* Error */
+  .lk-err {
     font-size: 12px; color: #EF8080;
-    padding: 9px 11px;
+    padding: 9px 12px;
     background: rgba(185,28,28,0.10);
     border: 1px solid rgba(185,28,28,0.22);
-    border-radius: 4px; letter-spacing: 0.01em;
+    border-radius: 6px;
   }
 
-  .ak-icon-box {
-    width: 42px; height: 42px; border-radius: 5px;
+  /* Icon box */
+  .lk-ibox {
+    width: 42px; height: 42px; border-radius: 6px;
     display: flex; align-items: center; justify-content: center;
+    background: rgba(212,175,55,0.08);
+    border: 1px solid rgba(212,175,55,0.18);
     margin-bottom: 18px;
-    background: rgba(201,162,39,0.07);
-    border: 1px solid rgba(201,162,39,0.18);
   }
 
-  /* ═══ SPINNER ════════════════════════════════════════════════════════════════ */
-  @keyframes ak-spin { to { transform: rotate(360deg); } }
-  .ak-spin {
+  /* Spinner */
+  @keyframes lk-s { to { transform: rotate(360deg); } }
+  .lk-spin {
     width: 15px; height: 15px; border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.15);
+    border: 2px solid rgba(255,255,255,0.14);
     border-top-color: #fff; flex-shrink: 0;
-    animation: ak-spin 0.65s linear infinite;
-    display: inline-block;
+    animation: lk-s 0.65s linear infinite; display: inline-block;
   }
 
-  /* ═══ ENTRANCE ═══════════════════════════════════════════════════════════════ */
-  @keyframes ak-up {
-    from { opacity: 0; transform: translateY(8px); }
+  /* Entrance */
+  @keyframes lk-up {
+    from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
   }
-  .ak-in { animation: ak-up 0.30s cubic-bezier(0.22,1,0.36,1) both; }
+  .lk-in { animation: lk-up 0.28s cubic-bezier(0.22,1,0.36,1) both; }
+
+  @media(prefers-reduced-motion: reduce) {
+    .lk-in { animation: none; }
+  }
 `;
 
-// ─── Primitives ────────────────────────────────────────────────────────────────
-
-function GoogleLogo() {
+// ─── Google logo ──────────────────────────────────────────────────────────────
+function GIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden>
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
       <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
       <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
@@ -317,13 +338,21 @@ function GoogleLogo() {
   );
 }
 
-function Spin() {
-  return <span className="ak-spin" />;
+// Email icon (envelope)
+function EIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="2" y="4" width="20" height="16" rx="2"/>
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+    </svg>
+  );
 }
 
-function Back({ onClick }: { onClick: () => void }) {
+function Spin() { return <span className="lk-spin" />; }
+
+function Back({ onClick }: { onClick(): void }) {
   return (
-    <button className="ak-back" onClick={onClick} type="button">
+    <button className="lk-back" type="button" onClick={onClick}>
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M19 12H5M12 5l-7 7 7 7"/>
       </svg>
@@ -332,123 +361,85 @@ function Back({ onClick }: { onClick: () => void }) {
   );
 }
 
-function Or() {
-  return (
-    <div className="ak-divider">
-      <hr /><span>or</span><hr />
-    </div>
-  );
+function FRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><label className="lk-label">{label}</label>{children}</div>;
 }
 
-function F({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><label className="ak-label">{label}</label>{children}</div>;
-}
-
-// ─── Brand panel ───────────────────────────────────────────────────────────────
-function BrandPanel() {
+// ─── Shared page chrome (background, strokes, etc.) ───────────────────────────
+function PageBG({ showFig = true }: { showFig?: boolean }) {
   return (
-    <div className="ak-brand">
-      <div className="ak-brand-body">
-
-        {/* Top — crest + wordmark */}
-        <div style={{ display:'flex', alignItems:'center', gap:14 }}>
-          <img
-            src="/logos/crest.png" alt="Ananda College"
-            style={{ width:44, height:44, objectFit:'contain', flexShrink:0,
-              filter:'drop-shadow(0 2px 8px rgba(0,0,0,0.6))' }}
-            draggable={false}
-          />
-          <div>
-            <span style={{ display:'block', fontSize:9, fontWeight:600,
-              letterSpacing:'0.22em', color:'rgba(201,162,39,0.6)',
-              textTransform:'uppercase' }}>
-              Ananda College
-            </span>
-            <span style={{ display:'block', fontSize:19, fontWeight:800,
-              letterSpacing:'0.14em', color:C.snow,
-              textTransform:'uppercase', fontFamily:'Poppins,sans-serif',
-              lineHeight:1 }}>
-              Karate
-            </span>
-          </div>
+    <>
+      {/* Atmospheric karate figure in background */}
+      {showFig && (
+        <div className="lk-bgfig">
+          <img src="/logos/karate.png" alt="" aria-hidden draggable={false} />
         </div>
-
-        {/* Bottom — motto */}
-        <div>
-          <div style={{ width:24, height:1, background:C.goldText, opacity:0.5, marginBottom:12 }} />
-          <p style={{ fontSize:10, fontWeight:500, letterSpacing:'0.20em',
-            color:'rgba(201,162,39,0.45)', textTransform:'uppercase',
-            lineHeight:2.2 }}>
-            Strength<br />Discipline<br />Excellence
-          </p>
-        </div>
-      </div>
-
-      {/* Hero figure — large karate logo, atmospheric */}
-      <div className="ak-hero-wrap">
-        <img
-          src="/logos/karate.png" alt=""
-          aria-hidden className="ak-hero-img"
-          draggable={false}
-        />
-      </div>
-    </div>
+      )}
+      {/* Gradient that fades the figure into black */}
+      <div className="lk-topfade" />
+      {/* Red paint stroke accents */}
+      <div className="lk-stroke-t" />
+      <div className="lk-stroke-b" />
+      {/* Faint kanji 空手 top-right */}
+      <div className="lk-kanji" aria-hidden>空手</div>
+    </>
   );
 }
 
-// ─── Mobile header ─────────────────────────────────────────────────────────────
-function MobileHead() {
+// ─── Top header (crest + wordmark) ───────────────────────────────────────────
+function Header() {
   return (
-    <div className="ak-mhead">
-      <img src="/logos/karate.png" alt="" aria-hidden className="ak-mhead-logo" draggable={false} />
-      <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-        <img src="/logos/crest.png" alt="Ananda College" style={{ width:28, height:28, objectFit:'contain', flexShrink:0 }} draggable={false} />
-        <div style={{ textAlign:'left' }}>
-          <span style={{ display:'block', fontSize:9, fontWeight:600, letterSpacing:'0.20em',
-            color:'rgba(201,162,39,0.55)', textTransform:'uppercase' }}>Ananda College</span>
-          <span style={{ display:'block', fontSize:16, fontWeight:800, letterSpacing:'0.12em',
-            color:C.snow, textTransform:'uppercase', fontFamily:'Poppins,sans-serif', lineHeight:1.1 }}>Karate</span>
-        </div>
+    <div className="lk-header">
+      <img src="/logos/crest.png" alt="Ananda College" className="lk-crest" draggable={false} />
+      <div className="lk-hdiv" />
+      <div className="lk-wm">
+        <span className="lk-wm-top">Ananda College</span>
+        <span className="lk-wm-bot">Karate</span>
       </div>
     </div>
   );
 }
 
-// ─── Shell ─────────────────────────────────────────────────────────────────────
-function Shell({ children }: { children: React.ReactNode }) {
+// ─── Footer motto ─────────────────────────────────────────────────────────────
+function Footer() {
   return (
-    <div className="ak">
-      <style>{CSS}</style>
-      <BrandPanel />
-      <div className="ak-form">
-        <div className="ak-form-inner">{children}</div>
-      </div>
+    <div className="lk-footer">
+      <hr />
+      <span>Discipline · Tradition · Excellence</span>
+      <hr />
     </div>
   );
 }
 
-// ─── Splash ────────────────────────────────────────────────────────────────────
+// ─── Splash ───────────────────────────────────────────────────────────────────
 export function SplashScreen() {
   return (
-    <Shell>
-      <MobileHead />
-      <div style={{ display:'flex', flexDirection:'column', gap:12, paddingTop:8 }}>
-        <div style={{ width:24, height:1, background:C.goldText, opacity:0.5 }} />
-        <p style={{ fontSize:10, letterSpacing:'0.16em', color:C.muted, textTransform:'uppercase' }}>Loading</p>
-        <div style={{ width:48, height:1, background:C.wire, overflow:'hidden' }}>
-          <div style={{ height:'100%', background:C.goldText, animation:'splashBar 1.4s ease-in-out infinite' }} />
+    <div className="lk">
+      <style>{CSS}</style>
+      <PageBG />
+      <div className="lk-inner">
+        <Header />
+        <div className="lk-content">
+          <div style={{ display:'flex', flexDirection:'column', gap: 12, marginBottom: 40 }}>
+            <div style={{ width: 20, height: 1, background: GOLD, opacity: 0.5 }} />
+            <p style={{ fontSize: 10, letterSpacing:'0.16em', color: MUT, textTransform:'uppercase' }}>Loading</p>
+            <div style={{ width: 48, height: 1, background: 'rgba(255,255,255,0.1)', overflow:'hidden' }}>
+              <div style={{ height:'100%', background: GOLD, animation:'splashBar 1.4s ease-in-out infinite' }} />
+            </div>
+            <style>{`@keyframes splashBar{0%{width:0}60%{width:85%}100%{width:100%;opacity:0}}`}</style>
+          </div>
+          <Footer />
         </div>
-        <style>{`@keyframes splashBar{0%{width:0}60%{width:85%}100%{width:100%;opacity:0}}`}</style>
       </div>
-    </Shell>
+    </div>
   );
 }
 
-// ─── Login ──────────────────────────────────────────────────────────────────────
+// ─── Login ────────────────────────────────────────────────────────────────────
 type LV = 'landing' | 'email' | 'forgot' | 'sent';
 
 export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onResetPassword }) {
-  const [view, setView] = React.useState<LV>('landing');
+  const [v, setV] = React.useState<LV>('landing');
   const [email, setEmail] = React.useState('');
   const [pw, setPw] = React.useState('');
   const [showPw, setShowPw] = React.useState(false);
@@ -461,13 +452,13 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
   const [fBusy, setFBusy] = React.useState(false);
   const [fErr, setFErr] = React.useState('');
 
-  async function signInGoogle() {
+  async function doGoogle() {
     setGErr(''); setGBusy(true);
     const e = await onSignInWithOAuth('google');
     if (e) { setGErr('Google sign-in failed. Please try again.'); setGBusy(false); }
   }
 
-  async function signInEmail(e: React.FormEvent) {
+  async function doEmail(e: React.FormEvent) {
     e.preventDefault(); setErr(''); setNotFound(false); setBusy(true);
     const er = await onSignIn(email.trim(), pw);
     setBusy(false);
@@ -478,147 +469,167 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
     }
   }
 
-  async function forgot(e: React.FormEvent) {
+  async function doForgot(e: React.FormEvent) {
     e.preventDefault(); setFErr('');
     if (!fEmail.trim()) { setFErr('Enter your email address.'); return; }
     setFBusy(true);
     const er = await onResetPassword(fEmail.trim());
     setFBusy(false);
     if (er) setFErr(er.message || 'Could not send reset email.');
-    else setView('sent');
+    else setV('sent');
   }
 
   return (
-    <Shell>
-      <MobileHead />
+    <div className="lk">
+      <style>{CSS}</style>
+      <PageBG showFig={v === 'landing'} />
 
-      {view === 'landing' && (
-        <div key="a" className="ak-in">
-          <div style={{ marginBottom:36 }}>
-            <span className="ak-eyebrow">Member portal</span>
-            <h1 className="ak-h1">Welcome back</h1>
-            <p className="ak-lead">Sign in to your Ananda College Karate account</p>
-          </div>
+      <div className="lk-inner">
+        <Header />
 
-          <div style={{ display:'flex', flexDirection:'column', gap:9 }}>
-            {gErr && <p className="ak-err">{gErr}</p>}
-            <button className="ak-btn-ghost" onClick={signInGoogle} disabled={gBusy}>
-              {gBusy ? <Spin /> : <GoogleLogo />}
+        {/* ── LANDING ── */}
+        {v === 'landing' && (
+          <div className="lk-content lk-in">
+            <div className="lk-accentbar" />
+            <h1 className="lk-h1">
+              Welcome <em>back</em>
+            </h1>
+            <p className="lk-lead">
+              Sign in to continue your<br />Ananda College Karate journey
+            </p>
+
+            {gErr && <p className="lk-err" style={{ marginBottom: 12 }}>{gErr}</p>}
+
+            <button className="lk-btn-g" onClick={doGoogle} disabled={gBusy}>
+              {gBusy ? <Spin /> : <GIcon />}
               Continue with Google
             </button>
-            <Or />
-            <button className="ak-btn-red" onClick={() => setView('email')}>
-              Continue with email
+
+            <div className="lk-or"><hr /><span>OR</span><hr /></div>
+
+            <button className="lk-btn-r" onClick={() => setV('email')}>
+              <EIcon />
+              Continue with Email
             </button>
-          </div>
 
-          <div className="ak-rule" />
-          <p style={{ marginTop:18, fontSize:13, color:C.muted, textAlign:'center' }}>
-            No account?{' '}<button className="ak-link-gold" onClick={onShowSignUp}>Create one</button>
-          </p>
-        </div>
-      )}
-
-      {view === 'email' && (
-        <div key="b" className="ak-in">
-          <Back onClick={() => { setView('landing'); setErr(''); setNotFound(false); }} />
-          <div style={{ marginBottom:30 }}>
-            <h1 className="ak-h1" style={{ fontSize:22 }}>Sign in</h1>
-            <p className="ak-lead">Enter your credentials to continue</p>
-          </div>
-          <form onSubmit={signInEmail} noValidate style={{ display:'flex', flexDirection:'column', gap:15 }}>
-            <F label="Email">
-              <input className="ak-input" type="email" value={email}
-                onChange={e => setEmail(e.target.value)} autoCapitalize="none"
-                autoComplete="email" required placeholder="you@example.com" autoFocus
-                style={{ paddingLeft:13, paddingRight:13 }}
-              />
-            </F>
-            <F label="Password">
-              <div style={{ position:'relative' }}>
-                <input className="ak-input" type={showPw ? 'text' : 'password'} value={pw}
-                  onChange={e => setPw(e.target.value)} required autoComplete="current-password"
-                  placeholder="••••••••"
-                />
-                <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
-                  style={{ position:'absolute', right:0, top:0, bottom:0, width:40,
-                    background:'none', border:'none', cursor:'pointer', color:C.muted,
-                    display:'flex', alignItems:'center', justifyContent:'center',
-                    transition:'color 130ms' }}
-                  onMouseEnter={e => (e.currentTarget.style.color = C.snow)}
-                  onMouseLeave={e => (e.currentTarget.style.color = C.muted)}
-                >
-                  {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
-                </button>
-              </div>
-            </F>
-            {err && <p className="ak-err">{err}</p>}
-            <div style={{ display:'flex', flexDirection:'column', gap:8, marginTop:2 }}>
-              <button className="ak-btn-red" type="submit" disabled={busy}>
-                {busy ? <><Spin /> Signing in…</> : 'Sign in'}
-              </button>
-              {notFound && (
-                <button className="ak-btn-ghost" type="button" onClick={onShowSignUp}>
-                  Create an account instead
-                </button>
-              )}
-            </div>
-            <p style={{ textAlign:'center', marginTop:4 }}>
-              <button className="ak-link-muted" type="button"
-                onClick={() => { setFEmail(email); setFErr(''); setView('forgot'); }}>
-                Forgot your password?
-              </button>
+            <p className="lk-acct">
+              No account? <button className="lk-acct-link" onClick={onShowSignUp}>Create one</button>
             </p>
-          </form>
-        </div>
-      )}
 
-      {view === 'forgot' && (
-        <div key="c" className="ak-in">
-          <Back onClick={() => { setView('email'); setFErr(''); }} />
-          <div style={{ marginBottom:30 }}>
-            <h1 className="ak-h1" style={{ fontSize:22 }}>Reset password</h1>
-            <p className="ak-lead">We'll email you a reset link</p>
+            <Footer />
           </div>
-          <form onSubmit={forgot} noValidate style={{ display:'flex', flexDirection:'column', gap:15 }}>
-            <F label="Email">
-              <input className="ak-input" type="email" value={fEmail}
-                onChange={e => setFEmail(e.target.value)} autoCapitalize="none"
-                autoComplete="email" required placeholder="you@example.com" autoFocus
-                style={{ paddingLeft:13, paddingRight:13 }}
-              />
-            </F>
-            {fErr && <p className="ak-err">{fErr}</p>}
-            <button className="ak-btn-red" type="submit" disabled={fBusy}>
-              {fBusy ? <><Spin /> Sending…</> : 'Send reset link'}
+        )}
+
+        {/* ── EMAIL SIGN-IN ── */}
+        {v === 'email' && (
+          <div className="lk-form-wrap lk-in">
+            <Back onClick={() => { setV('landing'); setErr(''); setNotFound(false); }} />
+            <h2 className="lk-h2">Sign in</h2>
+            <p className="lk-sub">Enter your credentials to continue</p>
+
+            <form onSubmit={doEmail} noValidate style={{ display:'flex', flexDirection:'column', gap: 16 }}>
+              <FRow label="Email">
+                <input className="lk-input" type="email" value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  autoCapitalize="none" autoComplete="email"
+                  required placeholder="you@example.com" autoFocus
+                  style={{ paddingLeft: 14, paddingRight: 14 }}
+                />
+              </FRow>
+
+              <FRow label="Password">
+                <div style={{ position:'relative' }}>
+                  <input className="lk-input" type={showPw ? 'text' : 'password'} value={pw}
+                    onChange={e => setPw(e.target.value)}
+                    required autoComplete="current-password" placeholder="••••••••"
+                  />
+                  <button type="button" onClick={() => setShowPw(s => !s)} tabIndex={-1}
+                    aria-label={showPw ? 'Hide password' : 'Show password'}
+                    style={{
+                      position:'absolute', right: 0, top: 0, bottom: 0, width: 44,
+                      background:'none', border:'none', cursor:'pointer',
+                      color: MUT, display:'flex', alignItems:'center', justifyContent:'center',
+                      transition:'color 130ms'
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.color = WHT)}
+                    onMouseLeave={e => (e.currentTarget.style.color = MUT)}
+                  >
+                    {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
+                  </button>
+                </div>
+              </FRow>
+
+              {err && <p className="lk-err">{err}</p>}
+
+              <div style={{ display:'flex', flexDirection:'column', gap: 9, marginTop: 4 }}>
+                <button className="lk-btn-r" type="submit" disabled={busy}>
+                  {busy ? <><Spin /> Signing in</> : 'Sign in'}
+                </button>
+                {notFound && (
+                  <button className="lk-btn-g" type="button" onClick={onShowSignUp}>
+                    Create an account instead
+                  </button>
+                )}
+              </div>
+
+              <p style={{ textAlign:'center', marginTop: 6 }}>
+                <button className="lk-back" type="button" style={{ display:'inline-flex', margin: 0 }}
+                  onClick={() => { setFEmail(email); setFErr(''); setV('forgot'); }}>
+                  Forgot your password?
+                </button>
+              </p>
+            </form>
+          </div>
+        )}
+
+        {/* ── FORGOT PASSWORD ── */}
+        {v === 'forgot' && (
+          <div className="lk-form-wrap lk-in">
+            <Back onClick={() => { setV('email'); setFErr(''); }} />
+            <h2 className="lk-h2">Reset password</h2>
+            <p className="lk-sub">We'll email you a link to reset your password</p>
+
+            <form onSubmit={doForgot} noValidate style={{ display:'flex', flexDirection:'column', gap: 16 }}>
+              <FRow label="Email">
+                <input className="lk-input" type="email" value={fEmail}
+                  onChange={e => setFEmail(e.target.value)}
+                  autoCapitalize="none" autoComplete="email"
+                  required placeholder="you@example.com" autoFocus
+                  style={{ paddingLeft: 14, paddingRight: 14 }}
+                />
+              </FRow>
+              {fErr && <p className="lk-err">{fErr}</p>}
+              <button className="lk-btn-r" type="submit" disabled={fBusy}>
+                {fBusy ? <><Spin /> Sending</> : 'Send reset link'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* ── RESET LINK SENT ── */}
+        {v === 'sent' && (
+          <div className="lk-form-wrap lk-in">
+            <div className="lk-ibox">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GOLD} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+              </svg>
+            </div>
+            <h2 className="lk-h2">Check your inbox</h2>
+            <p className="lk-sub">
+              Reset link sent to <span style={{ color: WHT, fontWeight: 500 }}>{fEmail}</span>. Check your email and follow the instructions.
+            </p>
+            <button className="lk-btn-g" onClick={() => { setV('email'); setFEmail(''); }}>
+              Back to sign in
             </button>
-          </form>
-        </div>
-      )}
-
-      {view === 'sent' && (
-        <div key="d" className="ak-in">
-          <div className="ak-icon-box">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="4" width="20" height="16" rx="2"/>
-              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-            </svg>
           </div>
-          <h1 className="ak-h1" style={{ fontSize:21, marginBottom:8 }}>Check your inbox</h1>
-          <p className="ak-lead" style={{ marginBottom:24 }}>
-            Reset link sent to <span style={{ color:C.snow, fontWeight:500 }}>{fEmail}</span>.
-          </p>
-          <button className="ak-btn-ghost" onClick={() => { setView('email'); setFEmail(''); }}>
-            Back to sign in
-          </button>
-        </div>
-      )}
-    </Shell>
+        )}
+      </div>
+    </div>
   );
 }
 
-// ─── Reset Password ─────────────────────────────────────────────────────────────
+// ─── Reset Password ───────────────────────────────────────────────────────────
 export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
   const [pw, setPw] = React.useState('');
   const [pw2, setPw2] = React.useState('');
@@ -639,78 +650,84 @@ export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
   }
 
   if (done) return (
-    <Shell><MobileHead />
-      <div className="ak-in">
-        <div className="ak-icon-box">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
+    <div className="lk"><style>{CSS}</style><PageBG showFig={false} />
+      <div className="lk-inner">
+        <Header />
+        <div className="lk-form-wrap lk-in">
+          <div className="lk-ibox">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GOLD} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <h2 className="lk-h2">Password updated</h2>
+          <p className="lk-sub">You can now sign in with your new password.</p>
+          <button className="lk-btn-r" onClick={onDone}>Continue to Sign In</button>
         </div>
-        <h1 className="ak-h1" style={{ fontSize:21, marginBottom:7 }}>Password updated</h1>
-        <p className="ak-lead" style={{ marginBottom:24 }}>You can now sign in with your new password.</p>
-        <button className="ak-btn-red" onClick={onDone}>Continue to Sign In</button>
       </div>
-    </Shell>
+    </div>
   );
 
   return (
-    <Shell><MobileHead />
-      <div className="ak-in">
-        <div style={{ marginBottom:30 }}>
-          <h1 className="ak-h1" style={{ fontSize:22 }}>New password</h1>
-          <p className="ak-lead">Choose a strong password for your account</p>
-        </div>
-        <form onSubmit={submit} noValidate style={{ display:'flex', flexDirection:'column', gap:15 }}>
-          <F label="New password">
-            <div style={{ position:'relative' }}>
-              <input className="ak-input" type={showPw ? 'text' : 'password'} value={pw}
-                onChange={e => setPw(e.target.value)} required autoFocus autoComplete="new-password"
-                placeholder="At least 6 characters"
+    <div className="lk"><style>{CSS}</style><PageBG showFig={false} />
+      <div className="lk-inner">
+        <Header />
+        <div className="lk-form-wrap lk-in">
+          <h2 className="lk-h2">New password</h2>
+          <p className="lk-sub">Choose a strong password for your account</p>
+          <form onSubmit={submit} noValidate style={{ display:'flex', flexDirection:'column', gap: 16 }}>
+            <FRow label="New password">
+              <div style={{ position:'relative' }}>
+                <input className="lk-input" type={showPw ? 'text' : 'password'} value={pw}
+                  onChange={e => setPw(e.target.value)} required autoFocus autoComplete="new-password"
+                  placeholder="At least 6 characters"
+                />
+                <button type="button" onClick={() => setShowPw(s => !s)} tabIndex={-1}
+                  style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 44, background:'none', border:'none', cursor:'pointer', color: MUT, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
+                </button>
+              </div>
+            </FRow>
+            <FRow label="Confirm password">
+              <input className="lk-input" type="password" value={pw2}
+                onChange={e => setPw2(e.target.value)} required autoComplete="new-password"
+                placeholder="Re-enter password" style={{ paddingLeft: 14, paddingRight: 14 }}
               />
-              <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
-                style={{ position:'absolute', right:0, top:0, bottom:0, width:40, background:'none', border:'none', cursor:'pointer', color:C.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
-                {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
-              </button>
-            </div>
-          </F>
-          <F label="Confirm password">
-            <input className="ak-input" type="password" value={pw2}
-              onChange={e => setPw2(e.target.value)} required autoComplete="new-password"
-              placeholder="Re-enter password" style={{ paddingLeft:13, paddingRight:13 }}
-            />
-          </F>
-          {err && <p className="ak-err">{err}</p>}
-          <button className="ak-btn-red" type="submit" disabled={busy}>
-            {busy ? <><Spin /> Updating…</> : 'Update password'}
-          </button>
-        </form>
+            </FRow>
+            {err && <p className="lk-err">{err}</p>}
+            <button className="lk-btn-r" type="submit" disabled={busy}>
+              {busy ? <><Spin /> Updating</> : 'Update password'}
+            </button>
+          </form>
+        </div>
       </div>
-    </Shell>
+    </div>
   );
 }
 
-// ─── No Profile ────────────────────────────────────────────────────────────────
+// ─── No Profile ───────────────────────────────────────────────────────────────
 export function NoProfileScreen({ email, onSignOut }) {
   return (
-    <Shell><MobileHead />
-      <div className="ak-in">
-        <div className="ak-icon-box">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
+    <div className="lk"><style>{CSS}</style><PageBG showFig={false} />
+      <div className="lk-inner">
+        <Header />
+        <div className="lk-form-wrap lk-in">
+          <div className="lk-ibox">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GOLD} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <h2 className="lk-h2">Account not activated</h2>
+          <p className="lk-sub">
+            <span style={{ color: WHT }}>{email}</span> is not linked to a member profile. Contact your coach to activate your account.
+          </p>
+          <button className="lk-btn-g" onClick={onSignOut}>Sign out</button>
         </div>
-        <h1 className="ak-h1" style={{ fontSize:20, marginBottom:8 }}>Account not activated</h1>
-        <p className="ak-lead" style={{ marginBottom:4 }}>
-          <span style={{ color:C.snow }}>{email}</span> is not linked to a member profile.
-        </p>
-        <p style={{ fontSize:13, color:C.subtle, marginBottom:28 }}>Contact your coach to activate your account.</p>
-        <button className="ak-btn-ghost" onClick={onSignOut}>Sign out</button>
       </div>
-    </Shell>
+    </div>
   );
 }
 
-// ─── Sign Up ───────────────────────────────────────────────────────────────────
+// ─── Sign Up ──────────────────────────────────────────────────────────────────
 export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
   const [view, setView] = React.useState<'landing' | 'form'>('landing');
   const [name, setName] = React.useState('');
@@ -724,13 +741,13 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
   const [gBusy, setGBusy] = React.useState(false);
   const [gErr, setGErr] = React.useState('');
 
-  async function signInGoogle() {
+  async function doGoogle() {
     setGErr(''); setGBusy(true);
     const e = await onSignInWithOAuth('google');
     if (e) { setGErr('Google sign-in failed. Please try again.'); setGBusy(false); }
   }
 
-  async function signUp(e: React.FormEvent) {
+  async function doSignUp(e: React.FormEvent) {
     e.preventDefault(); setErr('');
     if (!name.trim()) { setErr('Full name is required.'); return; }
     if (pw.length < 6) { setErr('Password must be at least 6 characters.'); return; }
@@ -739,99 +756,113 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
     const er = await onSignUp(email.trim(), pw, name.trim());
     setBusy(false);
     if (er) {
-      setErr(er.message?.includes('already registered') || er.message?.includes('already been registered')
-        ? 'This email is already registered. Sign in instead.'
-        : (er.message || 'Could not create account.'));
+      setErr(
+        er.message?.includes('already registered') || er.message?.includes('already been registered')
+          ? 'This email is already registered. Sign in instead.'
+          : (er.message || 'Could not create account.')
+      );
     } else setSuccess(true);
   }
 
   if (success) return (
-    <Shell><MobileHead />
-      <div className="ak-in">
-        <div className="ak-icon-box">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={C.goldText} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
+    <div className="lk"><style>{CSS}</style><PageBG showFig={false} />
+      <div className="lk-inner">
+        <Header />
+        <div className="lk-form-wrap lk-in">
+          <div className="lk-ibox">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GOLD} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <h2 className="lk-h2">Account created</h2>
+          <p className="lk-sub">Your account has been created successfully.</p>
+          <button className="lk-btn-r" onClick={onBackToLogin}>Go to Sign In</button>
         </div>
-        <h1 className="ak-h1" style={{ fontSize:21, marginBottom:7 }}>Account created</h1>
-        <p className="ak-lead" style={{ marginBottom:24 }}>Your account has been created successfully.</p>
-        <button className="ak-btn-red" onClick={onBackToLogin}>Go to Sign In</button>
       </div>
-    </Shell>
+    </div>
   );
 
   return (
-    <Shell>
-      <MobileHead />
+    <div className="lk"><style>{CSS}</style><PageBG showFig={view === 'landing'} />
+      <div className="lk-inner">
+        <Header />
 
-      {view === 'landing' && (
-        <div key="x" className="ak-in">
-          <div style={{ marginBottom:36 }}>
-            <span className="ak-eyebrow">Member portal</span>
-            <h1 className="ak-h1" style={{ fontSize:24 }}>Create account</h1>
-            <p className="ak-lead">Join Ananda College Karate</p>
-          </div>
-          <div style={{ display:'flex', flexDirection:'column', gap:9 }}>
-            {gErr && <p className="ak-err">{gErr}</p>}
-            <button className="ak-btn-ghost" onClick={signInGoogle} disabled={gBusy}>
-              {gBusy ? <Spin /> : <GoogleLogo />}
+        {view === 'landing' && (
+          <div className="lk-content lk-in">
+            <div className="lk-accentbar" />
+            <h1 className="lk-h1">Create <em>account</em></h1>
+            <p className="lk-lead">
+              Join the Ananda College<br />Karate community
+            </p>
+
+            {gErr && <p className="lk-err" style={{ marginBottom: 12 }}>{gErr}</p>}
+
+            <button className="lk-btn-g" onClick={doGoogle} disabled={gBusy}>
+              {gBusy ? <Spin /> : <GIcon />}
               Continue with Google
             </button>
-            <Or />
-            <button className="ak-btn-red" onClick={() => setView('form')}>Continue with email</button>
-          </div>
-          <div className="ak-rule" />
-          <p style={{ marginTop:18, fontSize:13, color:C.muted, textAlign:'center' }}>
-            Already have an account?{' '}<button className="ak-link-gold" onClick={onBackToLogin}>Sign in</button>
-          </p>
-        </div>
-      )}
 
-      {view === 'form' && (
-        <div key="y" className="ak-in">
-          <Back onClick={() => { setView('landing'); setErr(''); }} />
-          <div style={{ marginBottom:28 }}>
-            <h1 className="ak-h1" style={{ fontSize:22 }}>Your details</h1>
-            <p className="ak-lead">Fill in your information below</p>
-          </div>
-          <form onSubmit={signUp} noValidate style={{ display:'flex', flexDirection:'column', gap:14 }}>
-            <F label="Full name">
-              <input className="ak-input" type="text" value={name} onChange={e => setName(e.target.value)}
-                required placeholder="Your full name" autoComplete="name" autoFocus
-                style={{ paddingLeft:13, paddingRight:13 }}
-              />
-            </F>
-            <F label="Email">
-              <input className="ak-input" type="email" value={email} onChange={e => setEmail(e.target.value)}
-                autoCapitalize="none" autoComplete="email" required placeholder="you@example.com"
-                style={{ paddingLeft:13, paddingRight:13 }}
-              />
-            </F>
-            <F label="Password">
-              <div style={{ position:'relative' }}>
-                <input className="ak-input" type={showPw ? 'text' : 'password'} value={pw}
-                  onChange={e => setPw(e.target.value)} required autoComplete="new-password"
-                  placeholder="At least 6 characters"
-                />
-                <button type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}
-                  style={{ position:'absolute', right:0, top:0, bottom:0, width:40, background:'none', border:'none', cursor:'pointer', color:C.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
-                </button>
-              </div>
-            </F>
-            <F label="Confirm password">
-              <input className="ak-input" type="password" value={pw2}
-                onChange={e => setPw2(e.target.value)} required autoComplete="new-password"
-                placeholder="Re-enter password" style={{ paddingLeft:13, paddingRight:13 }}
-              />
-            </F>
-            {err && <p className="ak-err">{err}</p>}
-            <button className="ak-btn-red" type="submit" disabled={busy} style={{ marginTop:4 }}>
-              {busy ? <><Spin /> Creating…</> : 'Create account'}
+            <div className="lk-or"><hr /><span>OR</span><hr /></div>
+
+            <button className="lk-btn-r" onClick={() => setView('form')}>
+              <EIcon />
+              Continue with Email
             </button>
-          </form>
-        </div>
-      )}
-    </Shell>
+
+            <p className="lk-acct">
+              Already have an account? <button className="lk-acct-link" onClick={onBackToLogin}>Sign in</button>
+            </p>
+
+            <Footer />
+          </div>
+        )}
+
+        {view === 'form' && (
+          <div className="lk-form-wrap lk-in">
+            <Back onClick={() => { setView('landing'); setErr(''); }} />
+            <h2 className="lk-h2">Your details</h2>
+            <p className="lk-sub">Fill in your information below</p>
+
+            <form onSubmit={doSignUp} noValidate style={{ display:'flex', flexDirection:'column', gap: 14 }}>
+              <FRow label="Full name">
+                <input className="lk-input" type="text" value={name}
+                  onChange={e => setName(e.target.value)} required placeholder="Your full name"
+                  autoComplete="name" autoFocus style={{ paddingLeft: 14, paddingRight: 14 }}
+                />
+              </FRow>
+              <FRow label="Email">
+                <input className="lk-input" type="email" value={email}
+                  onChange={e => setEmail(e.target.value)} autoCapitalize="none"
+                  autoComplete="email" required placeholder="you@example.com"
+                  style={{ paddingLeft: 14, paddingRight: 14 }}
+                />
+              </FRow>
+              <FRow label="Password">
+                <div style={{ position:'relative' }}>
+                  <input className="lk-input" type={showPw ? 'text' : 'password'} value={pw}
+                    onChange={e => setPw(e.target.value)} required autoComplete="new-password"
+                    placeholder="At least 6 characters"
+                  />
+                  <button type="button" onClick={() => setShowPw(s => !s)} tabIndex={-1}
+                    style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 44, background:'none', border:'none', cursor:'pointer', color: MUT, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                    {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
+                  </button>
+                </div>
+              </FRow>
+              <FRow label="Confirm password">
+                <input className="lk-input" type="password" value={pw2}
+                  onChange={e => setPw2(e.target.value)} required autoComplete="new-password"
+                  placeholder="Re-enter password" style={{ paddingLeft: 14, paddingRight: 14 }}
+                />
+              </FRow>
+              {err && <p className="lk-err">{err}</p>}
+              <button className="lk-btn-r" type="submit" disabled={busy} style={{ marginTop: 4 }}>
+                {busy ? <><Spin /> Creating account</> : 'Create account'}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
