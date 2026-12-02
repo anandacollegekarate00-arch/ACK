@@ -582,9 +582,9 @@ BEGIN
     
     RETURN QUERY
     SELECT 
-        p.id,
+        p.id as user_id,
         u.email,
-        p.name,
+        p.name as full_name,
         p.role,
         p.disabled_at,
         u.created_at,
@@ -636,7 +636,7 @@ BEGIN
     RETURN QUERY
     SELECT 
         log.id,
-        log.performed_by,
+        log.performed_by as performed_by_id,
         performer.name as performed_by_name,
         log.action_type,
         log.target_user_id,
