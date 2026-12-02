@@ -74,7 +74,7 @@ export function AdminPanelView(props: AdminPanelProps) {
   const [actionFilter, setActionFilter] = React.useState<string>('');
 
   // Check if current user is admin or super_admin
-  const currentProfile = profiles.find((p) => p.user_id === currentUser?.id);
+  const currentProfile = profiles.find((p) => p.id === currentUser?.id);
   const isAdmin = currentProfile?.role === 'admin' || currentProfile?.role === 'super_admin';
   const isSuperAdmin = currentProfile?.role === 'super_admin';
 
