@@ -648,6 +648,18 @@ export function ProfileView({
           <Shield size={16} color="var(--ack-heading)" />
           User Management
         </button>
+        {(profile.role === 'admin' || profile.role === 'super_admin') && (
+          <button
+            onClick={() => push('admin-panel')}
+            className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]"
+          >
+            <span className="flex items-center gap-2">
+              <Shield size={16} style={{ color: profile.role === 'super_admin' ? '#fbbf24' : '#3b82f6' }} />
+              Admin Settings
+            </span>
+            <ChevronRight size={16} color="var(--ack-muted)" />
+          </button>
+        )}
         <button
           onClick={onOpenHistory}
           className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]"

@@ -747,6 +747,91 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     [refetch, supabaseClient]
   );
 
+  // === ADMIN PANEL FUNCTIONS ===
+
+  const getAllUsers = React.useCallback(
+    async (filters: { role?: string; disabled?: boolean; search?: string; limit?: number; offset?: number } = {}) => {
+      const { role, disabled, search, limit = 50, offset = 0 } = filters;
+      const { data, error } = await supabaseClient.rpc('get_all_users', {
+        p_role_filter: role || null,
+        p_disabled_filter: disabled !== undefined ? disabled : null,
+        p_search: search || null,
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (error) throw new Error(error.message || 'Could not fetch users');
+      return data || [];
+    },
+    [supabaseClient]
+  );
+
+  const promoteToAdmin = React.useCallback(
+    async (userId: string, role: 'admin' | 'super_admin' = 'admin') => {
+      const { data, error } = await supabaseClient.rpc('promote_to_admin', {
+        p_user_id: userId,
+        p_role: role,
+      });
+      if (error) throw new Error(error.message || 'Could not promote user');
+      await refetch('profiles');
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const revokeAdmin = React.useCallback(
+    async (userId: string, newRole: string = 'parent') => {
+      const { data, error } = await supabaseClient.rpc('revoke_admin', {
+        p_user_id: userId,
+        p_new_role: newRole,
+      });
+      if (error) throw new Error(error.message || 'Could not revoke admin privileges');
+      await refetch('profiles');
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const toggleAccountStatus = React.useCallback(
+    async (userId: string, disable: boolean) => {
+      const { data, error } = await supabaseClient.rpc('toggle_account_status', {
+        p_user_id: userId,
+        p_disable: disable,
+      });
+      if (error) throw new Error(error.message || 'Could not toggle account status');
+      await refetch('profiles');
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const changeUserRole = React.useCallback(
+    async (userId: string, newRole: string) => {
+      const { data, error } = await supabaseClient.rpc('change_user_role', {
+        p_user_id: userId,
+        p_new_role: newRole,
+      });
+      if (error) throw new Error(error.message || 'Could not change user role');
+      await refetch('profiles');
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const getActivityHistory = React.useCallback(
+    async (filters: { action?: string; userId?: string; limit?: number; offset?: number } = {}) => {
+      const { action, userId, limit = 50, offset = 0 } = filters;
+      const { data, error } = await supabaseClient.rpc('get_activity_history', {
+        p_action_filter: action || null,
+        p_user_filter: userId || null,
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (error) throw new Error(error.message || 'Could not fetch activity history');
+      return data || [];
+    },
+    [supabaseClient]
+  );
+
   return {
     students,
     attendance,
@@ -808,6 +893,13 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     addClubHistoryEntry,
     updateClubHistoryEntry,
     deleteClubHistoryEntry,
+    // Admin panel functions
+    getAllUsers,
+    promoteToAdmin,
+    revokeAdmin,
+    toggleAccountStatus,
+    changeUserRole,
+    getActivityHistory,
   };
 }
 

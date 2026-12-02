@@ -320,3 +320,17 @@ export const Link = makeIcon(
     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
   </>
 );
+
+export const AlertCircle = makeIcon(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="12" y1="8" x2="12" y2="12" />
+    <line x1="12" y1="16" x2="12.01" y2="16" />
+  </>
+);
+export const ChevronDown = makeIcon(<polyline points="6 9 12 15 18 9" />);
+export const Filter = makeIcon(
+  <>
+    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+  </>
+);

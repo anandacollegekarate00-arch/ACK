@@ -10,6 +10,7 @@ import { TournamentDetailPage, SeriesDetailPage, AchievementsView } from './feat
 import { AnalyticsView } from './features/analytics';
 import { computeNotifications, NotificationsView } from './features/notifications';
 import { ChangePasswordModal, ProfileView, ParentView, ClubHistoryPage } from './features/profile';
+import { AdminPanelView } from './features/adminPanel';
 import { SplashScreen, LoginScreen, SignUpScreen, ResetPasswordScreen, NoProfileScreen } from './features/auth';
 import { createSupabaseClients, DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY } from './lib/supabase';
 
@@ -190,6 +191,28 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
   if (top === 'notifications') {
     content = <NotificationsView students={data.students} attendance={data.attendance} achievements={data.achievements} />;
     headerTitle = 'Notifications';
+  } else if (top === 'admin-panel') {
+    content = (
+      <AdminPanelView
+        onClose={goBack}
+        currentUser={session?.user}
+        profiles={data.profiles}
+        parentLinks={data.parentLinks}
+        students={data.students}
+        getAllUsers={data.getAllUsers}
+        promoteToAdmin={data.promoteToAdmin}
+        revokeAdmin={data.revokeAdmin}
+        toggleAccountStatus={data.toggleAccountStatus}
+        changeUserRole={data.changeUserRole}
+        getActivityHistory={data.getActivityHistory}
+        generateLinkingCode={data.generateLinkingCode}
+        revokeLinkingCode={data.revokeLinkingCode}
+        manualLinkParentStudent={data.manualLinkParentStudent}
+        removeParentStudentLink={data.removeParentStudentLink}
+        getActiveLinkingCodes={data.getActiveLinkingCodes}
+      />
+    );
+    headerTitle = 'Admin Panel';
   } else if (top === 'history') {
     content = (
       <ClubHistoryPage
