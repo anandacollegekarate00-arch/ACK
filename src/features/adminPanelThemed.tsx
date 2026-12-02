@@ -575,7 +575,7 @@ function UserAccountsSection(props: any) {
       {/* Change Role Modal */}
       {showActionModal && selectedUser && (
         <div 
-          className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-6 z-50"
+          className="fixed inset-0 flex items-center justify-center p-4 z-50"
           style={{ 
             background: 'rgba(0, 0, 0, 0.3)',
             backdropFilter: 'blur(12px)',
@@ -591,14 +591,14 @@ function UserAccountsSection(props: any) {
           }}
         >
           <div
-            className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl"
+            className="w-full max-w-md rounded-2xl p-6 shadow-2xl"
             style={{
               background: 'var(--ack-card)',
               backdropFilter: 'blur(26px) saturate(1.7)',
               WebkitBackdropFilter: 'blur(26px) saturate(1.7)',
               border: '1px solid var(--ack-glass-border)',
               boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
-              animation: 'slideUpModal 0.3s cubic-bezier(0.22, 1, 0.36, 1)'
+              animation: 'scaleIn 0.3s cubic-bezier(0.22, 1, 0.36, 1)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -881,7 +881,7 @@ function ParentManagementSection(props: any) {
       {/* Link Modal */}
       {showLinkModal && linkingParent && (
         <div 
-          className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-6 z-50"
+          className="fixed inset-0 flex items-center justify-center p-4 z-50"
           style={{ 
             background: 'rgba(0, 0, 0, 0.3)',
             backdropFilter: 'blur(12px)',
@@ -898,14 +898,14 @@ function ParentManagementSection(props: any) {
           }}
         >
           <div
-            className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-6 shadow-2xl max-h-[85vh] flex flex-col"
+            className="w-full max-w-lg rounded-2xl p-6 shadow-2xl max-h-[85vh] flex flex-col"
             style={{
               background: 'var(--ack-card)',
               backdropFilter: 'blur(26px) saturate(1.7)',
               WebkitBackdropFilter: 'blur(26px) saturate(1.7)',
               border: '1px solid var(--ack-glass-border)',
               boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
-              animation: 'slideUpModal 0.3s cubic-bezier(0.22, 1, 0.36, 1)'
+              animation: 'scaleIn 0.3s cubic-bezier(0.22, 1, 0.36, 1)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
