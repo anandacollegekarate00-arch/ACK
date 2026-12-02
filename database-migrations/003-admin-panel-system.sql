@@ -705,7 +705,7 @@ BEGIN
     
     -- Log to linking_audit (existing)
     INSERT INTO linking_audit (
-        action_type,
+        action,
         student_id,
         performed_by,
         metadata
@@ -771,7 +771,7 @@ BEGIN
     
     -- Log to linking_audit (existing)
     INSERT INTO linking_audit (
-        action_type,
+        action,
         student_id,
         linking_code_id,
         performed_by
@@ -830,7 +830,7 @@ BEGIN
     
     -- Log to linking_audit (existing)
     INSERT INTO linking_audit (
-        action_type,
+        action,
         parent_id,
         student_id,
         performed_by,
@@ -890,7 +890,7 @@ BEGIN
     
     -- Log to linking_audit (existing)
     INSERT INTO linking_audit (
-        action_type,
+        action,
         parent_id,
         student_id,
         performed_by
