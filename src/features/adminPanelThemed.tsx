@@ -575,11 +575,12 @@ function UserAccountsSection(props: any) {
       {/* Change Role Modal */}
       {showActionModal && selectedUser && (
         <div 
-          className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-6 z-50"
+          className="fixed inset-0 flex items-center justify-center p-6 z-50"
           style={{ 
-            background: 'rgba(0, 0, 0, 0.6)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)'
+            background: 'rgba(0, 0, 0, 0.3)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            animation: 'fadeIn 0.2s ease-out'
           }}
           onClick={(e) => {
             if (e.target === e.currentTarget) {
@@ -590,13 +591,14 @@ function UserAccountsSection(props: any) {
           }}
         >
           <div
-            className="w-full max-w-md rounded-t-2xl sm:rounded-2xl p-6"
+            className="w-full max-w-md rounded-2xl p-6 shadow-2xl"
             style={{
               background: 'var(--ack-card)',
               backdropFilter: 'blur(26px) saturate(1.7)',
               WebkitBackdropFilter: 'blur(26px) saturate(1.7)',
               border: '1px solid var(--ack-glass-border)',
-              animation: 'iosScreenIn 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
+              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
+              animation: 'modalSlideIn 0.3s cubic-bezier(0.22, 1, 0.36, 1)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -608,10 +610,10 @@ function UserAccountsSection(props: any) {
             </p>
 
             <div className="mb-6">
-              <label className="block text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--ack-muted)' }}>
+              <label className="block text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: 'var(--ack-muted)' }}>
                 Select New Role
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 {roleOptions.map((opt) => {
                   const isSelected = newRole === opt.value;
                   return (
@@ -619,11 +621,13 @@ function UserAccountsSection(props: any) {
                       key={opt.value}
                       type="button"
                       onClick={() => setNewRole(opt.value)}
-                      className="px-4 py-3 rounded-xl text-sm font-medium transition-all text-left"
+                      className="px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-center"
                       style={{
                         background: isSelected ? 'var(--ack-primary, #1F5EFF)' : 'var(--ack-surface-2)',
                         color: isSelected ? 'white' : 'var(--ack-text)',
-                        border: `1px solid ${isSelected ? 'var(--ack-primary, #1F5EFF)' : 'var(--ack-border)'}`
+                        border: `1px solid ${isSelected ? 'var(--ack-primary, #1F5EFF)' : 'var(--ack-border)'}`,
+                        transform: isSelected ? 'scale(1.02)' : 'scale(1)',
+                        boxShadow: isSelected ? '0 4px 12px rgba(31, 94, 255, 0.3)' : 'none'
                       }}
                     >
                       {opt.label}
@@ -633,7 +637,7 @@ function UserAccountsSection(props: any) {
               </div>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row gap-3">
+            <div className="flex gap-3">
               <button
                 onClick={() => {
                   setShowActionModal(false);
@@ -641,10 +645,11 @@ function UserAccountsSection(props: any) {
                   setNewRole('');
                 }}
                 disabled={actionLoading}
-                className="px-6 py-3 rounded-xl text-sm font-semibold transition-all"
+                className="flex-1 px-6 py-3 rounded-xl text-sm font-semibold transition-all"
                 style={{
                   background: 'var(--ack-surface-2)',
                   color: 'var(--ack-text)',
+                  border: '1px solid var(--ack-border)',
                   opacity: actionLoading ? 0.5 : 1,
                   cursor: actionLoading ? 'not-allowed' : 'pointer'
                 }}
@@ -658,7 +663,8 @@ function UserAccountsSection(props: any) {
                 style={{
                   background: (newRole && newRole !== selectedUser.role && !actionLoading) ? 'var(--ack-primary, #1F5EFF)' : 'rgba(107, 114, 128, 0.3)',
                   cursor: (newRole && newRole !== selectedUser.role && !actionLoading) ? 'pointer' : 'not-allowed',
-                  opacity: (newRole && newRole !== selectedUser.role && !actionLoading) ? 1 : 0.6
+                  opacity: (newRole && newRole !== selectedUser.role && !actionLoading) ? 1 : 0.6,
+                  boxShadow: (newRole && newRole !== selectedUser.role && !actionLoading) ? '0 4px 12px rgba(31, 94, 255, 0.3)' : 'none'
                 }}
               >
                 {actionLoading ? 'Changing...' : 'Change Role'}
@@ -875,11 +881,12 @@ function ParentManagementSection(props: any) {
       {/* Link Modal */}
       {showLinkModal && linkingParent && (
         <div 
-          className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-6 z-50"
+          className="fixed inset-0 flex items-center justify-center p-6 z-50"
           style={{ 
-            background: 'rgba(0, 0, 0, 0.6)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)'
+            background: 'rgba(0, 0, 0, 0.3)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            animation: 'fadeIn 0.2s ease-out'
           }}
           onClick={(e) => {
             if (e.target === e.currentTarget) {
@@ -891,13 +898,13 @@ function ParentManagementSection(props: any) {
           }}
         >
           <div
-            className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-6 max-h-[90vh] overflow-auto"
+            className="w-full max-w-lg rounded-2xl p-6 shadow-2xl max-h-[85vh] flex flex-col"
             style={{
               background: 'var(--ack-card)',
               backdropFilter: 'blur(26px) saturate(1.7)',
               WebkitBackdropFilter: 'blur(26px) saturate(1.7)',
               border: '1px solid var(--ack-glass-border)',
-              animation: 'iosScreenIn 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
+              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -935,7 +942,7 @@ function ParentManagementSection(props: any) {
             </div>
 
             {/* Select Student */}
-            <div className="mb-6">
+            <div className="mb-6 flex-1 overflow-hidden flex flex-col">
               <label className="block text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: 'var(--ack-muted)' }}>
                 Select Student
               </label>
@@ -946,7 +953,7 @@ function ParentManagementSection(props: any) {
                   </p>
                 </div>
               ) : (
-                <div className="max-h-[300px] overflow-y-auto rounded-xl p-2" style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}>
+                <div className="overflow-y-auto rounded-xl p-2" style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)', maxHeight: '300px' }}>
                   <div className="space-y-2">
                     {getFilteredStudents().map((student: any) => {
                       const isSelected = selectedStudentId === student.id;
@@ -963,7 +970,9 @@ function ParentManagementSection(props: any) {
                             color: isSelected ? 'white' : isDisabled ? 'var(--ack-muted)' : 'var(--ack-text)',
                             border: `1px solid ${isSelected ? 'var(--ack-primary, #1F5EFF)' : 'var(--ack-border)'}`,
                             opacity: isDisabled ? 0.5 : 1,
-                            cursor: isDisabled ? 'not-allowed' : 'pointer'
+                            cursor: isDisabled ? 'not-allowed' : 'pointer',
+                            transform: isSelected ? 'scale(1.02)' : 'scale(1)',
+                            boxShadow: isSelected ? '0 4px 12px rgba(31, 94, 255, 0.3)' : 'none'
                           }}
                         >
                           <span>{student.displayName}</span>
@@ -980,7 +989,7 @@ function ParentManagementSection(props: any) {
               )}
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row gap-3">
+            <div className="flex gap-3">
               <button
                 onClick={() => {
                   setShowLinkModal(false);
@@ -988,10 +997,11 @@ function ParentManagementSection(props: any) {
                   setSelectedStudentId('');
                   setStudentSearchTerm('');
                 }}
-                className="px-6 py-3 rounded-xl text-sm font-semibold transition-all"
+                className="flex-1 px-6 py-3 rounded-xl text-sm font-semibold transition-all"
                 style={{
                   background: 'var(--ack-surface-2)',
-                  color: 'var(--ack-text)'
+                  color: 'var(--ack-text)',
+                  border: '1px solid var(--ack-border)'
                 }}
               >
                 Cancel
@@ -1003,7 +1013,8 @@ function ParentManagementSection(props: any) {
                 style={{
                   background: selectedStudentId ? 'var(--ack-primary, #1F5EFF)' : 'rgba(107, 114, 128, 0.3)',
                   cursor: selectedStudentId ? 'pointer' : 'not-allowed',
-                  opacity: selectedStudentId ? 1 : 0.6
+                  opacity: selectedStudentId ? 1 : 0.6,
+                  boxShadow: selectedStudentId ? '0 4px 12px rgba(31, 94, 255, 0.3)' : 'none'
                 }}
               >
                 Link Student
