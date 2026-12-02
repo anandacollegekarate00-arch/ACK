@@ -268,31 +268,14 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
         marked_by,
         notes: null,
       }));
-      // Fast path: one bulk insert. If any student was already marked (possibly
-      // by another coach a moment ago), fall back to insert-or-update per row so
-      // the whole batch doesn't fail on one duplicate.
-      const { error: bulkErr } = await supabaseClient.from('attendance').insert(rows);
-      if (!bulkErr) {
-        await refetch('attendance');
-        return;
-      }
-      if (bulkErr.code === '23505') {
-        for (const rec of rows) {
-          const { error: insErr } = await supabaseClient.from('attendance').insert(rec);
-          if (!insErr) continue;
-          if (insErr.code === '23505') {
-            let query = supabaseClient.from('attendance').update(rec).eq('student_id', rec.student_id).eq('date', rec.date);
-            query = rec.session_id ? query.eq('session_id', rec.session_id) : query.is('session_id', null);
-            const { error } = await query;
-            if (error) throw error;
-          } else {
-            throw insErr;
-          }
-        }
-        await refetch('attendance');
-        return;
-      }
-      throw bulkErr;
+      
+      // Use PostgreSQL RPC for bulk upsert (single query, handles conflicts automatically)
+      const { error } = await supabaseClient.rpc('bulk_mark_attendance', {
+        attendance_records: rows
+      });
+      
+      if (error) throw error;
+      await refetch('attendance');
     },
     [refetch, supabaseClient]
   );

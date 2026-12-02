@@ -13,22 +13,16 @@ import { ChangePasswordModal, ProfileView, ParentView, ClubHistoryPage } from '.
 import { SplashScreen, LoginScreen, SignUpScreen, ResetPasswordScreen, NoProfileScreen } from './features/auth';
 import { createSupabaseClients, DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY } from './lib/supabase';
 
+// Create singleton Supabase clients (avoid re-creating on every render)
+const supabaseClients = createSupabaseClients(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY);
+
 export function AppRoot() {
-  const [clients, setClients] = React.useState(null);
-
-  React.useEffect(() => {
-    // Always the club's own project — no storage overrides, no gate.
-    try {
-      setClients(createSupabaseClients(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY));
-    } catch (e) {
-      setClients(null);
-    }
-  }, []);
-
-  if (!clients) return <SplashScreen />;
   return (
     <ErrorBoundary>
-      <App supabaseClient={clients.client} supabaseSecondaryClient={clients.secondary} />
+      <App 
+        supabaseClient={supabaseClients.client} 
+        supabaseSecondaryClient={supabaseClients.secondary} 
+      />
     </ErrorBoundary>
   );
 }
