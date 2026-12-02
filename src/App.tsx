@@ -10,7 +10,7 @@ import { TournamentDetailPage, SeriesDetailPage, AchievementsView } from './feat
 import { AnalyticsView } from './features/analytics';
 import { computeNotifications, NotificationsView } from './features/notifications';
 import { ChangePasswordModal, ProfileView, ParentView, ClubHistoryPage } from './features/profile';
-import { AdminPanelViewPremium as AdminPanelView } from './features/adminPanelResponsive';
+import { AdminPanelView } from './features/adminPanelThemed';
 import { SplashScreen, LoginScreen, SignUpScreen, ResetPasswordScreen, NoProfileScreen } from './features/auth';
 import { createSupabaseClients, DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY } from './lib/supabase';
 
