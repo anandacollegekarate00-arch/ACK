@@ -89,7 +89,7 @@ CREATE POLICY admin_activity_log_view_policy ON admin_activity_log
     USING (
         EXISTS (
             SELECT 1 FROM profiles
-            WHERE profiles.user_id = auth.uid()
+            WHERE profiles.id = auth.uid()
             AND profiles.role IN ('admin', 'super_admin')
         )
     );
@@ -113,7 +113,7 @@ AS $$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM profiles
-        WHERE user_id = auth.uid()
+        WHERE id = auth.uid()
         AND role IN ('admin', 'super_admin')
         AND disabled_at IS NULL
     );
@@ -130,7 +130,7 @@ AS $$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM profiles
-        WHERE user_id = auth.uid()
+        WHERE id = auth.uid()
         AND role = 'super_admin'
         AND disabled_at IS NULL
     );
@@ -152,7 +152,7 @@ BEGIN
     SELECT role = 'super_admin' AND disabled_at IS NULL
     INTO v_is_super_admin
     FROM profiles
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     -- If not a super_admin, return false
     IF NOT v_is_super_admin THEN
@@ -181,7 +181,7 @@ AS $$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM profiles
-        WHERE user_id = auth.uid()
+        WHERE id = auth.uid()
         AND role IN ('coach', 'captain', 'admin', 'super_admin')
         AND disabled_at IS NULL
     );
@@ -260,10 +260,10 @@ BEGIN
     END IF;
     
     -- Get current role and name
-    SELECT role, full_name
+    SELECT role, name
     INTO v_current_role, v_full_name
     FROM profiles
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     IF NOT FOUND THEN
         RETURN jsonb_build_object(
@@ -283,7 +283,7 @@ BEGIN
     -- Update role
     UPDATE profiles
     SET role = p_role
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     -- Log activity
     PERFORM log_admin_activity(
@@ -349,10 +349,10 @@ BEGIN
     END IF;
     
     -- Get current role and name
-    SELECT role, full_name
+    SELECT role, name
     INTO v_current_role, v_full_name
     FROM profiles
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     IF NOT FOUND THEN
         RETURN jsonb_build_object(
@@ -372,7 +372,7 @@ BEGIN
     -- Update role
     UPDATE profiles
     SET role = p_new_role
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     -- Log activity
     PERFORM log_admin_activity(
@@ -430,10 +430,10 @@ BEGIN
     END IF;
     
     -- Get user info
-    SELECT full_name, role
+    SELECT name, role
     INTO v_full_name, v_role
     FROM profiles
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     IF NOT FOUND THEN
         RETURN jsonb_build_object(
@@ -448,7 +448,7 @@ BEGIN
         WHEN p_disable THEN NOW()
         ELSE NULL
     END
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     -- Log activity
     PERFORM log_admin_activity(
@@ -502,10 +502,10 @@ BEGIN
     END IF;
     
     -- Get current role and name
-    SELECT role, full_name
+    SELECT role, name
     INTO v_current_role, v_full_name
     FROM profiles
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     IF NOT FOUND THEN
         RETURN jsonb_build_object(
@@ -533,7 +533,7 @@ BEGIN
     -- Update role
     UPDATE profiles
     SET role = p_new_role
-    WHERE user_id = p_user_id;
+    WHERE id = p_user_id;
     
     -- Log activity
     PERFORM log_admin_activity(
@@ -582,24 +582,24 @@ BEGIN
     
     RETURN QUERY
     SELECT 
-        p.user_id,
+        p.id,
         u.email,
-        p.full_name,
+        p.name,
         p.role,
         p.disabled_at,
         u.created_at,
         u.last_sign_in_at
     FROM profiles p
-    JOIN auth.users u ON p.user_id = u.id
+    JOIN auth.users u ON p.id = u.id
     WHERE 
         (p_role_filter IS NULL OR p.role = p_role_filter)
         AND (p_disabled_filter IS NULL OR 
              (p_disabled_filter = true AND p.disabled_at IS NOT NULL) OR
              (p_disabled_filter = false AND p.disabled_at IS NULL))
         AND (p_search IS NULL OR 
-             p.full_name ILIKE '%' || p_search || '%' OR
+             p.name ILIKE '%' || p_search || '%' OR
              u.email ILIKE '%' || p_search || '%')
-    ORDER BY p.full_name ASC
+    ORDER BY p.name ASC
     LIMIT p_limit
     OFFSET p_offset;
 END;
@@ -637,16 +637,16 @@ BEGIN
     SELECT 
         log.id,
         log.performed_by,
-        performer.full_name as performed_by_name,
+        performer.name as performed_by_name,
         log.action_type,
         log.target_user_id,
-        target.full_name as target_user_name,
+        target.name as target_user_name,
         log.performed_at,
         log.description,
         log.metadata
     FROM admin_activity_log log
-    LEFT JOIN profiles performer ON log.performed_by = performer.user_id
-    LEFT JOIN profiles target ON log.target_user_id = target.user_id
+    LEFT JOIN profiles performer ON log.performed_by = performer.id
+    LEFT JOIN profiles target ON log.target_user_id = target.id
     WHERE 
         (p_action_filter IS NULL OR log.action_type = p_action_filter)
         AND (p_user_filter IS NULL OR log.performed_by = p_user_filter OR log.target_user_id = p_user_filter)
@@ -686,9 +686,9 @@ BEGIN
     v_code_hash := crypt(v_plain_code, gen_salt('bf', 10));
     
     -- Get student name for logging
-    SELECT full_name INTO v_student_name
+    SELECT name INTO v_student_name
     FROM profiles
-    WHERE user_id = p_student_id;
+    WHERE id = p_student_id;
     
     -- Insert the hashed code
     INSERT INTO linking_codes (
@@ -745,10 +745,10 @@ BEGIN
     END IF;
     
     -- Get student info
-    SELECT lc.student_id, p.full_name
+    SELECT lc.student_id, p.name
     INTO v_student_id, v_student_name
     FROM linking_codes lc
-    JOIN profiles p ON lc.student_id = p.user_id
+    JOIN profiles p ON lc.student_id = p.id
     WHERE lc.id = p_code_id;
     
     IF NOT FOUND THEN
@@ -813,8 +813,8 @@ BEGIN
     END IF;
     
     -- Get names for logging
-    SELECT full_name INTO v_parent_name FROM profiles WHERE user_id = p_parent_id;
-    SELECT full_name INTO v_student_name FROM profiles WHERE user_id = p_student_id;
+    SELECT name INTO v_parent_name FROM profiles WHERE id = p_parent_id;
+    SELECT name INTO v_student_name FROM profiles WHERE id = p_student_id;
     
     -- Check if link already exists
     IF EXISTS (
@@ -877,8 +877,8 @@ BEGIN
     END IF;
     
     -- Get names for logging
-    SELECT full_name INTO v_parent_name FROM profiles WHERE user_id = p_parent_id;
-    SELECT full_name INTO v_student_name FROM profiles WHERE user_id = p_student_id;
+    SELECT name INTO v_parent_name FROM profiles WHERE id = p_parent_id;
+    SELECT name INTO v_student_name FROM profiles WHERE id = p_student_id;
     
     -- Remove the link
     DELETE FROM parent_students
@@ -953,7 +953,7 @@ COMMIT;
 -- =====================================================
 -- 1. This migration must be run AFTER migration 002 (parent-linking-codes)
 -- 2. After running this migration, you can promote your first super_admin:
---    UPDATE profiles SET role = 'super_admin' WHERE user_id = 'YOUR_USER_ID';
+--    UPDATE profiles SET role = 'super_admin' WHERE id = 'YOUR_USER_ID';
 -- 3. All admin operations are logged to admin_activity_log
 -- 4. Last super_admin is protected from demotion and suspension
 -- 5. Admins cannot suspend themselves
