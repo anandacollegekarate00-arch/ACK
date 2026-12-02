@@ -536,6 +536,11 @@ export function ProfileView({
   const [showEditModal, setShowEditModal] = React.useState(false);
   const [showUserManagement, setShowUserManagement] = React.useState(false);
 
+  // Debug: Log profile role
+  React.useEffect(() => {
+    console.log('ProfileView - Current profile role:', profile.role);
+  }, [profile.role]);
+
   function roleLabel(role: string): string {
     if (role === 'captain') return 'Club Captain';
     if (role === 'senior_player') return 'Senior Player';
@@ -650,7 +655,10 @@ export function ProfileView({
         </button>
         {(profile.role === 'admin' || profile.role === 'super_admin') && (
           <button
-            onClick={() => push('admin-panel')}
+            onClick={() => {
+              console.log('Admin Settings clicked, role:', profile.role);
+              push('admin-panel');
+            }}
             className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]"
           >
             <span className="flex items-center gap-2">
