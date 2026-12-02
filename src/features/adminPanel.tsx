@@ -575,9 +575,39 @@ function ParentManagementSection(props) {
   const [showLinkModal, setShowLinkModal] = React.useState(false);
   const [linkingParent, setLinkingParent] = React.useState<User | null>(null);
   const [selectedStudentId, setSelectedStudentId] = React.useState<string>('');
+  const [studentSearchTerm, setStudentSearchTerm] = React.useState<string>('');
 
   const getLinkedStudents = (parentId: string) => {
     return parentLinks.filter((link) => link.parent_id === parentId).map((link) => students.find((s) => s.id === link.student_id)).filter(Boolean);
+  };
+
+  const getFilteredStudents = () => {
+    if (!linkingParent) return [];
+    
+    return students
+      .filter((s) => !s.left_at) // Only active students
+      .filter((student) => {
+        const profile = profiles.find((p) => p.id === student.id);
+        const name = (profile?.name || student.full_name || '').toLowerCase();
+        return name.includes(studentSearchTerm.toLowerCase());
+      })
+      .map((student) => {
+        const profile = profiles.find((p) => p.id === student.id);
+        const alreadyLinked = parentLinks.some(
+          (link) => link.parent_id === linkingParent.user_id && link.student_id === student.id
+        );
+        return {
+          ...student,
+          displayName: profile?.name || student.full_name || 'Unknown Student',
+          alreadyLinked,
+        };
+      })
+      .sort((a, b) => {
+        // Sort already linked students to the bottom
+        if (a.alreadyLinked && !b.alreadyLinked) return 1;
+        if (!a.alreadyLinked && b.alreadyLinked) return -1;
+        return a.displayName.localeCompare(b.displayName);
+      });
   };
 
   const handleLinkStudent = async () => {
@@ -593,6 +623,7 @@ function ParentManagementSection(props) {
         setShowLinkModal(false);
         setLinkingParent(null);
         setSelectedStudentId('');
+        setStudentSearchTerm('');
         // Trigger a reload
         window.location.reload();
       } else {
@@ -729,6 +760,30 @@ function ParentManagementSection(props) {
               Select a student to link with <strong>{linkingParent.full_name}</strong>
             </p>
 
+            {/* Search Bar */}
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
+                Search Students
+              </label>
+              <div style={{ position: 'relative' }}>
+                <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <input
+                  type="text"
+                  value={studentSearchTerm}
+                  onChange={(e) => setStudentSearchTerm(e.target.value)}
+                  placeholder="Type to search students..."
+                  style={{
+                    width: '100%',
+                    padding: '10px 10px 10px 40px',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Student Selection */}
             <div style={{ marginBottom: 20 }}>
               <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
                 Select Student
@@ -742,28 +797,27 @@ function ParentManagementSection(props) {
                   border: '1px solid #e2e8f0',
                   borderRadius: 6,
                   fontSize: 14,
+                  maxHeight: 200,
                 }}
+                size={8}
               >
                 <option value="">-- Choose a student --</option>
-                {students
-                  .filter((s) => !s.left_at) // Only active students
-                  .map((student) => {
-                    const profile = profiles.find((p) => p.id === student.id);
-                    const alreadyLinked = parentLinks.some(
-                      (link) => link.parent_id === linkingParent.user_id && link.student_id === student.id
-                    );
-                    return (
-                      <option 
-                        key={student.id} 
-                        value={student.id}
-                        disabled={alreadyLinked}
-                      >
-                        {profile?.name || student.full_name || 'Unknown Student'} 
-                        {alreadyLinked ? ' (Already Linked)' : ''}
-                      </option>
-                    );
-                  })}
+                {getFilteredStudents().map((student) => (
+                  <option 
+                    key={student.id} 
+                    value={student.id}
+                    disabled={student.alreadyLinked}
+                  >
+                    {student.displayName} 
+                    {student.alreadyLinked ? ' (Already Linked)' : ''}
+                  </option>
+                ))}
               </select>
+              {getFilteredStudents().length === 0 && studentSearchTerm && (
+                <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 8, fontStyle: 'italic' }}>
+                  No students found matching "{studentSearchTerm}"
+                </p>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
@@ -772,6 +826,7 @@ function ParentManagementSection(props) {
                   setShowLinkModal(false);
                   setLinkingParent(null);
                   setSelectedStudentId('');
+                  setStudentSearchTerm('');
                 }}
                 style={{
                   padding: '10px 20px',
