@@ -232,7 +232,6 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         onAddAchievement={isReadOnly('can_add_achievements') ? undefined : data.addAchievement}
         onUpdateAchievement={isReadOnly('can_add_achievements') ? undefined : data.updateAchievement}
         onDeleteAchievement={isReadOnly('can_add_achievements') ? undefined : data.deleteAchievement}
-        onCreateParentAccount={data.createParentAccountByPhone}
         onGenerateLinkingCode={data.generateLinkingCode}
         onManualLinkParentStudent={data.manualLinkParentStudent}
         onRevokeLinkingCode={data.revokeLinkingCode}

@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Award,
   AlertTriangle,
-  UserPlus,
   UploadCloud,
   FileText,
   Star,
@@ -42,7 +41,7 @@ import { generateAdmissionId, displayName } from '../lib/identity';
 import { statsFor, monthlySeries } from '../lib/attendance';
 import { downloadCSV, parseCSV, csvToStudents } from '../lib/csv';
 import { AddAchievementModal } from './/achievements';
-import { CreateParentLoginModal, ResetParentPasswordDialog } from './/profile';
+import { ResetParentPasswordDialog } from './/profile';
 import { 
   GenerateLinkingCodeModal, 
   ManualLinkParentStudentModal, 
@@ -913,7 +912,6 @@ export function StudentProfilePage({
   onAddAchievement = undefined,
   onUpdateAchievement = undefined,
   onDeleteAchievement = undefined,
-  onCreateParentAccount = undefined,
   onGenerateLinkingCode = undefined,
   onManualLinkParentStudent = undefined,
   onRevokeLinkingCode = undefined,
@@ -929,7 +927,6 @@ export function StudentProfilePage({
   const [confirmMarkLeft, setConfirmMarkLeft] = React.useState(false);
   const [confirmErase, setConfirmErase] = React.useState(false);
   const [showRecord, setShowRecord] = React.useState(false);
-  const [showCreateParentLogin, setShowCreateParentLogin] = React.useState(false);
   const [showGenerateLinkingCode, setShowGenerateLinkingCode] = React.useState(false);
   const [showManualLink, setShowManualLink] = React.useState(false);
   const [showActiveCodes, setShowActiveCodes] = React.useState(false);
@@ -1143,62 +1140,69 @@ export function StudentProfilePage({
 
       {!readOnly && (
         <Card className="p-4 mb-4">
-          <p className="font-bold text-sm mb-2" style={{ color: 'var(--ack-heading)' }}>
-            Parent Access
-          </p>
+          <div className="flex items-center justify-between mb-3">
+            <p className="font-bold text-sm" style={{ color: 'var(--ack-heading)' }}>
+              Parent Linking
+            </p>
+            {parentProfiles.length > 0 && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: `${SUCCESS}14`, color: SUCCESS }}>
+                {parentProfiles.length} linked
+              </span>
+            )}
+          </div>
+
           {parentProfiles.length > 0 && (
-            <div className="space-y-2 mb-3">
+            <div className="space-y-1.5 mb-3">
               {parentProfiles.map((p) => (
-                <div key={p.id} className="flex items-center justify-between bg-[var(--ack-surface-2)] rounded-xl p-3">
-                  <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+                <div key={p.id} className="flex items-center gap-2 text-xs">
+                  <div className="w-1.5 h-1.5 rounded-full" style={{ background: SUCCESS }} />
+                  <span className="font-medium" style={{ color: 'var(--ack-text)' }}>
                     {p.name}
-                  </p>
-                  <button
-                    onClick={() => setResetParentTarget(p)}
-                    className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg shrink-0"
-                    style={{ background: `${WARNING}14`, color: WARNING }}
-                  >
-                    Reset Password
-                  </button>
+                  </span>
                 </div>
               ))}
             </div>
           )}
-          <p className="text-xs text-[var(--ack-muted)] mb-3">
-            {parentProfiles.length > 0
-              ? 'Share a linking code with parents so they can link their account themselves, or manually link an existing parent account.'
-              : 'Generate a secure linking code for parents to redeem, or create a new parent account using their WhatsApp number.'}
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              onClick={() => setShowGenerateLinkingCode(true)}
-              className="w-full py-2.5 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5"
-              style={{ background: ROYAL }}
-            >
-              <Key size={14} /> Generate Linking Code
-            </button>
+
+          <div className="bg-[var(--ack-surface-2)] rounded-xl p-3 mb-3">
+            <div className="flex items-start gap-2 mb-2">
+              <Key size={16} color={ROYAL} className="shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-semibold mb-0.5" style={{ color: 'var(--ack-heading)' }}>
+                  Linking Code System
+                </p>
+                <p className="text-[11px] text-[var(--ack-muted)]">
+                  Generate a secure code for parents to link their account to this student. 
+                  Code expires in 24 hours and is shown only once.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowGenerateLinkingCode(true)}
+            className="w-full py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 mb-2"
+            style={{ background: ROYAL }}
+          >
+            <Key size={16} /> Generate Linking Code
+          </button>
+
+          <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => setShowManualLink(true)}
-              className="w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border"
-              style={{ borderColor: ROYAL, color: ROYAL }}
+              className="w-full py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border"
+              style={{ borderColor: 'var(--ack-border)', color: 'var(--ack-text)' }}
             >
               <Link size={14} /> Manual Link
             </button>
+            <button
+              onClick={() => setShowActiveCodes(true)}
+              className="w-full py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border"
+              style={{ borderColor: 'var(--ack-border)', color: 'var(--ack-text)' }}
+            >
+              <Shield size={14} /> View Codes
+            </button>
           </div>
-          <button
-            onClick={() => setShowCreateParentLogin(true)}
-            className="w-full py-2.5 rounded-xl text-xs font-semibold mt-2 flex items-center justify-center gap-1.5 border"
-            style={{ borderColor: 'var(--ack-border)', color: 'var(--ack-text)' }}
-          >
-            <UserPlus size={14} /> Or Create New Parent Account
-          </button>
-          <button
-            onClick={() => setShowActiveCodes(true)}
-            className="w-full py-2 rounded-xl text-[11px] font-semibold mt-2 flex items-center justify-center gap-1"
-            style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
-          >
-            <Shield size={12} /> View Active Codes
-          </button>
         </Card>
       )}
 
@@ -1393,9 +1397,6 @@ export function StudentProfilePage({
           tournamentEvents={tournamentEvents}
           onClose={() => setShowRecord(false)}
         />
-      )}
-      {showCreateParentLogin && (
-        <CreateParentLoginModal student={student} onClose={() => setShowCreateParentLogin(false)} onCreate={onCreateParentAccount} />
       )}
       {showGenerateLinkingCode && onGenerateLinkingCode && (
         <GenerateLinkingCodeModal 
