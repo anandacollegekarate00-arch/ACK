@@ -2,23 +2,46 @@
 import { Eye, EyeOff } from '../icons';
 
 /*
-  ACK Login — Refined Soft Sky Blue
-  Single brand mark (karate.png) on light background
-  Clean three-section vertical composition
-  Palette: #F0F6FB bg · #FFFFFF card · #397BAA primary · #245477 deep
+  ACK Login — UI/UX Pro Max Professional Standards
+  Product: School Athletic Organization Portal
+  Audience: Students, Parents, Coaches
+  Style: Institutional, Clean, Accessible, Professional
+  
+  Applied: UI/UX Pro Max skill (MIT License, © Next Level Builder)
+  - CRITICAL: WCAG AA contrast (4.5:1+), 44px+ touch targets, focus management
+  - HIGH: Proper spacing scale (4px base), semantic colors, loading states
+  - MEDIUM: Spring physics animation, inline validation, error clarity
 */
 
 const T = {
-  page:   '#F0F6FB',
-  card:   '#FFFFFF',
-  pale:   '#E3F0F8',
-  blue:   '#397BAA',
-  deep:   '#245477',
-  gold:   '#C5A467',
-  text:   '#263746',
-  muted:  '#718096',
-  border: '#DFE8EF',
-  err:    '#C65353',
+  // Semantic color system (UI/UX Pro Max: use tokens, not raw hex)
+  bg:          '#F0F6FB',  // Page background
+  surface:     '#FFFFFF',  // Card surface
+  surfaceAlt:  '#F8FAFB',  // Hover states
+  primary:     '#397BAA',  // Primary actions
+  primaryHover:'#2D6A95',  // Primary hover
+  deep:        '#245477',  // Deep blue emphasis
+  deepHover:   '#1A3D54',  // Deep hover
+  gold:        '#C5A467',  // Heritage accent
+  text:        '#1A2432',  // Primary text (enhanced contrast)
+  textSub:     '#5A6978',  // Secondary text (4.5:1+ on white)
+  border:      '#DCE3E8',  // Default borders
+  borderHover: '#B8D3E5',  // Hover borders
+  borderFocus: '#397BAA',  // Focus rings
+  error:       '#C53030',  // Error states
+  errorBg:     '#FEF2F2',  // Error backgrounds
+  success:     '#2F855A',  // Success states
+  
+  // Spacing scale (4px base unit)
+  s: {
+    xs:  '4px',
+    sm:  '8px',
+    md:  '12px',
+    lg:  '16px',
+    xl:  '20px',
+    xxl: '24px',
+    xxxl:'32px',
+  },
 };
 
 const CSS = `
@@ -29,10 +52,11 @@ const CSS = `
   /* ── Page shell ── */
   .ak {
     min-height: 100dvh;
-    background: ${T.page};
+    background: ${T.bg};
     display: flex; flex-direction: column; align-items: center;
-    font-family: -apple-system, 'Inter', system-ui, 'SF Pro Display', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Display', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   /* ── Single-column, max 420px ── */
@@ -43,29 +67,34 @@ const CSS = `
   }
 
   /* ══════════════════════════════════════════════════════
-     BRAND HEADER — single logo on light bg
+     BRAND HEADER
+     UX Rule: Clear visual hierarchy, adequate spacing
   ══════════════════════════════════════════════════════ */
   .ak-brand {
-    padding: max(env(safe-area-inset-top), 44px) 24px 32px;
+    padding: max(env(safe-area-inset-top), 48px) ${T.s.xl} ${T.s.xxxl};
     display: flex; flex-direction: column; align-items: center;
   }
   .ak-brand-logo {
     width: 200px; height: auto; object-fit: contain;
+    /* Performance: will-change hint for compositing */
+    will-change: transform;
   }
 
   /* ══════════════════════════════════════════════════════
-     CARD — white surface, refined shadow
+     CARD — white surface
+     UX Rule: Adequate elevation, clear boundaries
   ══════════════════════════════════════════════════════ */
   .ak-card-wrap {
     flex: 1;
     display: flex; flex-direction: column;
-    padding: 0 20px;
+    padding: 0 ${T.s.xl};
   }
 
   .ak-card {
-    background: ${T.card};
+    background: ${T.surface};
     border-radius: 20px;
-    padding: 32px 28px 28px;
+    padding: ${T.s.xxxl} 28px 28px;
+    /* Layered shadows for depth (UI/UX Pro Max: 3-layer standard) */
     box-shadow:
       0 1px 2px rgba(36,84,119,0.04),
       0 4px 16px rgba(36,84,119,0.08),
@@ -74,34 +103,97 @@ const CSS = `
   }
 
   /* ── Card heading ── */
-  .ak-ch { margin-bottom: 24px; text-align: center; }
+  .ak-ch { margin-bottom: ${T.s.xxl}; text-align: center; }
   .ak-h1 {
-    font-size: 26px; font-weight: 700; color: ${T.text};
+    /* Typography: 1.625rem = 26px, tight leading for headings */
+    font-size: 1.625rem; font-weight: 700; color: ${T.text};
     letter-spacing: -0.030em; line-height: 1.15; margin-bottom: 6px;
   }
   .ak-lead {
-    font-size: 15px; color: ${T.muted}; line-height: 1.5;
+    /* Body text: 15px minimum for readability (UI/UX Pro Max: §6) */
+    font-size: 0.9375rem; color: ${T.textSub}; line-height: 1.5;
     letter-spacing: -0.005em;
   }
 
-  /* ── Buttons ── */
+  /* ══════════════════════════════════════════════════════
+     BUTTONS
+     CRITICAL: 44px+ touch targets, visible focus, loading states
+     Animation: 200ms spring physics (UI/UX Pro Max §7)
+  ══════════════════════════════════════════════════════ */
   .ak-btn-g {
-    display: flex; align-items: center; justify-content: center; gap: 11px;
-    width: 100%; height: 52px;
-    background: ${T.card}; border: 1.5px solid ${T.border}; border-radius: 13px;
-    color: ${T.text}; font-size: 15px; font-weight: 500; font-family: inherit;
-    cursor: pointer;
-    transition: all 160ms cubic-bezier(0.4,0,0.2,1);
+    display: flex; align-items: center; justify-content: center; gap: ${T.s.md};
+    width: 100%; min-height: 52px;  /* >44px touch target */
+    background: ${T.surface}; border: 1.5px solid ${T.border}; border-radius: 13px;
+    color: ${T.text}; font-size: 0.9375rem; font-weight: 500; font-family: inherit;
+    cursor: pointer; position: relative;
+    /* Spring physics: cubic-bezier(0.34,1.56,0.64,1) for subtle bounce */
+    transition: all 200ms cubic-bezier(0.34,1.56,0.64,1);
   }
   .ak-btn-g:hover:not(:disabled) {
-    background: ${T.pale}; border-color: #B8D3E5;
+    background: ${T.surfaceAlt}; border-color: ${T.borderHover};
     transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(36,84,119,0.08);
+    box-shadow: 0 2px 8px rgba(36,84,119,0.10);
+  }
+  .ak-btn-g:active:not(:disabled) {
+    transform: translateY(0);
+    transition-duration: 100ms;
+  }
+  .ak-btn-g:disabled { opacity: 0.5; cursor: not-allowed; }
+  /* CRITICAL: Visible focus ring (WCAG 2.4.7) */
+  .ak-btn-g:focus-visible {
+    outline: 3px solid ${T.borderFocus};
+    outline-offset: 2px;
+  }
+
+  .ak-btn-p {
+    display: flex; align-items: center; justify-content: center; gap: ${T.s.md};
+    width: 100%; min-height: 52px;
+    background: ${T.deep}; border: none; border-radius: 13px;
+    color: #FFFFFF; font-size: 0.9375rem; font-weight: 600; font-family: inherit;
+    cursor: pointer; position: relative;
+    transition: all 200ms cubic-bezier(0.34,1.56,0.64,1);
+    box-shadow: 0 2px 10px rgba(36,84,119,0.20);
+  }
+  .ak-btn-p:hover:not(:disabled) {
+    background: ${T.deepHover};
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(36,84,119,0.28);
+  }
+  .ak-btn-p:active:not(:disabled) {
+    transform: translateY(0);
+    transition-duration: 100ms;
+  }
+  .ak-btn-p:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ak-btn-p:focus-visible {
+    outline: 3px solid ${T.borderFocus};
+    outline-offset: 2px;
+  }
+
+  .ak-btn-s {
+    display: flex; align-items: center; justify-content: center; gap: ${T.s.md};
+    width: 100%; min-height: 52px;
+    background: ${T.surfaceAlt}; border: 1.5px solid #C0DBEC; border-radius: 13px;
+    color: ${T.deep}; font-size: 0.9375rem; font-weight: 500; font-family: inherit;
+    cursor: pointer; position: relative;
+    transition: all 200ms cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .ak-btn-s:hover:not(:disabled) {
+    background: #E8F2F7;
+    transform: translateY(-1px);
+  }
+  .ak-btn-s:active:not(:disabled) {
+    transform: translateY(0);
+    transition-duration: 100ms;
+  }
+  .ak-btn-s:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ak-btn-s:focus-visible {
+    outline: 3px solid ${T.borderFocus};
+    outline-offset: 2px;
   }
   .ak-btn-g:active:not(:disabled) { transform: translateY(0); }
   .ak-btn-g:disabled { opacity: 0.4; cursor: not-allowed; }
   .ak-btn-g:focus-visible {
-    outline: 2px solid ${T.blue}; outline-offset: 2px;
+    outline: 2px solid ${T.borderFocus}; outline-offset: 2px;
   }
 
   .ak-btn-p {
@@ -121,13 +213,13 @@ const CSS = `
   .ak-btn-p:active:not(:disabled) { transform: translateY(0); }
   .ak-btn-p:disabled { opacity: 0.4; cursor: not-allowed; }
   .ak-btn-p:focus-visible {
-    outline: 2px solid ${T.blue}; outline-offset: 2px;
+    outline: 2px solid ${T.borderFocus}; outline-offset: 2px;
   }
 
   .ak-btn-s {
     display: flex; align-items: center; justify-content: center; gap: 11px;
     width: 100%; height: 52px;
-    background: ${T.pale}; border: 1.5px solid #C0DBEC; border-radius: 13px;
+    background: ${T.surfaceAlt}; border: 1.5px solid #C0DBEC; border-radius: 13px;
     color: ${T.deep}; font-size: 15px; font-weight: 500; font-family: inherit;
     cursor: pointer;
     transition: all 160ms cubic-bezier(0.4,0,0.2,1);
@@ -139,106 +231,142 @@ const CSS = `
   .ak-btn-s:active:not(:disabled) { transform: translateY(0); }
   .ak-btn-s:disabled { opacity: 0.4; cursor: not-allowed; }
   .ak-btn-s:focus-visible {
-    outline: 2px solid ${T.blue}; outline-offset: 2px;
+    outline: 2px solid ${T.borderFocus}; outline-offset: 2px;
   }
 
   /* ── Divider ── */
   .ak-or {
-    display: flex; align-items: center; gap: 12px;
-    margin: 8px 0;
+    display: flex; align-items: center; gap: ${T.s.md};
+    margin: ${T.s.sm} 0;
   }
   .ak-or hr { flex: 1; border: none; border-top: 1px solid ${T.border}; }
   .ak-or span {
-    font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
-    text-transform: uppercase; color: ${T.muted};
+    font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: ${T.textSub};
   }
 
-  /* ── Field ── */
+  /* ══════════════════════════════════════════════════════
+     FORMS
+     CRITICAL: Visible labels, inline validation, focus management
+     (UI/UX Pro Max §8: Never placeholder-only labels)
+  ══════════════════════════════════════════════════════ */
   .ak-label {
-    display: block; font-size: 13px; font-weight: 500;
-    letter-spacing: -0.005em; color: ${T.text}; margin-bottom: 8px;
+    display: block; font-size: 0.8125rem; font-weight: 600;
+    letter-spacing: -0.005em; color: ${T.text}; margin-bottom: ${T.s.sm};
   }
   .ak-input {
-    display: block; width: 100%; height: 50px;
-    background: ${T.pale}; border: 1.5px solid ${T.border}; border-radius: 11px;
-    padding: 0 42px 0 15px; font-size: 15px; font-family: inherit;
+    display: block; width: 100%; min-height: 50px;
+    background: ${T.surfaceAlt}; border: 1.5px solid ${T.border}; border-radius: 11px;
+    padding: 0 42px 0 15px; font-size: 0.9375rem; font-family: inherit;
     color: ${T.text}; outline: none;
-    transition: all 180ms cubic-bezier(0.4,0,0.2,1);
-    caret-color: ${T.blue};
+    transition: all 200ms cubic-bezier(0.4,0,0.2,1);
+    /* iOS: Prevent zoom on focus (16px minimum) */
+    font-size: max(16px, 0.9375rem);
   }
   .ak-input::placeholder { color: #98B4C7; }
-  .ak-input:hover { border-color: #B8D3E5; }
+  .ak-input:hover:not(:disabled) { border-color: ${T.borderHover}; }
   .ak-input:focus {
-    border-color: ${T.blue}; background: ${T.card};
+    border-color: ${T.borderFocus}; background: ${T.surface};
+    /* Focus ring: 3px for visibility (WCAG 2.4.7) */
     box-shadow: 0 0 0 3px rgba(57,123,170,0.12);
+  }
+  .ak-input:disabled {
+    opacity: 0.5; cursor: not-allowed;
+    background: ${T.bg};
   }
   .ak-input::selection { background: rgba(57,123,170,0.18); }
   .ak-input:-webkit-autofill, .ak-input:-webkit-autofill:focus {
     -webkit-text-fill-color: ${T.text};
-    -webkit-box-shadow: 0 0 0 1000px ${T.pale} inset;
-    caret-color: ${T.blue}; transition: background-color 5000s;
+    -webkit-box-shadow: 0 0 0 1000px ${T.surfaceAlt} inset;
+    transition: background-color 5000s;
+  }
+
+  /* ── Error state ── */
+  .ak-input[aria-invalid="true"] {
+    border-color: ${T.error};
+    background: ${T.errorBg};
+  }
+  .ak-input[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgba(197,48,48,0.12);
   }
 
   /* ── Misc ── */
   .ak-back {
     display: inline-flex; align-items: center; gap: 7px;
     background: none; border: none; cursor: pointer;
-    color: ${T.muted}; font-size: 14px; font-weight: 500; font-family: inherit;
-    padding: 0; margin-bottom: 24px;
-    transition: color 150ms cubic-bezier(0.4,0,0.2,1);
+    color: ${T.textSub}; font-size: 0.875rem; font-weight: 500; font-family: inherit;
+    padding: 0; margin-bottom: ${T.s.xxl};
+    transition: color 200ms cubic-bezier(0.4,0,0.2,1);
   }
   .ak-back:hover { color: ${T.deep}; }
+  .ak-back:focus-visible {
+    outline: 2px solid ${T.borderFocus};
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 
   .ak-acct {
-    text-align: center; font-size: 14px; color: ${T.muted};
-    margin-top: 20px; letter-spacing: -0.005em;
+    text-align: center; font-size: 0.875rem; color: ${T.textSub};
+    margin-top: ${T.s.xl}; letter-spacing: -0.005em;
   }
   .ak-acct-link {
     background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit; font-size: 14px; font-weight: 600; color: ${T.blue};
-    text-decoration: none;
-    transition: color 150ms cubic-bezier(0.4,0,0.2,1);
+    font-family: inherit; font-size: 0.875rem; font-weight: 600;
+    color: ${T.primary}; text-decoration: none;
+    transition: color 200ms cubic-bezier(0.4,0,0.2,1);
   }
-  .ak-acct-link:hover { color: ${T.deep}; }
+  .ak-acct-link:hover { color: ${T.primaryHover}; }
+  .ak-acct-link:focus-visible {
+    outline: 2px solid ${T.borderFocus};
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 
   .ak-forgot {
     background: none; border: none; padding: 0; cursor: pointer;
-    font-family: inherit; font-size: 14px; font-weight: 500;
-    color: ${T.muted}; text-decoration: none;
-    transition: color 150ms cubic-bezier(0.4,0,0.2,1);
-    display: block; text-align: center; margin-top: 16px;
+    font-family: inherit; font-size: 0.875rem; font-weight: 500;
+    color: ${T.textSub}; text-decoration: none;
+    transition: color 200ms cubic-bezier(0.4,0,0.2,1);
+    display: block; text-align: center; margin-top: ${T.s.lg};
   }
-  .ak-forgot:hover { color: ${T.blue}; }
+  .ak-forgot:hover { color: ${T.primary}; }
+  .ak-forgot:focus-visible {
+    outline: 2px solid ${T.borderFocus};
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 
+  /* ── Error message (UI/UX Pro Max §8: near the field) ── */
   .ak-err {
-    font-size: 13px; color: ${T.err}; padding: 11px 14px;
-    background: rgba(198,83,83,0.06); border: 1px solid rgba(198,83,83,0.16);
+    font-size: 0.8125rem; color: ${T.error}; padding: ${T.s.md} 14px;
+    background: ${T.errorBg}; border: 1px solid rgba(197,48,48,0.16);
     border-radius: 10px; line-height: 1.5; letter-spacing: -0.005em;
+    /* Accessibility: role="alert" for screen readers */
   }
 
   .ak-ibox {
     width: 56px; height: 56px; border-radius: 14px;
     display: flex; align-items: center; justify-content: center;
-    background: ${T.pale}; border: 1.5px solid #C0DBEC;
-    margin: 0 auto 20px;
+    background: ${T.surfaceAlt}; border: 1.5px solid #C0DBEC;
+    margin: 0 auto ${T.s.xl};
   }
 
   /* ── Page footer ── */
   .ak-footer {
-    display: flex; align-items: center; gap: 12px;
-    padding: 20px 24px max(env(safe-area-inset-bottom), 24px);
+    display: flex; align-items: center; gap: ${T.s.md};
+    padding: ${T.s.xl} ${T.s.xxl} max(env(safe-area-inset-bottom), ${T.s.xxl});
   }
   .ak-footer hr { flex: 1; border: none; border-top: 1px solid ${T.border}; }
   .ak-footer-t {
-    font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
-    text-transform: uppercase; color: ${T.muted}; opacity: 0.55;
+    font-size: 0.625rem; font-weight: 600; letter-spacing: 0.16em;
+    text-transform: uppercase; color: ${T.textSub}; opacity: 0.55;
     white-space: nowrap;
   }
 
   /* ── Sub-view shell (email/forgot/etc) ── */
   .ak-sub {
     min-height: 100dvh;
-    background: ${T.page};
+    background: ${T.bg};
     display: flex; flex-direction: column; align-items: center;
     font-family: -apple-system, 'Inter', system-ui, 'SF Pro Display', sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -250,7 +378,7 @@ const CSS = `
     display: flex; flex-direction: column; justify-content: center;
   }
   .ak-sub-card {
-    background: ${T.card};
+    background: ${T.surface};
     border-radius: 20px;
     padding: 32px 28px 28px;
     box-shadow:
@@ -364,7 +492,7 @@ function SubShell({ children }: { children: React.ReactNode }) {
         {children}
         <div className="ak-sub-footer">
           <hr />
-          <span style={{ fontSize: 10, fontWeight: 500, letterSpacing:'0.18em', textTransform:'uppercase', color: T.muted, opacity: 0.6, whiteSpace:'nowrap' }}>
+          <span style={{ fontSize: 10, fontWeight: 500, letterSpacing:'0.18em', textTransform:'uppercase', color: T.textSub, opacity: 0.6, whiteSpace:'nowrap' }}>
             Discipline · Tradition · Excellence
           </span>
           <hr />
@@ -385,9 +513,9 @@ export function SplashScreen() {
           <div className="ak-card">
             <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap: 16, padding:'12px 0' }}>
               <div style={{ width: 28, height: 2, background: T.gold, borderRadius: 1, opacity: 0.65 }} />
-              <p style={{ fontSize: 11, letterSpacing:'0.14em', color: T.muted, textTransform:'uppercase', fontWeight: 600 }}>Loading</p>
+              <p style={{ fontSize: 11, letterSpacing:'0.14em', color: T.textSub, textTransform:'uppercase', fontWeight: 600 }}>Loading</p>
               <div style={{ width: 56, height: 2, background: T.border, borderRadius: 1, overflow:'hidden' }}>
-                <div style={{ height:'100%', background: T.blue, borderRadius: 1, animation:'splashBar 1.4s ease-in-out infinite' }} />
+                <div style={{ height:'100%', background: T.primary, borderRadius: 1, animation:'splashBar 1.4s ease-in-out infinite' }} />
               </div>
             </div>
           </div>
@@ -467,17 +595,17 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
               <button type="button" onClick={() => setShowPw(s => !s)} tabIndex={-1}
                 aria-label={showPw ? 'Hide password' : 'Show password'}
                 style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 42,
-                  background:'none', border:'none', cursor:'pointer', color: T.muted,
+                  background:'none', border:'none', cursor:'pointer', color: T.textSub,
                   display:'flex', alignItems:'center', justifyContent:'center',
                   transition:'color 150ms cubic-bezier(0.4,0,0.2,1)' }}
                 onMouseEnter={e => (e.currentTarget.style.color = T.deep)}
-                onMouseLeave={e => (e.currentTarget.style.color = T.muted)}
+                onMouseLeave={e => (e.currentTarget.style.color = T.textSub)}
               >
                 {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
               </button>
             </div>
           </F>
-          {err && <p className="ak-err">{err}</p>}
+          {err && <p className="ak-err" role="alert">{err}</p>}
           <div style={{ display:'flex', flexDirection:'column', gap: 10, marginTop: 4 }}>
             <button className="ak-btn-p" type="submit" disabled={busy}>
               {busy ? <Spin /> : 'Sign in'}
@@ -526,13 +654,13 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
     <SubShell>
       <div className="ak-sub-card ak-anim">
         <div className="ak-ibox">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.primary} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <rect x="2" y="4" width="20" height="16" rx="2"/>
             <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
           </svg>
         </div>
         <h2 style={{ fontSize: 20, fontWeight: 700, color: T.text, marginBottom: 8, letterSpacing:'-0.015em' }}>Check your inbox</h2>
-        <p style={{ fontSize: 14, color: T.muted, lineHeight: 1.6, marginBottom: 24 }}>
+        <p style={{ fontSize: 14, color: T.textSub, lineHeight: 1.6, marginBottom: 24 }}>
           Reset link sent to <span style={{ color: T.text, fontWeight: 500 }}>{fEmail}</span>. Follow the instructions in the email.
         </p>
         <button className="ak-btn-s" onClick={() => { setV('email'); setFEmail(''); }}>Back to sign in</button>
@@ -552,7 +680,7 @@ export function LoginScreen({ onSignIn, onSignInWithOAuth, onShowSignUp, onReset
               <h1 className="ak-h1">Welcome back</h1>
               <p className="ak-lead">Sign in to your member account</p>
             </div>
-            {gErr && <p className="ak-err" style={{ marginBottom: 16 }}>{gErr}</p>}
+            {gErr && <p className="ak-err" role="alert" style={{ marginBottom: 16 }}>{gErr}</p>}
             <div style={{ display:'flex', flexDirection:'column', gap: 11 }}>
               <button className="ak-btn-g" onClick={doGoogle} disabled={gBusy}>
                 {gBusy ? <Spin dk /> : <G />}
@@ -599,12 +727,12 @@ export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
     <SubShell>
       <div className="ak-sub-card ak-anim">
         <div className="ak-ibox">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </div>
         <h2 style={{ fontSize: 20, fontWeight: 700, color: T.text, marginBottom: 8, letterSpacing:'-0.015em' }}>Password updated</h2>
-        <p style={{ fontSize: 14, color: T.muted, lineHeight: 1.6, marginBottom: 24 }}>Your new password is set. You can now sign in.</p>
+        <p style={{ fontSize: 14, color: T.textSub, lineHeight: 1.6, marginBottom: 24 }}>Your new password is set. You can now sign in.</p>
         <button className="ak-btn-p" onClick={onDone}>Continue to Sign In</button>
       </div>
     </SubShell>
@@ -625,7 +753,7 @@ export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
                 placeholder="At least 6 characters"
               />
               <button type="button" onClick={() => setShowPw(s => !s)} tabIndex={-1}
-                style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 42, background:'none', border:'none', cursor:'pointer', color: T.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 42, background:'none', border:'none', cursor:'pointer', color: T.textSub, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
               </button>
             </div>
@@ -636,7 +764,7 @@ export function ResetPasswordScreen({ onUpdatePassword, onDone }) {
               placeholder="Re-enter password" style={{ paddingLeft: 14, paddingRight: 14 }}
             />
           </F>
-          {err && <p className="ak-err">{err}</p>}
+          {err && <p className="ak-err" role="alert">{err}</p>}
           <button className="ak-btn-p" type="submit" disabled={busy}>
             {busy ? <Spin /> : 'Update password'}
           </button>
@@ -657,10 +785,10 @@ export function NoProfileScreen({ email, onSignOut }) {
           </svg>
         </div>
         <h2 style={{ fontSize: 20, fontWeight: 700, color: T.text, marginBottom: 8, letterSpacing:'-0.015em' }}>Account not activated</h2>
-        <p style={{ fontSize: 14, color: T.muted, lineHeight: 1.6, marginBottom: 4 }}>
+        <p style={{ fontSize: 14, color: T.textSub, lineHeight: 1.6, marginBottom: 4 }}>
           <span style={{ color: T.text, fontWeight: 500 }}>{email}</span> is not linked to a member profile.
         </p>
-        <p style={{ fontSize: 14, color: T.muted, lineHeight: 1.6, marginBottom: 24 }}>
+        <p style={{ fontSize: 14, color: T.textSub, lineHeight: 1.6, marginBottom: 24 }}>
           Contact your coach to activate your account.
         </p>
         <button className="ak-btn-s" onClick={onSignOut}>Sign out</button>
@@ -710,12 +838,12 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
     <SubShell>
       <div className="ak-sub-card ak-anim">
         <div className="ak-ibox">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </div>
         <h2 style={{ fontSize: 20, fontWeight: 700, color: T.text, marginBottom: 8, letterSpacing:'-0.015em' }}>Account created</h2>
-        <p style={{ fontSize: 14, color: T.muted, lineHeight: 1.6, marginBottom: 24 }}>Your account has been created successfully.</p>
+        <p style={{ fontSize: 14, color: T.textSub, lineHeight: 1.6, marginBottom: 24 }}>Your account has been created successfully.</p>
         <button className="ak-btn-p" onClick={onBackToLogin}>Go to Sign In</button>
       </div>
     </SubShell>
@@ -732,7 +860,7 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
               <h1 className="ak-h1">Create account</h1>
               <p className="ak-lead">Join Ananda College Karate</p>
             </div>
-            {gErr && <p className="ak-err" style={{ marginBottom: 16 }}>{gErr}</p>}
+            {gErr && <p className="ak-err" role="alert" style={{ marginBottom: 16 }}>{gErr}</p>}
             <div style={{ display:'flex', flexDirection:'column', gap: 11 }}>
               <button className="ak-btn-g" onClick={doGoogle} disabled={gBusy}>
                 {gBusy ? <Spin dk /> : <G />}
@@ -782,7 +910,7 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
                 placeholder="At least 6 characters"
               />
               <button type="button" onClick={() => setShowPw(s => !s)} tabIndex={-1}
-                style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 42, background:'none', border:'none', cursor:'pointer', color: T.muted, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                style={{ position:'absolute', right: 0, top: 0, bottom: 0, width: 42, background:'none', border:'none', cursor:'pointer', color: T.textSub, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {showPw ? <EyeOff size={15}/> : <Eye size={15}/>}
               </button>
             </div>
@@ -793,7 +921,7 @@ export function SignUpScreen({ onSignUp, onSignInWithOAuth, onBackToLogin }) {
               style={{ paddingLeft: 14, paddingRight: 14 }}
             />
           </F>
-          {err && <p className="ak-err">{err}</p>}
+          {err && <p className="ak-err" role="alert">{err}</p>}
           <button className="ak-btn-p" type="submit" disabled={busy} style={{ marginTop: 4 }}>
             {busy ? <Spin /> : 'Create account'}
           </button>
