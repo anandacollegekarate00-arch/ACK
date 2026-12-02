@@ -41,7 +41,6 @@ import { generateAdmissionId, displayName } from '../lib/identity';
 import { statsFor, monthlySeries } from '../lib/attendance';
 import { downloadCSV, parseCSV, csvToStudents } from '../lib/csv';
 import { AddAchievementModal } from './/achievements';
-import { ResetParentPasswordDialog } from './/profile';
 import { 
   GenerateLinkingCodeModal, 
   ManualLinkParentStudentModal, 
@@ -916,7 +915,6 @@ export function StudentProfilePage({
   onManualLinkParentStudent = undefined,
   onRevokeLinkingCode = undefined,
   onGetActiveLinkingCodes = undefined,
-  onResetParentPassword = undefined,
   openTournament = undefined,
 }) {
   const [showEdit, setShowEdit] = React.useState(false);
@@ -930,7 +928,6 @@ export function StudentProfilePage({
   const [showGenerateLinkingCode, setShowGenerateLinkingCode] = React.useState(false);
   const [showManualLink, setShowManualLink] = React.useState(false);
   const [showActiveCodes, setShowActiveCodes] = React.useState(false);
-  const [resetParentTarget, setResetParentTarget] = React.useState(null);
   const isFormer = !!student.left_at;
   const st = statsFor(student.id, attendance);
   const chartData = monthlySeries(student.id, attendance);
@@ -1420,13 +1417,6 @@ export function StudentProfilePage({
           onClose={() => setShowActiveCodes(false)}
           onRevoke={onRevokeLinkingCode}
           onGetCodes={onGetActiveLinkingCodes}
-        />
-      )}
-      {resetParentTarget && (
-        <ResetParentPasswordDialog
-          parentProfile={resetParentTarget}
-          onClose={() => setResetParentTarget(null)}
-          onReset={onResetParentPassword}
         />
       )}
     </div>

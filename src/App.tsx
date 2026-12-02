@@ -236,7 +236,6 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         onManualLinkParentStudent={data.manualLinkParentStudent}
         onRevokeLinkingCode={data.revokeLinkingCode}
         onGetActiveLinkingCodes={data.getActiveLinkingCodes}
-        onResetParentPassword={data.resetParentPassword}
         openTournament={openTournament}
       />
     ) : (
