@@ -572,9 +572,35 @@ function ParentManagementSection(props) {
   const { users, loading, searchTerm, setSearchTerm, parentLinks, students, profiles, generateLinkingCode, manualLinkParentStudent, removeParentStudentLink, getActiveLinkingCodes } = props;
 
   const [selectedParent, setSelectedParent] = React.useState<User | null>(null);
+  const [showLinkModal, setShowLinkModal] = React.useState(false);
+  const [linkingParent, setLinkingParent] = React.useState<User | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = React.useState<string>('');
 
   const getLinkedStudents = (parentId: string) => {
     return parentLinks.filter((link) => link.parent_id === parentId).map((link) => students.find((s) => s.id === link.student_id)).filter(Boolean);
+  };
+
+  const handleLinkStudent = async () => {
+    if (!linkingParent || !selectedStudentId) {
+      alert('Please select a student');
+      return;
+    }
+
+    try {
+      const success = await manualLinkParentStudent(linkingParent.user_id, selectedStudentId);
+      if (success) {
+        alert('Parent and student linked successfully!');
+        setShowLinkModal(false);
+        setLinkingParent(null);
+        setSelectedStudentId('');
+        // Trigger a reload
+        window.location.reload();
+      } else {
+        alert('Failed to link parent and student. They might already be linked.');
+      }
+    } catch (error) {
+      alert(error.message || 'Failed to link parent and student');
+    }
   };
 
   return (
@@ -617,7 +643,31 @@ function ParentManagementSection(props) {
                 </div>
                 
                 <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12, color: '#64748b' }}>Linked Students ({linkedStudents.length})</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: '#64748b' }}>Linked Students ({linkedStudents.length})</div>
+                    <button
+                      onClick={() => {
+                        setLinkingParent(parent);
+                        setShowLinkModal(true);
+                      }}
+                      style={{ 
+                        padding: '6px 12px', 
+                        background: '#3b82f6', 
+                        color: 'white', 
+                        border: 'none', 
+                        borderRadius: 6, 
+                        cursor: 'pointer', 
+                        fontSize: 13, 
+                        fontWeight: 500,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6
+                      }}
+                    >
+                      <Link size={14} />
+                      Link Student
+                    </button>
+                  </div>
                   {linkedStudents.length === 0 ? (
                     <div style={{ fontSize: 14, color: '#94a3b8', fontStyle: 'italic' }}>No students linked</div>
                   ) : (
@@ -648,6 +698,112 @@ function ParentManagementSection(props) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Link Student Modal */}
+      {showLinkModal && linkingParent && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0, 0, 0, 0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+        }}>
+          <div style={{
+            background: 'white',
+            borderRadius: 12,
+            padding: 24,
+            maxWidth: 500,
+            width: '90%',
+            maxHeight: '80vh',
+            overflow: 'auto',
+          }}>
+            <h3 style={{ fontSize: 20, fontWeight: 600, marginBottom: 8 }}>Link Student to Parent</h3>
+            <p style={{ fontSize: 14, color: '#64748b', marginBottom: 20 }}>
+              Select a student to link with <strong>{linkingParent.full_name}</strong>
+            </p>
+
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
+                Select Student
+              </label>
+              <select
+                value={selectedStudentId}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: 10,
+                  border: '1px solid #e2e8f0',
+                  borderRadius: 6,
+                  fontSize: 14,
+                }}
+              >
+                <option value="">-- Choose a student --</option>
+                {students
+                  .filter((s) => !s.left_at) // Only active students
+                  .map((student) => {
+                    const profile = profiles.find((p) => p.id === student.id);
+                    const alreadyLinked = parentLinks.some(
+                      (link) => link.parent_id === linkingParent.user_id && link.student_id === student.id
+                    );
+                    return (
+                      <option 
+                        key={student.id} 
+                        value={student.id}
+                        disabled={alreadyLinked}
+                      >
+                        {profile?.name || student.full_name || 'Unknown Student'} 
+                        {alreadyLinked ? ' (Already Linked)' : ''}
+                      </option>
+                    );
+                  })}
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => {
+                  setShowLinkModal(false);
+                  setLinkingParent(null);
+                  setSelectedStudentId('');
+                }}
+                style={{
+                  padding: '10px 20px',
+                  background: '#f1f5f9',
+                  color: '#64748b',
+                  border: 'none',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontSize: 14,
+                  fontWeight: 500,
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleLinkStudent}
+                disabled={!selectedStudentId}
+                style={{
+                  padding: '10px 20px',
+                  background: selectedStudentId ? '#3b82f6' : '#cbd5e1',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: 6,
+                  cursor: selectedStudentId ? 'pointer' : 'not-allowed',
+                  fontSize: 14,
+                  fontWeight: 500,
+                }}
+              >
+                Link Student
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
