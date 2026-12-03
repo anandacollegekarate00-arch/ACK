@@ -2,6 +2,7 @@
 import { Search, Check, X, Clock, ArrowLeft, Download, Trash2, ChevronLeft, ChevronRight, Camera, QrCode, AlertTriangle, Zap, List } from '../icons';
 import { Avatar, BeltBadge, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, ProgressRing } from '../components/ui';
 import { QRScannerModal } from '../components/QRScannerModal';
+import { DatePicker } from '../components/DatePicker';
 import { ROYAL, SUCCESS, DANGER, WARNING } from '../lib/theme';
 import { ymd, todayISO, ackDateParts, ACK_TZ } from '../lib/dates';
 import { displayName } from '../lib/identity';
@@ -449,7 +450,7 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
           <ChevronLeft size={16} color="var(--ack-heading)" />
         </button>
         <div className="flex-1 flex items-center justify-center gap-2">
-          <span className="text-sm font-semibold text-center" style={{ color: 'var(--ack-heading)' }}>{displayDate}</span>
+          <DatePicker value={date} onChange={setDate} />
           {!isToday && (
             <button
               onClick={() => setDate(todayISO())}
