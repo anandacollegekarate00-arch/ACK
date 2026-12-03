@@ -63,20 +63,11 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
   const [viewYear, setViewYear] = React.useState(() => parseInt(value.split('-')[0]));
   const [viewMonth, setViewMonth] = React.useState(() => parseInt(value.split('-')[1]) - 1); // 0-indexed
 
-  // Get today's date - call todayISO() directly
-  const today = todayISO();
-  
-  // Debug: Log today value
-  React.useEffect(() => {
-    console.log('=== CALENDAR DEBUG ===');
-    console.log('Today from todayISO():', today);
-    console.log('Today type:', typeof today);
-    console.log('Today length:', today.length);
-    console.log('===================');
-  }, [today]);
-
   // Generate calendar days for the current view month
   const calendarDays = React.useMemo(() => {
+    // Get today's date fresh each time the calendar recalculates
+    const today = todayISO();
+    
     const firstDay = new Date(Date.UTC(viewYear, viewMonth, 1));
     const lastDay = new Date(Date.UTC(viewYear, viewMonth + 1, 0));
     
@@ -114,18 +105,11 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
     // Add current month days
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const isTodayMatch = dateStr === today;
-      
-      // Debug first 3 days
-      if (day <= 3) {
-        console.log(`Day ${day}: dateStr="${dateStr}", today="${today}", match=${isTodayMatch}`);
-      }
-      
       days.push({
         date: dateStr,
         day,
         isCurrentMonth: true,
-        isToday: isTodayMatch,
+        isToday: dateStr === today,
         isSelected: dateStr === value,
       });
     }
@@ -146,7 +130,7 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
     }
 
     return days;
-  }, [viewYear, viewMonth, today, value]);
+  }, [viewYear, viewMonth, value]);
 
   const monthName = new Date(Date.UTC(viewYear, viewMonth, 1)).toLocaleDateString('en-GB', {
     month: 'long',
@@ -173,6 +157,7 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
   }
 
   function goToToday() {
+    const today = todayISO();
     const [y, m] = today.split('-').map(Number);
     setViewYear(y);
     setViewMonth(m - 1);
