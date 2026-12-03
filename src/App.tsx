@@ -77,7 +77,7 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
 
   const isReadOnly = React.useCallback((permission: string): boolean => {
     if (!profile) return true;
-    if (profile.role === 'coach' || profile.role === 'captain') return false;
+    if (profile.role === 'coach' || profile.role === 'captain' || profile.role === 'admin' || profile.role === 'super_admin') return false;
     if (profile.role === 'senior_player') return !(myPermissions as any)?.[permission];
     return true;
   }, [profile, myPermissions]);
