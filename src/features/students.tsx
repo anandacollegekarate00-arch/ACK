@@ -639,8 +639,9 @@ export function StudentsView({ students, attendance, onAddStudent, openStudent, 
       {!readOnly && (
       <button
         onClick={() => setShowAdd(true)}
-        className="fixed sm:absolute bottom-24 sm:bottom-6 right-5 sm:right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg z-30"
+        className="fixed bottom-24 right-5 sm:bottom-6 sm:right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg z-30 active:scale-95 transition-transform"
         style={{ background: ROYAL }}
+        title="Add New Student"
       >
         <Plus size={24} color="#fff" />
       </button>)}
