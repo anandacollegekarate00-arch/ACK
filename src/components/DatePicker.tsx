@@ -63,7 +63,8 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
   const [viewYear, setViewYear] = React.useState(() => parseInt(value.split('-')[0]));
   const [viewMonth, setViewMonth] = React.useState(() => parseInt(value.split('-')[1]) - 1); // 0-indexed
 
-  const today = todayISO();
+  // Get today's date once and memoize it
+  const today = React.useMemo(() => todayISO(), []);
 
   // Generate calendar days for the current view month
   const calendarDays = React.useMemo(() => {
@@ -126,6 +127,13 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
         isToday: dateStr === today,
         isSelected: dateStr === value,
       });
+    }
+
+    // Debug: log first few dates and today
+    if (days.length > 0) {
+      console.log('Today:', today);
+      console.log('First 3 dates:', days.slice(0, 3).map(d => ({ date: d.date, isToday: d.isToday })));
+      console.log('Sample current month dates:', days.filter(d => d.isCurrentMonth).slice(0, 3).map(d => ({ date: d.date, isToday: d.isToday })));
     }
 
     return days;
