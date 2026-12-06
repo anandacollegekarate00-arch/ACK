@@ -90,7 +90,7 @@ export function AdminPanelView(props: AdminPanelProps) {
   const loadUsers = async () => {
     setLoading(true);
     try {
-      let filters: any = { search: searchTerm || undefined };
+      const filters: any = { search: searchTerm || undefined };
       
       if (activeSection === 'users') {
         // Show all non-admin users

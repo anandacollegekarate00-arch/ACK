@@ -93,7 +93,7 @@ export function AdminPanelViewPremium(props: AdminPanelProps) {
   const loadUsers = async () => {
     setLoading(true);
     try {
-      let filters: any = { search: searchTerm || undefined };
+      const filters: any = { search: searchTerm || undefined };
       
       if (activeSection === 'users') {
         if (roleFilter && roleFilter !== 'all') {

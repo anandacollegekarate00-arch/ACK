@@ -613,9 +613,11 @@ export function StudentsView({ students, attendance, onAddStudent, openStudent, 
                       </span>
                     )}
                   </p>
-                  <p className="text-[11px] text-[var(--ack-muted)]">Grade {s.grade}</p>
+                  <div className="flex items-center gap-2 min-w-0 mt-1">
+                    <p className="text-[11px] text-[var(--ack-muted)] truncate">Grade {s.grade}</p>
+                    <BeltBadge belt={s.belt} small />
+                  </div>
                 </div>
-                <BeltBadge belt={s.belt} small />
               </div>
               <div className="flex items-center gap-2 mb-3">
                 <div className="flex-1 h-1.5 rounded-full bg-[var(--ack-surface-2)] overflow-hidden">
