@@ -2,6 +2,9 @@
 export const NAVY_SOFT = '#132A4C';
 export const ROYAL = '#245477';
 export const GOLD = '#D4AF37';
+export const ACK_MAROON = '#5C0A14';
+export const ACK_MAROON_DEEP = '#3D060D';
+export const ACK_GOLD_DEEP = '#B8860B';
 export const LIGHT_GRAY = '#F6F8FC';
 export const SUCCESS = '#34C759';
 export const DANGER = '#FF3B30';

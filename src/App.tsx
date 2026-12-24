@@ -404,19 +404,27 @@ export function App({ supabaseClient }) {
   } else if (tab === 'achievements') {
     content = (
       <AchievementsView
+        students={data.students}
         tournaments={data.tournaments}
         tournamentSeries={data.tournamentSeries}
+        events={data.tournamentEvents}
+        registrations={data.eventRegistrations}
         achievements={data.achievements}
         readOnly={tournamentsReadOnly}
+        achievementsReadOnly={achievementsReadOnly}
         onAddTournament={tournamentsReadOnly ? undefined : data.addTournament}
         onCreateSeries={tournamentsReadOnly ? undefined : data.addSeries}
+        onAddAchievement={achievementsReadOnly ? undefined : data.addAchievement}
+        onUpdateAchievement={achievementsReadOnly ? undefined : data.updateAchievement}
+        onDeleteAchievement={achievementsReadOnly ? undefined : data.deleteAchievement}
         autoOpenAdd={!tournamentsReadOnly && !!pendingAction.newTournament}
         onConsumeAutoOpen={consumePendingAction}
         openTournament={openTournament}
         openSeries={openSeries}
+        openStudent={openStudent}
       />
     );
-    headerTitle = 'Tournaments';
+    headerTitle = 'Achievements & Tournaments';
   } else if (tab === 'analytics') {
     content = (
       <AnalyticsView

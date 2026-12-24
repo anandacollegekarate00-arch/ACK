@@ -1,39 +1,242 @@
 import React from 'react';
-import { Users, Calendar, Trophy, Plus, X, Edit3, Edit2, Trash2, Award, Medal, TrendingUp, PieChartIcon } from '../icons';
+import {
+  Users,
+  Calendar,
+  Trophy,
+  Plus,
+  X,
+  Edit3,
+  Edit2,
+  Trash2,
+  Award,
+  Medal,
+  TrendingUp,
+  PieChartIcon,
+  Search,
+  Download,
+  Copy,
+  FileText,
+} from '../icons';
 import { DonutChart, TrendBarChart } from '../components/charts';
-import { Avatar, LevelBadge, Card, StatCard, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
-import { NAVY, ROYAL, GOLD, DANGER, LEVELS, PLACEMENT_STYLE, PLACEMENTS, EVENT_PRESETS } from '../lib/theme';
-import { rosterForEvent, tournamentAnalytics, seriesYearlyStats } from '../lib/tournament';
+import { Avatar, BeltBadge, LevelBadge, Card, StatCard, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
+import { useToast } from '../components/Toast';
+import {
+  NAVY,
+  ROYAL,
+  GOLD,
+  ACK_MAROON,
+  ACK_MAROON_DEEP,
+  ACK_GOLD_DEEP,
+  SUCCESS,
+  DANGER,
+  LEVELS,
+  PLACEMENT_STYLE,
+  PLACEMENTS,
+  EVENT_PRESETS,
+} from '../lib/theme';
+import {
+  rosterForEvent,
+  tournamentAnalytics,
+  seriesYearlyStats,
+  buildMedalIndex,
+  buildLeaderboard,
+  tournamentStatus,
+} from '../lib/tournament';
+import { downloadCSV } from '../lib/csv';
 import { todayISO } from '../lib/dates';
 import { displayName } from '../lib/identity';
 
-export function AddAchievementModal({ students, tournaments, onClose, onSave, lockStudentId, existing }) {
-  const [studentId, setStudentId] = React.useState(lockStudentId || existing?.student_id || students[0]?.id || '');
-  const lockedStudent = lockStudentId ? students.find((s) => s.id === lockStudentId) : null;
+const STATUS_META = {
+  upcoming: { label: 'Upcoming', bg: `${ROYAL}18`, fg: ROYAL },
+  today: { label: 'Today', bg: `${SUCCESS}1F`, fg: '#15803D' },
+  past: { label: 'Completed', bg: 'var(--ack-surface-2)', fg: 'var(--ack-muted)' },
+  unscheduled: { label: 'Date TBD', bg: 'var(--ack-surface-2)', fg: 'var(--ack-muted)' },
+};
+
+function MedalPills({ gold = 0, silver = 0, bronze = 0, compact = false }) {
+  const items = [
+    { key: 'G', count: gold, bg: '#D4AF3720', fg: '#9A6F04', dot: '#D4AF37' },
+    { key: 'S', count: silver, bg: '#9CA3AF22', fg: '#4B5563', dot: '#9CA3AF' },
+    { key: 'B', count: bronze, bg: '#CD7F3220', fg: '#9A4E1C', dot: '#CD7F32' },
+  ];
+  return (
+    <div className="flex items-center gap-1 shrink-0" aria-label={`${gold} gold, ${silver} silver, ${bronze} bronze`}>
+      {items.map((m) => (
+        <span
+          key={m.key}
+          className={`inline-flex items-center gap-1 rounded-full font-bold tabular-nums ${
+            compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'
+          }`}
+          style={{
+            background: m.count > 0 ? m.bg : 'var(--ack-surface-2)',
+            color: m.count > 0 ? m.fg : 'var(--ack-muted)',
+            opacity: m.count > 0 ? 1 : 0.65,
+          }}
+        >
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: m.count > 0 ? m.dot : '#9CA3AF' }} />
+          {m.count}
+          {m.key}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function StatusBadge({ status }) {
+  const meta = STATUS_META[status] || STATUS_META.unscheduled;
+  return (
+    <span
+      className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0"
+      style={{ background: meta.bg, color: meta.fg }}
+    >
+      {meta.label}
+    </span>
+  );
+}
+
+function ClubMedalBanner({ totals, tournamentCount, upcomingCount, onNewTournament, onLogAchievement }) {
+  const totalMedals = totals.Gold + totals.Silver + totals.Bronze;
+  const gPct = totalMedals ? (totals.Gold / totalMedals) * 100 : 0;
+  const sPct = totalMedals ? (totals.Silver / totalMedals) * 100 : 0;
+  const bPct = totalMedals ? (totals.Bronze / totalMedals) * 100 : 0;
+
+  return (
+    <div
+      className="rounded-2xl p-5 mb-4 text-white shadow-sm overflow-hidden relative"
+      style={{ background: `linear-gradient(135deg, ${ACK_MAROON} 0%, ${ACK_MAROON_DEEP} 100%)` }}
+    >
+      <div
+        className="absolute top-0 right-0 w-40 h-40 rounded-full opacity-10 pointer-events-none"
+        style={{ background: GOLD, transform: 'translate(30%, -35%)' }}
+      />
+      <div className="relative">
+        <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: GOLD }}>
+              Ananda College Karate
+            </p>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5" style={{ fontFamily: 'Poppins, sans-serif' }}>
+              Achievements & Tournaments
+            </h1>
+            <p className="text-xs text-white/75 mt-0.5">
+              {tournamentCount} tournament{tournamentCount === 1 ? '' : 's'} · {upcomingCount} upcoming · {totals.total} result
+              {totals.total === 1 ? '' : 's'} logged
+            </p>
+          </div>
+          {(onNewTournament || onLogAchievement) && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {onLogAchievement && (
+                <button
+                  onClick={onLogAchievement}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 bg-white/15 hover:bg-white/25 text-white border border-white/20"
+                >
+                  <Trophy size={14} /> Log Achievement
+                </button>
+              )}
+              {onNewTournament && (
+                <button
+                  onClick={onNewTournament}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow-sm"
+                  style={{ background: GOLD, color: ACK_MAROON_DEEP }}
+                >
+                  <Plus size={14} /> New Tournament
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            { label: 'Gold', value: totals.Gold, color: '#FDE047' },
+            { label: 'Silver', value: totals.Silver, color: '#E5E7EB' },
+            { label: 'Bronze', value: totals.Bronze, color: '#FDBA74' },
+            { label: 'Total Medals', value: totalMedals, color: GOLD },
+          ].map((stat) => (
+            <div key={stat.label} className="rounded-xl px-3 py-2.5 bg-white/10 border border-white/10">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-white/70">{stat.label}</p>
+              <p className="text-xl font-extrabold tabular-nums mt-0.5" style={{ color: stat.color, fontFamily: 'Poppins, sans-serif' }}>
+                {stat.value}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {totalMedals > 0 && (
+          <div className="mt-3.5">
+            <div className="h-1.5 w-full rounded-full overflow-hidden flex bg-white/15">
+              {gPct > 0 && <div style={{ width: `${gPct}%`, background: '#FACC15' }} />}
+              {sPct > 0 && <div style={{ width: `${sPct}%`, background: '#D1D5DB' }} />}
+              {bPct > 0 && <div style={{ width: `${bPct}%`, background: '#FB923C' }} />}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AddAchievementModal({ students, tournaments, onClose, onSave, lockStudentId = undefined, existing = undefined }) {
+  const orderedStudents = React.useMemo(() => {
+    const list = Array.isArray(students) ? students : [];
+    const active = list.filter((s) => !s.left_at);
+    const former = list.filter((s) => !!s.left_at);
+    return [...active, ...former];
+  }, [students]);
+
+  const [studentId, setStudentId] = React.useState(lockStudentId || existing?.student_id || orderedStudents[0]?.id || '');
+  const lockedStudent = lockStudentId ? orderedStudents.find((s) => s.id === lockStudentId) : null;
   const [title, setTitle] = React.useState(existing?.title || '');
   const [level, setLevel] = React.useState(existing?.level || 'School');
   const [placement, setPlacement] = React.useState(existing?.placement || '');
   const [tournamentId, setTournamentId] = React.useState(existing?.tournament_id || '');
   const [date, setDate] = React.useState(existing?.date || todayISO());
   const [notes, setNotes] = React.useState(existing?.notes || '');
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  function handleTournamentChange(tid: string) {
+    setTournamentId(tid);
+    const t = (tournaments || []).find((x) => x.id === tid);
+    if (t && !existing) {
+      if (t.level) setLevel(t.level);
+      if (t.date) setDate(t.date);
+      if (!title.trim()) setTitle(t.name);
+    }
+  }
 
   async function submit() {
-    if (!studentId || !title) return;
-    const data: Record<string, unknown> = {
-      student_id: studentId,
-      title,
-      level,
-      date,
-      notes: notes || null,
-      tournament_id: tournamentId || null,
-      placement: placement || null,
-    };
-    if (existing) data.id = existing.id;
-    await onSave(data);
+    setError('');
+    if (!studentId) {
+      setError('Please select a student.');
+      return;
+    }
+    if (!title.trim()) {
+      setError('Please enter a competition or achievement title.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const data: Record<string, unknown> = {
+        student_id: studentId,
+        title: title.trim(),
+        level,
+        date: date || todayISO(),
+        notes: notes.trim() || null,
+        tournament_id: tournamentId || null,
+        placement: placement || null,
+      };
+      if (existing) data.id = existing.id;
+      await onSave(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save achievement.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <Modal title={existing ? 'Edit Achievement' : 'Add Achievement'} onClose={onClose} wide>
+    <Modal title={existing ? 'Edit Achievement' : 'Log Achievement'} onClose={onClose} wide>
       <Field label="Student">
         {lockedStudent ? (
           <div className={`${inputCls} flex items-center text-[var(--ack-muted)]`}>
@@ -41,20 +244,20 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
           </div>
         ) : (
           <select className={inputCls} value={studentId} onChange={(e) => setStudentId(e.target.value)}>
-            {students.map((s) => (
+            {orderedStudents.map((s) => (
               <option key={s.id} value={s.id}>
-                {displayName(s)} ({s.admission_id})
+                {displayName(s)} ({s.admission_id || 'No ID'}){s.left_at ? ' — Former' : ''}
               </option>
             ))}
           </select>
         )}
       </Field>
-      <Field label="Competition name">
+      <Field label="Competition / Achievement title">
         <input
           className={inputCls}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="e.g. National Karate Championship 2026"
+          placeholder="e.g. National Karate Championship 2026 — Kata"
         />
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -72,6 +275,23 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
         </Field>
       </div>
       <Field label="Placement (optional)">
+        <div className="flex flex-wrap gap-1.5 mb-2">
+          {['Gold', 'Silver', 'Bronze', 'Best 8', 'Participant'].map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPlacement(placement === p ? '' : p)}
+              className="px-2.5 py-1 rounded-full text-[11px] font-bold border transition"
+              style={
+                placement === p
+                  ? { background: ACK_MAROON, color: '#fff', borderColor: ACK_MAROON }
+                  : { borderColor: 'var(--ack-border)', color: 'var(--ack-muted)', background: 'var(--ack-surface-2)' }
+              }
+            >
+              {p}
+            </button>
+          ))}
+        </div>
         <select className={inputCls} value={placement} onChange={(e) => setPlacement(e.target.value)}>
           <option value="">— None —</option>
           {PLACEMENTS.map((p) => (
@@ -89,9 +309,9 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
           Link to a tournament (optional)
         </summary>
         <div className="mt-2">
-          <select className={inputCls} value={tournamentId} onChange={(e) => setTournamentId(e.target.value)}>
+          <select className={inputCls} value={tournamentId} onChange={(e) => handleTournamentChange(e.target.value)}>
             <option value="">— None —</option>
-            {tournaments.map((t) => (
+            {(tournaments || []).map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
@@ -99,8 +319,9 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
           </select>
         </div>
       </details>
-      <PrimaryButton onClick={submit} className="w-full" style={{ background: GOLD }}>
-        Save Achievement
+      {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
+        {saving ? 'Saving…' : existing ? 'Save Changes' : 'Save Achievement'}
       </PrimaryButton>
     </Modal>
   );
@@ -131,7 +352,7 @@ export function TournamentFormModal({ series, existing = undefined, onClose, onS
     let finalSeriesId = seriesId || null;
     setSaving(true);
     try {
-      if (useNewSeries && !onCreateSeries) return; // guard: should never reach here after UI fix
+      if (useNewSeries && !onCreateSeries) return;
       if (useNewSeries) {
         if (!newSeriesName.trim()) {
           setError('Give the series a name (e.g. "Senior School Championship").');
@@ -157,7 +378,7 @@ export function TournamentFormModal({ series, existing = undefined, onClose, onS
       onClose();
       return saved;
     } catch (e) {
-      setError(e.message || 'Something went wrong.');
+      setError(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
       setSaving(false);
     }
@@ -238,10 +459,15 @@ export function TournamentFormModal({ series, existing = undefined, onClose, onS
         </Field>
       </div>
       <Field label="Location (optional)">
-        <input className={inputCls} value={location} onChange={(e) => setLocation(e.target.value)} />
+        <input
+          className={inputCls}
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="e.g. Sugathadasa Indoor Stadium"
+        />
       </Field>
-      {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
-      <PrimaryButton onClick={submit} disabled={saving} className="w-full">
+      {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
         {saving ? 'Saving…' : existing ? 'Save Changes' : 'Create Tournament'}
       </PrimaryButton>
     </Modal>
@@ -249,14 +475,15 @@ export function TournamentFormModal({ series, existing = undefined, onClose, onS
 }
 
 export function TournamentEventFormModal({ onClose, onSave }) {
-  const [category, setCategory] = React.useState('individual');
-  const [preset, setPreset] = React.useState(EVENT_PRESETS.individual[0]);
+  const [category, setCategory] = React.useState<'individual' | 'team'>('individual');
+  const [eventName, setEventName] = React.useState(EVENT_PRESETS.individual[0]);
   const [teamSize, setTeamSize] = React.useState<number | string>(3);
   const [dates, setDates] = React.useState([todayISO()]);
   const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState('');
 
   React.useEffect(() => {
-    setPreset(EVENT_PRESETS[category][0]);
+    setEventName(EVENT_PRESETS[category][0]);
   }, [category]);
 
   function setDateAt(i, v) {
@@ -270,20 +497,33 @@ export function TournamentEventFormModal({ onClose, onSave }) {
   }
 
   async function submit() {
+    setError('');
+    const trimmed = eventName.trim();
+    if (!trimmed) {
+      setError('Enter an event or division name.');
+      return;
+    }
     setSaving(true);
     try {
-      await onSave({ name: preset, category, team_size: category === 'team' ? Number(teamSize) || 3 : null, dates: dates.filter(Boolean) });
+      await onSave({
+        name: trimmed,
+        category,
+        team_size: category === 'team' ? Math.max(2, Number(teamSize) || 3) : null,
+        dates: dates.filter(Boolean),
+      });
       onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not add event.');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Modal title="Add Event" onClose={onClose}>
+    <Modal title="Add Event / Division" onClose={onClose}>
       <Field label="Type">
         <div className="flex gap-2">
-          {['individual', 'team'].map((c) => (
+          {(['individual', 'team'] as const).map((c) => (
             <button
               key={c}
               type="button"
@@ -291,7 +531,7 @@ export function TournamentEventFormModal({ onClose, onSave }) {
               className="flex-1 py-2 rounded-xl text-xs font-semibold capitalize border"
               style={
                 category === c
-                  ? { background: ROYAL, color: '#fff', borderColor: ROYAL }
+                  ? { background: ACK_MAROON, color: '#fff', borderColor: ACK_MAROON }
                   : { borderColor: 'var(--ack-border)', color: 'var(--ack-muted)' }
               }
             >
@@ -300,14 +540,32 @@ export function TournamentEventFormModal({ onClose, onSave }) {
           ))}
         </div>
       </Field>
-      <Field label="Event">
-        <select className={inputCls} value={preset} onChange={(e) => setPreset(e.target.value)}>
+      <Field label="Quick preset">
+        <div className="flex flex-wrap gap-1.5 mb-2">
           {EVENT_PRESETS[category].map((p) => (
-            <option key={p} value={p}>
+            <button
+              key={p}
+              type="button"
+              onClick={() => setEventName(p)}
+              className="px-2.5 py-1 rounded-full text-[11px] font-bold border transition"
+              style={
+                eventName === p
+                  ? { background: `${ROYAL}1A`, color: ROYAL, borderColor: ROYAL }
+                  : { borderColor: 'var(--ack-border)', color: 'var(--ack-muted)' }
+              }
+            >
               {p}
-            </option>
+            </button>
           ))}
-        </select>
+        </div>
+      </Field>
+      <Field label="Event / Division name">
+        <input
+          className={inputCls}
+          value={eventName}
+          onChange={(e) => setEventName(e.target.value)}
+          placeholder="e.g. U-14 Boys Kumite -45kg"
+        />
       </Field>
       {category === 'team' && (
         <Field label="Team size">
@@ -336,7 +594,8 @@ export function TournamentEventFormModal({ onClose, onSave }) {
           </button>
         </div>
       </Field>
-      <PrimaryButton onClick={submit} disabled={saving} className="w-full">
+      {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
         {saving ? 'Adding…' : 'Add Event'}
       </PrimaryButton>
     </Modal>
@@ -348,9 +607,11 @@ export function ResultEntryModal({ student, event, tournament, existing, onClose
   const [date, setDate] = React.useState(existing?.date || tournament.date || todayISO());
   const [notes, setNotes] = React.useState(existing?.notes || '');
   const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState('');
   const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   async function submit() {
+    setError('');
     setSaving(true);
     try {
       const title = `${event.name}${placement ? ' — ' + placement : ''}`;
@@ -366,6 +627,8 @@ export function ResultEntryModal({ student, event, tournament, existing, onClose
         placement: placement || null,
       });
       onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save result.');
     } finally {
       setSaving(false);
     }
@@ -393,10 +656,11 @@ export function ResultEntryModal({ student, event, tournament, existing, onClose
       <Field label="Notes (optional)">
         <textarea rows={2} className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
-      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: GOLD }}>
+      {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
         {saving ? 'Saving…' : 'Save Result'}
       </PrimaryButton>
-      {existing && (
+      {existing && onDelete && (
         <button onClick={() => setConfirmDelete(true)} className="w-full mt-2 text-xs font-semibold text-red-600 py-2">
           Remove result
         </button>
@@ -417,6 +681,153 @@ export function ResultEntryModal({ student, event, tournament, existing, onClose
   );
 }
 
+export function TournamentSummaryModal({ tournament, thisSeries, stats, events, registrations, students, achievements, onClose }) {
+  const { showToast, ToastComponent } = useToast();
+  const studentMap = React.useMemo(() => new Map((students || []).map((s) => [s.id, s])), [students]);
+  const eventGroups = React.useMemo(() => {
+    const evList = (events || []).filter((e) => e.tournament_id === tournament.id);
+    return evList.map((ev) => {
+      const results = (achievements || [])
+        .filter((a) => a.event_id === ev.id)
+        .sort((a, b) => {
+          const order = { Gold: 0, Silver: 1, Bronze: 2, 'Best 8': 3, Participant: 4 };
+          return (order[a.placement] ?? 9) - (order[b.placement] ?? 9);
+        })
+        .map((a) => ({ achievement: a, student: studentMap.get(a.student_id) }));
+      const registeredCount = (registrations || []).filter((r) => r.event_id === ev.id).length;
+      return { event: ev, results, registeredCount };
+    });
+  }, [events, achievements, registrations, tournament.id, studentMap]);
+
+  function buildShareText() {
+    const lines = [
+      `ANANDA COLLEGE KARATE`,
+      `${tournament.name}`,
+      [tournament.level, tournament.date, tournament.location].filter(Boolean).join(' · '),
+      ``,
+      `MEDAL TALLY: ${stats.medals.Gold} Gold · ${stats.medals.Silver} Silver · ${stats.medals.Bronze} Bronze (${stats.participants} competitors)`,
+    ];
+    eventGroups.forEach(({ event, results }) => {
+      if (!results.length) return;
+      lines.push(``, `${event.name}:`);
+      results.forEach(({ achievement, student }) => {
+        const name = student ? displayName(student) : 'Student';
+        const tag = achievement.placement ? `[${achievement.placement}]` : '[Result]';
+        lines.push(`- ${tag} ${name}`);
+      });
+    });
+    return lines.join('\n');
+  }
+
+  async function copySummary() {
+    try {
+      await navigator.clipboard.writeText(buildShareText());
+      showToast('Summary copied — ready to share!');
+    } catch {
+      showToast('Could not copy automatically. Use Print / Save PDF.', 'error');
+    }
+  }
+
+  return (
+    <Modal title="Tournament Results Summary" onClose={onClose} wide>
+      {ToastComponent}
+      <div className="print-area rounded-2xl overflow-hidden border border-[var(--ack-border)] mb-4">
+        <div className="p-5 text-white" style={{ background: `linear-gradient(135deg, ${ACK_MAROON} 0%, ${ACK_MAROON_DEEP} 100%)` }}>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: GOLD }}>
+            Ananda College Karate
+          </p>
+          <h2 className="text-xl font-extrabold mt-0.5" style={{ fontFamily: 'Poppins, sans-serif' }}>
+            {tournament.name}
+          </h2>
+          <p className="text-xs text-white/80 mt-1">
+            {[thisSeries?.name, tournament.level, tournament.date, tournament.location].filter(Boolean).join(' · ')}
+          </p>
+          <div className="grid grid-cols-4 gap-2 mt-4">
+            {[
+              ['Gold', stats.medals.Gold, '#FDE047'],
+              ['Silver', stats.medals.Silver, '#E5E7EB'],
+              ['Bronze', stats.medals.Bronze, '#FDBA74'],
+              ['Competitors', stats.participants, GOLD],
+            ].map(([label, val, color]) => (
+              <div key={String(label)} className="rounded-lg bg-white/10 px-2.5 py-2 text-center">
+                <p className="text-lg font-extrabold tabular-nums" style={{ color: String(color), fontFamily: 'Poppins, sans-serif' }}>
+                  {val}
+                </p>
+                <p className="text-[9px] uppercase tracking-wide text-white/75">{label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-4 space-y-4 bg-[var(--ack-card)]">
+          {eventGroups.map(({ event, results, registeredCount }) => (
+            <div key={event.id}>
+              <div className="flex items-center justify-between border-b border-[var(--ack-border)] pb-1 mb-2">
+                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ACK_MAROON }}>
+                  {event.name}
+                </p>
+                <p className="text-[10px] text-[var(--ack-muted)]">
+                  {results.length}/{registeredCount} scored
+                </p>
+              </div>
+              {results.length === 0 ? (
+                <p className="text-[11px] text-[var(--ack-muted)]">No results entered yet.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {results.map(({ achievement, student }) => (
+                    <div key={achievement.id} className="flex items-center justify-between text-xs gap-2">
+                      <span className="font-medium truncate" style={{ color: 'var(--ack-heading)' }}>
+                        {student ? displayName(student) : 'Student'}
+                      </span>
+                      {achievement.placement && (
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                          style={{
+                            background: PLACEMENT_STYLE[achievement.placement]?.bg || 'var(--ack-surface-2)',
+                            color: PLACEMENT_STYLE[achievement.placement]?.fg || 'var(--ack-muted)',
+                          }}
+                        >
+                          {achievement.placement}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {eventGroups.length === 0 && (
+            <p className="text-xs text-[var(--ack-muted)] text-center py-4">No events or results recorded yet.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex gap-2 flex-wrap">
+        <button
+          onClick={copySummary}
+          className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold border border-[var(--ack-border)] flex items-center justify-center gap-1.5"
+          style={{ color: 'var(--ack-heading)' }}
+        >
+          <Copy size={14} /> Copy Summary Text
+        </button>
+        <PrimaryButton
+          onClick={() => window.print()}
+          className="flex-1 flex items-center justify-center gap-1.5"
+          style={{ background: ACK_MAROON }}
+        >
+          <FileText size={14} /> Print / Save PDF
+        </PrimaryButton>
+      </div>
+    </Modal>
+  );
+}
+
+const QUICK_MEDALS = [
+  { key: 'G', placement: 'Gold', activeBg: '#D4AF37', activeFg: '#1F1600' },
+  { key: 'S', placement: 'Silver', activeBg: '#9CA3AF', activeFg: '#FFFFFF' },
+  { key: 'B', placement: 'Bronze', activeBg: '#CD7F32', activeFg: '#FFFFFF' },
+] as const;
+
 export function EventRosterCard({
   event,
   students,
@@ -431,30 +842,80 @@ export function EventRosterCard({
   onDeleteAchievement,
   onDeleteEvent,
   openStudent,
+  onNotify = undefined,
 }) {
-  const [addingStudentId, setAddingStudentId] = React.useState('');
+  const [searchQuery, setSearchQuery] = React.useState('');
   const [resultStudent, setResultStudent] = React.useState(null);
+  const [busyStudentId, setBusyStudentId] = React.useState<string | null>(null);
   const [confirmDeleteEvent, setConfirmDeleteEvent] = React.useState(false);
 
-  const roster = rosterForEvent(event.id, registrations, students);
-  const registeredIds = new Set(roster.map((r) => r.student.id));
-  const available = students.filter((s) => !registeredIds.has(s.id));
+  const roster = React.useMemo(() => rosterForEvent(event.id, registrations, students), [event.id, registrations, students]);
+  const registeredIds = React.useMemo(() => new Set(roster.map((r) => r.student.id)), [roster]);
   const eventResults = achievements.filter((a) => a.event_id === event.id);
+  const scoredCount = roster.filter((r) => eventResults.some((a) => a.student_id === r.student.id)).length;
   function findResult(studentId) {
     return eventResults.find((a) => a.student_id === studentId);
   }
   const full = event.category === 'team' && event.team_size && roster.length >= event.team_size;
 
-  async function addPlayer() {
-    if (!addingStudentId) return;
-    await onRegister({ event_id: event.id, student_id: addingStudentId });
-    setAddingStudentId('');
+  const matchingAvailable = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const active = students.filter((s) => !s.left_at && !registeredIds.has(s.id));
+    if (!q) return active.slice(0, 6);
+    return active.filter((s) => displayName(s).toLowerCase().includes(q) || (s.admission_id || '').toLowerCase().includes(q)).slice(0, 8);
+  }, [students, searchQuery, registeredIds]);
+
+  async function addPlayer(student) {
+    try {
+      await onRegister({ event_id: event.id, student_id: student.id });
+      setSearchQuery('');
+      onNotify?.(`Added ${displayName(student)} to ${event.name}`);
+    } catch (e) {
+      onNotify?.(e instanceof Error ? e.message : 'Could not add student to event.', 'error');
+    }
+  }
+
+  async function removePlayer(registrationId, student) {
+    try {
+      await onUnregister(registrationId);
+      onNotify?.(`Removed ${displayName(student)} from ${event.name}`);
+    } catch (e) {
+      onNotify?.(e instanceof Error ? e.message : 'Could not remove student.', 'error');
+    }
+  }
+
+  async function quickScore(student, placement: 'Gold' | 'Silver' | 'Bronze') {
+    if (!onSaveResult) return;
+    const existing = findResult(student.id);
+    if (existing?.placement === placement) {
+      setResultStudent(student);
+      return;
+    }
+    setBusyStudentId(student.id);
+    try {
+      await onSaveResult({
+        ...(existing ? { id: existing.id } : {}),
+        student_id: student.id,
+        tournament_id: tournament.id,
+        event_id: event.id,
+        title: `${event.name} — ${placement}`,
+        level: tournament.level,
+        date: existing?.date || tournament.date || todayISO(),
+        notes: existing?.notes || null,
+        placement,
+      });
+      onNotify?.(`${displayName(student)} → ${placement}`);
+    } catch (e) {
+      onNotify?.(e instanceof Error ? e.message : 'Could not save result.', 'error');
+    } finally {
+      setBusyStudentId(null);
+    }
   }
 
   return (
     <Card className="p-4 mb-3">
-      <div className="flex items-start justify-between mb-2">
-        <div>
+      <div className="flex items-start justify-between mb-3 gap-2">
+        <div className="min-w-0">
           <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
             {event.name}
           </p>
@@ -462,6 +923,7 @@ export function EventRosterCard({
             {event.category === 'team'
               ? `Team event · ${roster.length}/${event.team_size || '?'} registered`
               : `Individual · ${roster.length} registered`}
+            {roster.length > 0 ? ` · ${scoredCount}/${roster.length} scored` : ''}
           </p>
           {event.dates && event.dates.length > 0 && <p className="text-[11px] text-[var(--ack-muted)] mt-0.5">{event.dates.join(' · ')}</p>}
         </div>
@@ -470,6 +932,7 @@ export function EventRosterCard({
             onClick={() => setConfirmDeleteEvent(true)}
             className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
             style={{ background: `${DANGER}14` }}
+            title="Delete event"
           >
             <Trash2 size={13} color={DANGER} />
           </button>
@@ -479,37 +942,70 @@ export function EventRosterCard({
       <div className="space-y-2 mb-3">
         {roster.map(({ registration, student }) => {
           const result = findResult(student.id);
+          const isBusy = busyStudentId === student.id;
           return (
-            <div key={registration.id} className="flex items-center gap-2 bg-[var(--ack-surface-2)] rounded-xl p-2.5">
+            <div
+              key={registration.id}
+              className="flex items-center gap-2 bg-[var(--ack-surface-2)] rounded-xl p-2.5 flex-wrap sm:flex-nowrap"
+            >
               <Avatar name={displayName(student)} size={30} />
               <button onClick={() => openStudent(student.id)} className="flex-1 min-w-0 text-left">
                 <p className="text-xs font-semibold truncate" style={{ color: 'var(--ack-heading)' }}>
                   {displayName(student)}
                 </p>
-                {result?.placement && (
-                  <span
-                    className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{
-                      background: PLACEMENT_STYLE[result.placement]?.bg || 'var(--ack-surface-2)',
-                      color: PLACEMENT_STYLE[result.placement]?.fg || 'var(--ack-muted)',
-                    }}
-                  >
-                    {result.placement}
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                  {student.admission_id && <span className="text-[10px] text-[var(--ack-muted)]">{student.admission_id}</span>}
+                  {result?.placement && (
+                    <span
+                      className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                      style={{
+                        background: PLACEMENT_STYLE[result.placement]?.bg || 'var(--ack-surface-2)',
+                        color: PLACEMENT_STYLE[result.placement]?.fg || 'var(--ack-muted)',
+                      }}
+                    >
+                      {result.placement}
+                    </span>
+                  )}
+                </div>
               </button>
+
               {!achievementsReadOnly && onSaveResult && (
-                <button
-                  onClick={() => setResultStudent(student)}
-                  className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg shrink-0"
-                  style={{ background: result ? `${GOLD}1A` : ROYAL, color: result ? GOLD : '#fff' }}
-                >
-                  {result ? 'Edit Result' : 'Add Result'}
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {QUICK_MEDALS.map((qm) => {
+                    const active = result?.placement === qm.placement;
+                    return (
+                      <button
+                        key={qm.key}
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => quickScore(student, qm.placement)}
+                        title={active ? `${qm.placement} (tap to edit/clear)` : `Award ${qm.placement}`}
+                        className="w-7 h-7 rounded-lg text-[11px] font-extrabold transition active:scale-90 disabled:opacity-50 border"
+                        style={
+                          active
+                            ? { background: qm.activeBg, color: qm.activeFg, borderColor: qm.activeBg }
+                            : { background: 'var(--ack-card)', color: 'var(--ack-muted)', borderColor: 'var(--ack-border)' }
+                        }
+                      >
+                        {qm.key}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setResultStudent(student)}
+                    className="px-2 h-7 rounded-lg text-[10px] font-bold border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
+                    style={{ color: ROYAL }}
+                    title="More placements, notes, or delete"
+                  >
+                    More
+                  </button>
+                </div>
               )}
+
               {!readOnly && onUnregister && (
                 <button
-                  onClick={() => onUnregister(registration.id)}
+                  onClick={() => removePlayer(registration.id, student)}
                   className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
                   title="Remove from roster"
                 >
@@ -525,23 +1021,44 @@ export function EventRosterCard({
       </div>
 
       {!readOnly && onRegister && !full && (
-        <div className="flex gap-2">
-          <select className={`${inputCls} flex-1`} value={addingStudentId} onChange={(e) => setAddingStudentId(e.target.value)}>
-            <option value="">Select a student…</option>
-            {available.map((s) => (
-              <option key={s.id} value={s.id}>
-                {displayName(s)}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={addPlayer}
-            disabled={!addingStudentId}
-            className="px-3 rounded-xl text-white text-xs font-semibold disabled:opacity-40"
-            style={{ background: ROYAL }}
-          >
-            Add
-          </button>
+        <div className="pt-2 border-t border-[var(--ack-border)]">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
+            <input
+              type="text"
+              className={`${inputCls} pl-8 text-xs`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search active students by name or admission ID to add…"
+            />
+          </div>
+          {searchQuery.trim().length > 0 && (
+            <div className="mt-2 rounded-xl border border-[var(--ack-border)] overflow-hidden divide-y divide-[var(--ack-border)]">
+              {matchingAvailable.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => addPlayer(s)}
+                  className="w-full px-3 py-2 flex items-center gap-2 text-left bg-[var(--ack-card)] hover:bg-[var(--ack-surface-2)] transition"
+                >
+                  <Avatar name={displayName(s)} size={24} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold truncate" style={{ color: 'var(--ack-heading)' }}>
+                      {displayName(s)}
+                    </p>
+                    <p className="text-[10px] text-[var(--ack-muted)]">{s.admission_id || 'No ID'}</p>
+                  </div>
+                  <BeltBadge belt={s.belt} small />
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white" style={{ background: ROYAL }}>
+                    Add
+                  </span>
+                </button>
+              ))}
+              {matchingAvailable.length === 0 && (
+                <p className="text-xs text-[var(--ack-muted)] text-center py-3">No matching active students available.</p>
+              )}
+            </div>
+          )}
         </div>
       )}
       {full && (
@@ -567,8 +1084,14 @@ export function EventRosterCard({
           message={`This removes "${event.name}" along with its roster. Any results already entered will stay on the students' profiles but lose their event link.`}
           onCancel={() => setConfirmDeleteEvent(false)}
           onConfirm={async () => {
-            await onDeleteEvent(event.id);
-            setConfirmDeleteEvent(false);
+            try {
+              await onDeleteEvent(event.id);
+              onNotify?.(`Deleted "${event.name}"`);
+            } catch (e) {
+              onNotify?.(e instanceof Error ? e.message : 'Could not delete event.', 'error');
+            } finally {
+              setConfirmDeleteEvent(false);
+            }
           }}
         />
       )}
@@ -598,8 +1121,10 @@ export function TournamentDetailPage({
   openStudent,
   openSeries,
 }) {
+  const { showToast, ToastComponent } = useToast();
   const [showAddEvent, setShowAddEvent] = React.useState(false);
   const [showEdit, setShowEdit] = React.useState(false);
+  const [showSummary, setShowSummary] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   const myEvents = events.filter((e) => e.tournament_id === tournament.id);
@@ -607,29 +1132,64 @@ export function TournamentDetailPage({
     () => tournamentAnalytics(tournament.id, events, registrations, achievements),
     [tournament.id, events, registrations, achievements]
   );
+  const status = tournamentStatus(tournament, todayISO());
   const medalRows = [
-    { label: 'Gold', value: stats.medals.Gold, color: '#D4AF37' },
+    { label: 'Gold', value: stats.medals.Gold, color: GOLD },
     { label: 'Silver', value: stats.medals.Silver, color: '#9CA3AF' },
     { label: 'Bronze', value: stats.medals.Bronze, color: '#CD7F32' },
   ];
 
+  function exportTournamentCsv() {
+    const studentMap = new Map<string, { admission_id?: string; name?: string; full_name?: string }>(
+      (students || []).map((s) => [s.id, s])
+    );
+    const eventMap = new Map<string, { name?: string; category?: string }>(myEvents.map((e) => [e.id, e]));
+    const rows = (achievements || [])
+      .filter((a) => a.tournament_id === tournament.id)
+      .map((a) => {
+        const st = studentMap.get(a.student_id);
+        const ev = eventMap.get(a.event_id);
+        return [
+          st ? displayName(st) : '',
+          st?.admission_id || '',
+          ev?.name || a.title || '',
+          ev?.category || '',
+          a.placement || '',
+          a.date || '',
+          a.notes || '',
+        ];
+      });
+    const safeName = (tournament.name || 'tournament').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadCSV(`ack-${safeName}-results.csv`, ['Student', 'Admission ID', 'Event', 'Category', 'Placement', 'Date', 'Notes'], rows);
+    showToast('Tournament results exported to CSV');
+  }
+
   return (
     <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6">
-      <Card className="p-5 mb-4">
-        <div className="flex items-start justify-between">
+      {ToastComponent}
+      <div
+        className="rounded-2xl p-5 mb-4 text-white shadow-sm"
+        style={{ background: `linear-gradient(135deg, ${ACK_MAROON} 0%, ${ACK_MAROON_DEEP} 100%)` }}
+      >
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {thisSeries && (
-              <button onClick={() => openSeries(thisSeries.id)} className="text-[11px] font-bold mb-1" style={{ color: ROYAL }}>
-                {thisSeries.name} ↗
-              </button>
-            )}
-            <h1 className="text-lg font-extrabold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
+            <div className="flex items-center gap-2 flex-wrap mb-1">
+              {thisSeries && (
+                <button onClick={() => openSeries(thisSeries.id)} className="text-[11px] font-bold" style={{ color: GOLD }}>
+                  {thisSeries.name} ↗
+                </button>
+              )}
+              <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-white/15">
+                {STATUS_META[status]?.label || 'Scheduled'}
+              </span>
+            </div>
+            <h1 className="text-lg sm:text-xl font-extrabold" style={{ fontFamily: 'Poppins, sans-serif' }}>
               {tournament.name}
             </h1>
-            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+            <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11px] text-white/80">
               <LevelBadge level={tournament.level} />
-              {tournament.date && <span className="text-[11px] text-[var(--ack-muted)]">{tournament.date}</span>}
-              {tournament.location && <span className="text-[11px] text-[var(--ack-muted)]">· {tournament.location}</span>}
+              {tournament.date && <span>{tournament.date}</span>}
+              {tournament.location && <span>· {tournament.location}</span>}
             </div>
           </div>
           {!readOnly && (
@@ -637,33 +1197,49 @@ export function TournamentDetailPage({
               {onSaveTournament && (
                 <button
                   onClick={() => setShowEdit(true)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center"
-                  style={{ background: `${ROYAL}14` }}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/15 hover:bg-white/25"
+                  title="Edit tournament"
                 >
-                  <Edit3 size={14} color={ROYAL} />
+                  <Edit3 size={14} color="#fff" />
                 </button>
               )}
               {onDeleteTournament && (
                 <button
                   onClick={() => setConfirmDelete(true)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center"
-                  style={{ background: `${DANGER}14` }}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center bg-red-500/25 hover:bg-red-500/40"
+                  title="Delete tournament"
                 >
-                  <Trash2 size={14} color={DANGER} />
+                  <Trash2 size={14} color="#FECACA" />
                 </button>
               )}
             </div>
           )}
         </div>
-      </Card>
+
+        <div className="flex items-center gap-2 mt-4 flex-wrap">
+          <button
+            onClick={() => setShowSummary(true)}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
+            style={{ background: GOLD, color: ACK_MAROON_DEEP }}
+          >
+            <FileText size={13} /> Summary Card
+          </button>
+          <button
+            onClick={exportTournamentCsv}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white"
+          >
+            <Download size={13} /> Export CSV
+          </button>
+        </div>
+      </div>
 
       <p className="font-bold text-sm mb-2 flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
-        <PieChartIcon size={15} color={ROYAL} /> Tournament Analytics
+        <PieChartIcon size={15} color={ACK_MAROON} /> Tournament Analytics
       </p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         <StatCard icon={Users} label="Participants" value={stats.participants} tint={ROYAL} />
-        <StatCard icon={Trophy} label="Results Logged" value={stats.results} tint={GOLD} />
-        <StatCard icon={Medal} label="Medals" value={stats.medals.Gold + stats.medals.Silver + stats.medals.Bronze} tint="#D4AF37" />
+        <StatCard icon={Trophy} label="Results Logged" value={stats.results} tint={ACK_MAROON} />
+        <StatCard icon={Medal} label="Medals" value={stats.medals.Gold + stats.medals.Silver + stats.medals.Bronze} tint={ACK_GOLD_DEEP} />
         <StatCard icon={Calendar} label="Events" value={stats.events} tint={NAVY} />
       </div>
 
@@ -687,7 +1263,7 @@ export function TournamentDetailPage({
                   <span className="font-semibold w-14" style={{ color: 'var(--ack-heading)' }}>
                     {row.label}
                   </span>
-                  <span className="text-[var(--ack-muted)]">{row.value}</span>
+                  <span className="text-[var(--ack-muted)] tabular-nums">{row.value}</span>
                 </div>
               ))}
             </div>
@@ -704,20 +1280,16 @@ export function TournamentDetailPage({
           </div>
           <div className="divide-y divide-[var(--ack-border)]">
             {stats.byEvent.map((row) => (
-              <div key={row.event.id} className="px-4 py-3 flex items-center justify-between">
-                <div>
+              <div key={row.event.id} className="px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+                <div className="min-w-0">
                   <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
                     {row.event.name}
                   </p>
                   <p className="text-[11px] text-[var(--ack-muted)]">
-                    {row.registered} registered · {row.results} results
+                    {row.registered} registered · {row.results}/{row.registered} scored
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-bold shrink-0">
-                  <span style={{ color: '#B8860B' }}>{row.medals.Gold}G</span>
-                  <span style={{ color: '#6B7280' }}>{row.medals.Silver}S</span>
-                  <span style={{ color: '#B4622A' }}>{row.medals.Bronze}B</span>
-                </div>
+                <MedalPills gold={row.medals.Gold} silver={row.medals.Silver} bronze={row.medals.Bronze} compact />
               </div>
             ))}
           </div>
@@ -729,7 +1301,11 @@ export function TournamentDetailPage({
           Events & Roster
         </p>
         {!readOnly && onAddEvent && (
-          <button onClick={() => setShowAddEvent(true)} className="text-xs font-semibold flex items-center gap-1" style={{ color: ROYAL }}>
+          <button
+            onClick={() => setShowAddEvent(true)}
+            className="text-xs font-semibold flex items-center gap-1"
+            style={{ color: ACK_MAROON }}
+          >
             <Plus size={13} /> Add Event
           </button>
         )}
@@ -750,11 +1326,12 @@ export function TournamentDetailPage({
           onDeleteAchievement={onDeleteAchievement}
           onDeleteEvent={onDeleteEvent}
           openStudent={openStudent}
+          onNotify={showToast}
         />
       ))}
       {myEvents.length === 0 && (
         <p className="text-xs text-[var(--ack-muted)] text-center py-6">
-          No events yet — add Kata, Kumite, or a team event to start building the roster.
+          No events yet — add Kata, Kumite, or a custom division to start building the roster.
         </p>
       )}
 
@@ -771,6 +1348,18 @@ export function TournamentDetailPage({
           onCreateSeries={onCreateSeries}
           onClose={() => setShowEdit(false)}
           onSave={onSaveTournament}
+        />
+      )}
+      {showSummary && (
+        <TournamentSummaryModal
+          tournament={tournament}
+          thisSeries={thisSeries}
+          stats={stats}
+          events={events}
+          registrations={registrations}
+          students={students}
+          achievements={achievements}
+          onClose={() => setShowSummary(false)}
         />
       )}
       {confirmDelete && (
@@ -839,10 +1428,10 @@ export function SeriesDetailPage({
       </p>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <StatCard icon={Trophy} label="Total Gold" value={totalGold} tint="#D4AF37" />
+        <StatCard icon={Trophy} label="Total Gold" value={totalGold} tint={ACK_GOLD_DEEP} />
         <StatCard icon={Medal} label="Total Silver" value={totalSilver} tint="#9CA3AF" />
         <StatCard icon={Award} label="Total Bronze" value={totalBronze} tint="#CD7F32" />
-        <StatCard icon={TrendingUp} label="Best Year" value={bestYear ? yearLabel(bestYear.tournament) : '—'} tint={ROYAL} />
+        <StatCard icon={TrendingUp} label="Best Year" value={bestYear ? yearLabel(bestYear.tournament) : '—'} tint={ACK_MAROON} />
       </div>
 
       <Card className="p-4 mb-4">
@@ -867,24 +1456,20 @@ export function SeriesDetailPage({
         </div>
         <div className="divide-y divide-[var(--ack-border)]">
           {rows.map((r) => (
-            <div key={r.tournament.id} className="px-4 py-3 flex items-center justify-between">
-              <button onClick={() => openTournament(r.tournament.id)} className="flex-1 flex items-center justify-between text-left">
-                <div>
-                  <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+            <div key={r.tournament.id} className="px-4 py-3 flex items-center justify-between gap-2">
+              <button onClick={() => openTournament(r.tournament.id)} className="flex-1 flex items-center justify-between text-left gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold truncate" style={{ color: 'var(--ack-heading)' }}>
                     {r.tournament.name}
                   </p>
                   <p className="text-[11px] text-[var(--ack-muted)]">
                     {r.tournament.date || 'No date set'} · {r.participants} competed
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-bold shrink-0">
-                  <span style={{ color: '#B8860B' }}>{r.medals.Gold}G</span>
-                  <span style={{ color: '#6B7280' }}>{r.medals.Silver}S</span>
-                  <span style={{ color: '#B4622A' }}>{r.medals.Bronze}B</span>
-                </div>
+                <MedalPills gold={r.medals.Gold} silver={r.medals.Silver} bronze={r.medals.Bronze} compact />
               </button>
               {!readOnly && (
-                <div className="flex gap-1 ml-2">
+                <div className="flex gap-1 ml-1 shrink-0">
                   {onUpdateTournament && (
                     <button
                       onClick={() => setEditingTournament(r.tournament)}
@@ -943,130 +1528,612 @@ export function SeriesDetailPage({
 }
 
 export function AchievementsView({
-  tournaments,
-  tournamentSeries,
-  achievements,
+  students = [],
+  tournaments = [],
+  tournamentSeries = [],
+  events = [],
+  registrations = [],
+  achievements = [],
   onAddTournament,
   onCreateSeries,
+  onAddAchievement,
+  onUpdateAchievement,
+  onDeleteAchievement,
   autoOpenAdd,
   onConsumeAutoOpen,
   openTournament,
   openSeries,
+  openStudent,
   readOnly = false,
+  achievementsReadOnly = false,
 }) {
-  const [showAdd, setShowAdd] = React.useState(false);
+  const { showToast, ToastComponent } = useToast();
+  const [subTab, setSubTab] = React.useState<'tournaments' | 'results' | 'hof'>('tournaments');
+  const [showAddTournament, setShowAddTournament] = React.useState(false);
+  const [showLogAchievement, setShowLogAchievement] = React.useState(false);
+  const [editingAchievement, setEditingAchievement] = React.useState(null);
+  const [deletingAchievement, setDeletingAchievement] = React.useState(null);
+
+  // Filters
+  const [tQuery, setTQuery] = React.useState('');
+  const [tStatus, setTStatus] = React.useState<'all' | 'upcoming' | 'past'>('all');
+  const [tLevel, setTLevel] = React.useState('all');
+
+  const [rQuery, setRQuery] = React.useState('');
+  const [rLevel, setRLevel] = React.useState('all');
+  const [rPlacement, setRPlacement] = React.useState('all');
+  const [rYear, setRYear] = React.useState('all');
+
+  const [hofYear, setHofYear] = React.useState('all');
+  const [hofLevel, setHofLevel] = React.useState('all');
 
   React.useEffect(() => {
     if (autoOpenAdd) {
-      setShowAdd(true);
-      onConsumeAutoOpen();
+      setShowAddTournament(true);
+      onConsumeAutoOpen?.();
     }
   }, [autoOpenAdd, onConsumeAutoOpen]);
 
-  const sortedTournaments = [...tournaments].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  function medalsFor(tId) {
-    const recs = achievements.filter((a) => a.tournament_id === tId);
-    return {
-      Gold: recs.filter((a) => a.placement === 'Gold').length,
-      Silver: recs.filter((a) => a.placement === 'Silver').length,
-      Bronze: recs.filter((a) => a.placement === 'Bronze').length,
-    };
+  const today = todayISO();
+  const { byTournament, totals } = React.useMemo(() => buildMedalIndex(achievements), [achievements]);
+  const studentMap = React.useMemo(() => new Map((students || []).map((s) => [s.id, s])), [students]);
+  const seriesMap = React.useMemo(() => new Map((tournamentSeries || []).map((s) => [s.id, s])), [tournamentSeries]);
+
+  const eventCountByTournament = React.useMemo(() => {
+    const map = new Map<string, number>();
+    const eventToTournament = new Map<string, string>();
+    (events || []).forEach((e) => {
+      eventToTournament.set(e.id, e.tournament_id);
+      map.set(e.tournament_id, (map.get(e.tournament_id) || 0) + 1);
+    });
+    const participantSets = new Map<string, Set<string>>();
+    (registrations || []).forEach((r) => {
+      const tid = eventToTournament.get(r.event_id);
+      if (!tid) return;
+      let set = participantSets.get(tid);
+      if (!set) {
+        set = new Set();
+        participantSets.set(tid, set);
+      }
+      set.add(r.student_id);
+    });
+    return { events: map, participants: participantSets };
+  }, [events, registrations]);
+
+  const upcomingCount = React.useMemo(
+    () =>
+      tournaments.filter((t) => {
+        const st = tournamentStatus(t, today);
+        return st === 'upcoming' || st === 'today';
+      }).length,
+    [tournaments, today]
+  );
+
+  const achievementYears = React.useMemo(() => {
+    const yrs = new Set<string>();
+    achievements.forEach((a) => {
+      if (typeof a?.date === 'string' && /^\d{4}/.test(a.date)) yrs.add(a.date.slice(0, 4));
+    });
+    return Array.from(yrs).sort((a, b) => b.localeCompare(a));
+  }, [achievements]);
+
+  const filteredTournaments = React.useMemo(() => {
+    const q = tQuery.trim().toLowerCase();
+    return [...tournaments]
+      .filter((t) => {
+        const st = tournamentStatus(t, today);
+        if (tStatus === 'upcoming' && st !== 'upcoming' && st !== 'today') return false;
+        if (tStatus === 'past' && st !== 'past') return false;
+        if (tLevel !== 'all' && t.level !== tLevel) return false;
+        if (!q) return true;
+        return (t.name || '').toLowerCase().includes(q) || (t.location || '').toLowerCase().includes(q);
+      })
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [tournaments, tQuery, tStatus, tLevel, today]);
+
+  const seriesWithStats = React.useMemo(() => {
+    return tournamentSeries
+      .map((s) => {
+        const editions = tournaments.filter((t) => t.series_id === s.id);
+        let gold = 0,
+          silver = 0,
+          bronze = 0;
+        editions.forEach((t) => {
+          const m = byTournament.get(t.id);
+          if (m) {
+            gold += m.Gold;
+            silver += m.Silver;
+            bronze += m.Bronze;
+          }
+        });
+        return { series: s, count: editions.length, gold, silver, bronze };
+      })
+      .filter((x) => x.count > 0);
+  }, [tournamentSeries, tournaments, byTournament]);
+
+  const filteredResults = React.useMemo(() => {
+    const q = rQuery.trim().toLowerCase();
+    return [...achievements]
+      .filter((a) => {
+        if (rLevel !== 'all' && a.level !== rLevel) return false;
+        if (rPlacement !== 'all' && a.placement !== rPlacement) return false;
+        if (rYear !== 'all' && !(typeof a.date === 'string' && a.date.startsWith(rYear))) return false;
+        if (!q) return true;
+        const st = studentMap.get(a.student_id);
+        return (
+          (a.title || '').toLowerCase().includes(q) ||
+          (a.notes || '').toLowerCase().includes(q) ||
+          (st ? displayName(st).toLowerCase().includes(q) : false)
+        );
+      })
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [achievements, rQuery, rLevel, rPlacement, rYear, studentMap]);
+
+  const leaderboard = React.useMemo(
+    () => buildLeaderboard(students, achievements, { year: hofYear, level: hofLevel }).slice(0, 15),
+    [students, achievements, hofYear, hofLevel]
+  );
+
+  const medalsByLevel = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    achievements.forEach((a) => {
+      if (hofYear !== 'all' && !(typeof a.date === 'string' && a.date.startsWith(hofYear))) return;
+      if (a.placement !== 'Gold' && a.placement !== 'Silver' && a.placement !== 'Bronze') return;
+      const lvl = a.level || 'Other';
+      counts.set(lvl, (counts.get(lvl) || 0) + 1);
+    });
+    return LEVELS.map((lvl) => ({ label: lvl.slice(0, 6), rate: counts.get(lvl) || 0, total: counts.get(lvl) || 0 }));
+  }, [achievements, hofYear]);
+  const maxLevelMedals = Math.max(5, ...medalsByLevel.map((d) => d.rate));
+
+  function exportAllResultsCsv() {
+    const rows = filteredResults.map((a) => {
+      const st = studentMap.get(a.student_id);
+      return [
+        st ? displayName(st) : '',
+        st?.admission_id || '',
+        a.title || '',
+        a.level || '',
+        a.placement || '',
+        a.date || '',
+        a.notes || '',
+      ];
+    });
+    downloadCSV(
+      `ack-achievements-${today}.csv`,
+      ['Student', 'Admission ID', 'Competition / Event', 'Level', 'Placement', 'Date', 'Notes'],
+      rows
+    );
+    showToast(`Exported ${rows.length} result${rows.length === 1 ? '' : 's'} to CSV`);
   }
-  function seriesFor(t) {
-    return tournamentSeries.find((s) => s.id === t.series_id);
-  }
-  const seriesWithCounts = tournamentSeries
-    .map((s) => ({ series: s, count: tournaments.filter((t) => t.series_id === s.id).length }))
-    .filter((x) => x.count > 0);
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6">
-      <h1 className="text-xl font-extrabold mb-4" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-        Tournaments
-      </h1>
+      {ToastComponent}
+      <ClubMedalBanner
+        totals={totals}
+        tournamentCount={tournaments.length}
+        upcomingCount={upcomingCount}
+        onNewTournament={!readOnly && onAddTournament ? () => setShowAddTournament(true) : undefined}
+        onLogAchievement={!achievementsReadOnly && onAddAchievement ? () => setShowLogAchievement(true) : undefined}
+      />
 
-      {seriesWithCounts.length > 0 && (
-        <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: 'var(--ack-muted)' }}>
-            Recurring Series
-          </p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {seriesWithCounts.map(({ series, count }) => (
-              <button
-                key={series.id}
-                onClick={() => openSeries(series.id)}
-                className="shrink-0 px-3.5 py-2 rounded-xl text-left"
-                style={{ background: `${ROYAL}0F` }}
-              >
-                <p className="text-xs font-bold" style={{ color: ROYAL }}>
-                  {series.name}
-                </p>
-                <p className="text-[10px] text-[var(--ack-muted)]">
-                  {count} edition{count === 1 ? '' : 's'} · view trends
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {!readOnly && onAddTournament && (
-        <button
-          onClick={() => setShowAdd(true)}
-          className="w-full mb-4 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2"
-          style={{ background: GOLD }}
-        >
-          <Plus size={16} /> New Tournament
-        </button>
-      )}
-
-      <div className="space-y-3">
-        {sortedTournaments.map((t) => {
-          const m = medalsFor(t.id);
-          const s = seriesFor(t);
+      {/* Segmented tabs */}
+      <div className="flex gap-1 p-1 rounded-xl mb-4" style={{ background: 'var(--ack-surface-2)' }}>
+        {(
+          [
+            { id: 'tournaments', label: 'Tournaments', count: tournaments.length },
+            { id: 'results', label: 'All Results', count: achievements.length },
+            { id: 'hof', label: 'Hall of Fame', count: leaderboard.length },
+          ] as const
+        ).map((tab) => {
+          const active = subTab === tab.id;
           return (
-            <button key={t.id} onClick={() => openTournament(t.id)} className="w-full text-left">
-              <Card className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="min-w-0">
-                    {s && (
-                      <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: ROYAL }}>
-                        {s.name}
-                      </p>
-                    )}
-                    <p className="font-semibold text-sm truncate" style={{ color: 'var(--ack-heading)' }}>
-                      {t.name}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <LevelBadge level={t.level} />
-                      <span className="text-[11px] text-[var(--ack-muted)]">{t.date || 'No date'}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold shrink-0">
-                    <span style={{ color: '#B8860B' }}>{m.Gold}G</span>
-                    <span style={{ color: '#6B7280' }}>{m.Silver}S</span>
-                    <span style={{ color: '#B4622A' }}>{m.Bronze}B</span>
-                  </div>
-                </div>
-              </Card>
+            <button
+              key={tab.id}
+              onClick={() => setSubTab(tab.id)}
+              className="flex-1 py-2 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+              style={active ? { background: ACK_MAROON, color: '#fff' } : { color: 'var(--ack-muted)' }}
+            >
+              <span className="truncate">{tab.label}</span>
+              <span
+                className="text-[10px] px-1.5 py-0.2 rounded-full tabular-nums hidden sm:inline"
+                style={{ background: active ? 'rgba(255,255,255,0.2)' : 'var(--ack-border)', color: active ? '#fff' : 'var(--ack-muted)' }}
+              >
+                {tab.count}
+              </span>
             </button>
           );
         })}
-        {sortedTournaments.length === 0 && (
-          <p className="text-sm text-[var(--ack-muted)] py-10 text-center">
-            No tournaments recorded yet — add one to start building rosters and tracking results.
-          </p>
-        )}
       </div>
 
-      {showAdd && (
+      {/* TAB 1: TOURNAMENTS */}
+      {subTab === 'tournaments' && (
+        <>
+          {seriesWithStats.length > 0 && (
+            <div className="mb-4">
+              <p className="text-[11px] font-bold uppercase tracking-wide mb-2" style={{ color: 'var(--ack-muted)' }}>
+                Recurring Series
+              </p>
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
+                {seriesWithStats.map(({ series, count, gold, silver, bronze }) => (
+                  <button
+                    key={series.id}
+                    onClick={() => openSeries(series.id)}
+                    className="shrink-0 px-3.5 py-2.5 rounded-xl text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#5C0A14]/40 transition"
+                  >
+                    <p className="text-xs font-bold" style={{ color: ACK_MAROON }}>
+                      {series.name}
+                    </p>
+                    <p className="text-[10px] text-[var(--ack-muted)] mb-1.5">
+                      {count} edition{count === 1 ? '' : 's'} · view trends
+                    </p>
+                    <MedalPills gold={gold} silver={silver} bronze={bronze} compact />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-2 mb-3 flex-wrap items-center">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
+              <input
+                type="text"
+                className={`${inputCls} pl-8 text-xs`}
+                placeholder="Search tournaments or venues…"
+                value={tQuery}
+                onChange={(e) => setTQuery(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-1">
+              {(['all', 'upcoming', 'past'] as const).map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setTStatus(st)}
+                  className="px-2.5 py-1.5 rounded-full text-[11px] font-bold capitalize"
+                  style={
+                    tStatus === st
+                      ? { background: ACK_MAROON, color: '#fff' }
+                      : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
+                  }
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+            <select
+              value={tLevel}
+              onChange={(e) => setTLevel(e.target.value)}
+              className="text-xs font-semibold rounded-full px-3 py-1.5 border border-[var(--ack-border)] bg-[var(--ack-card)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <option value="all">All Levels</option>
+              {LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-3">
+            {filteredTournaments.map((t) => {
+              const m = byTournament.get(t.id) || { Gold: 0, Silver: 0, Bronze: 0 };
+              const s = seriesMap.get(t.series_id);
+              const st = tournamentStatus(t, today);
+              const evCount = eventCountByTournament.events.get(t.id) || 0;
+              const pCount = eventCountByTournament.participants.get(t.id)?.size || 0;
+              return (
+                <button key={t.id} onClick={() => openTournament(t.id)} className="w-full text-left">
+                  <Card className="p-4 hover:border-[#5C0A14]/30 transition">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          {s && (
+                            <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: ACK_MAROON }}>
+                              {s.name}
+                            </span>
+                          )}
+                          <StatusBadge status={st} />
+                        </div>
+                        <p className="font-bold text-sm truncate" style={{ color: 'var(--ack-heading)' }}>
+                          {t.name}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11px] text-[var(--ack-muted)]">
+                          <LevelBadge level={t.level} />
+                          <span>{t.date || 'Date TBD'}</span>
+                          {t.location && <span>· {t.location}</span>}
+                          <span>
+                            · {evCount} event{evCount === 1 ? '' : 's'}
+                          </span>
+                          <span>· {pCount} entered</span>
+                        </div>
+                      </div>
+                      <MedalPills gold={m.Gold} silver={m.Silver} bronze={m.Bronze} />
+                    </div>
+                  </Card>
+                </button>
+              );
+            })}
+            {filteredTournaments.length === 0 && (
+              <p className="text-sm text-[var(--ack-muted)] py-10 text-center">
+                {tournaments.length === 0
+                  ? 'No tournaments recorded yet — click "+ New Tournament" above to get started.'
+                  : 'No tournaments match your current filters.'}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* TAB 2: ALL RESULTS */}
+      {subTab === 'results' && (
+        <>
+          <div className="flex gap-2 mb-3 flex-wrap items-center">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
+              <input
+                type="text"
+                className={`${inputCls} pl-8 text-xs`}
+                placeholder="Search student, event, or notes…"
+                value={rQuery}
+                onChange={(e) => setRQuery(e.target.value)}
+              />
+            </div>
+            <select
+              value={rLevel}
+              onChange={(e) => setRLevel(e.target.value)}
+              className="text-xs font-semibold rounded-full px-3 py-1.5 border border-[var(--ack-border)] bg-[var(--ack-card)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <option value="all">All Levels</option>
+              {LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <select
+              value={rPlacement}
+              onChange={(e) => setRPlacement(e.target.value)}
+              className="text-xs font-semibold rounded-full px-3 py-1.5 border border-[var(--ack-border)] bg-[var(--ack-card)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <option value="all">All Placements</option>
+              {PLACEMENTS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+            <select
+              value={rYear}
+              onChange={(e) => setRYear(e.target.value)}
+              className="text-xs font-semibold rounded-full px-3 py-1.5 border border-[var(--ack-border)] bg-[var(--ack-card)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <option value="all">All Years</option>
+              {achievementYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={exportAllResultsCsv}
+              className="px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--ack-border)] bg-[var(--ack-card)] flex items-center gap-1.5"
+              style={{ color: ACK_MAROON }}
+            >
+              <Download size={13} /> CSV
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {filteredResults.map((a) => {
+              const st = studentMap.get(a.student_id);
+              return (
+                <Card key={a.id} className="p-3.5 flex items-start gap-3">
+                  <Avatar name={st ? displayName(st) : '?'} size={36} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <button
+                          onClick={() => st && openStudent?.(st.id)}
+                          className="text-sm font-bold truncate hover:underline text-left block"
+                          style={{ color: 'var(--ack-heading)' }}
+                        >
+                          {st ? displayName(st) : 'Unknown Student'}
+                        </button>
+                        <p className="text-xs font-medium text-[var(--ack-text)] truncate">{a.title}</p>
+                      </div>
+                      {!achievementsReadOnly && (
+                        <div className="flex gap-1 shrink-0">
+                          {onUpdateAchievement && (
+                            <button
+                              onClick={() => setEditingAchievement(a)}
+                              className="p-1.5 rounded-lg hover:bg-[var(--ack-surface-2)]"
+                              title="Edit achievement"
+                            >
+                              <Edit2 size={13} color={ROYAL} />
+                            </button>
+                          )}
+                          {onDeleteAchievement && (
+                            <button
+                              onClick={() => setDeletingAchievement(a)}
+                              className="p-1.5 rounded-lg hover:bg-[var(--ack-surface-2)]"
+                              title="Delete achievement"
+                            >
+                              <Trash2 size={13} color={DANGER} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                      <LevelBadge level={a.level} />
+                      {a.placement && (
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style={{
+                            background: PLACEMENT_STYLE[a.placement]?.bg || 'var(--ack-surface-2)',
+                            color: PLACEMENT_STYLE[a.placement]?.fg || 'var(--ack-muted)',
+                          }}
+                        >
+                          {a.placement}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-[var(--ack-muted)]">{a.date}</span>
+                    </div>
+                    {a.notes && <p className="text-[11px] text-[var(--ack-muted)] mt-1">{a.notes}</p>}
+                  </div>
+                </Card>
+              );
+            })}
+            {filteredResults.length === 0 && (
+              <p className="text-sm text-[var(--ack-muted)] py-10 text-center">No achievements match your current filters.</p>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* TAB 3: HALL OF FAME */}
+      {subTab === 'hof' && (
+        <>
+          <div className="flex gap-2 mb-4 flex-wrap">
+            <select
+              value={hofYear}
+              onChange={(e) => setHofYear(e.target.value)}
+              className="text-xs font-semibold rounded-full px-3 py-1.5 border border-[var(--ack-border)] bg-[var(--ack-card)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <option value="all">All Time</option>
+              {achievementYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+            <select
+              value={hofLevel}
+              onChange={(e) => setHofLevel(e.target.value)}
+              className="text-xs font-semibold rounded-full px-3 py-1.5 border border-[var(--ack-border)] bg-[var(--ack-card)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <option value="all">All Levels</option>
+              {LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <Card className="p-4 mb-4">
+            <h2 className="text-sm font-bold mb-1 flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
+              <Trophy size={15} color={GOLD} /> Top Medalists Leaderboard
+            </h2>
+            <p className="text-[11px] text-[var(--ack-muted)] mb-3">Ranked by Gold → Silver → Bronze</p>
+            {leaderboard.length === 0 ? (
+              <p className="text-xs text-[var(--ack-muted)] text-center py-6">No medal records for this filter yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {leaderboard.map((row, idx) => {
+                  const st = row.student as { id: string; belt?: string; left_at?: string | null };
+                  const podiumBg = idx === 0 ? '#D4AF371F' : idx === 1 ? '#9CA3AF20' : idx === 2 ? '#CD7F321E' : 'var(--ack-surface-2)';
+                  const rankColor = idx === 0 ? '#9A6F04' : idx === 1 ? '#4B5563' : idx === 2 ? '#9A4E1C' : 'var(--ack-muted)';
+                  return (
+                    <button
+                      key={st.id}
+                      onClick={() => openStudent?.(st.id)}
+                      className="w-full flex items-center gap-2.5 p-2.5 rounded-xl text-left transition hover:opacity-90"
+                      style={{ background: podiumBg }}
+                    >
+                      <span className="w-7 text-xs font-extrabold text-center tabular-nums shrink-0" style={{ color: rankColor }}>
+                        #{idx + 1}
+                      </span>
+                      <Avatar name={displayName(st)} size={32} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+                          {displayName(st)}
+                          {st.left_at && <span className="ml-1.5 text-[9px] font-bold uppercase text-[var(--ack-muted)]">former</span>}
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          {st.belt && <BeltBadge belt={st.belt} small />}
+                          <span className="text-[10px] text-[var(--ack-muted)]">{row.total} total medals</span>
+                        </div>
+                      </div>
+                      <MedalPills gold={row.medals.Gold} silver={row.medals.Silver} bronze={row.medals.Bronze} compact />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-4">
+            <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--ack-heading)' }}>
+              Medals by Competition Level
+            </h2>
+            <TrendBarChart data={medalsByLevel} color={ACK_MAROON} suffix="" maxValue={maxLevelMedals} barMinWidth={56} />
+          </Card>
+        </>
+      )}
+
+      {showAddTournament && (
         <TournamentFormModal
           series={tournamentSeries}
           onCreateSeries={onCreateSeries}
-          onClose={() => setShowAdd(false)}
+          onClose={() => setShowAddTournament(false)}
           onSave={async (t) => {
             const created = await onAddTournament(t);
             if (created?.id) openTournament(created.id);
+          }}
+        />
+      )}
+
+      {showLogAchievement && (
+        <AddAchievementModal
+          students={students}
+          tournaments={tournaments}
+          onClose={() => setShowLogAchievement(false)}
+          onSave={async (data) => {
+            await onAddAchievement(data);
+            setShowLogAchievement(false);
+            showToast('Achievement logged!');
+          }}
+        />
+      )}
+
+      {editingAchievement && (
+        <AddAchievementModal
+          students={students}
+          tournaments={tournaments}
+          existing={editingAchievement}
+          onClose={() => setEditingAchievement(null)}
+          onSave={async (data) => {
+            await onUpdateAchievement(data);
+            setEditingAchievement(null);
+            showToast('Achievement updated!');
+          }}
+        />
+      )}
+
+      {deletingAchievement && (
+        <ConfirmDialog
+          title="Delete achievement?"
+          message={`Remove "${deletingAchievement.title}"? This cannot be undone.`}
+          confirmLabel="Delete"
+          onCancel={() => setDeletingAchievement(null)}
+          onConfirm={async () => {
+            try {
+              await onDeleteAchievement(deletingAchievement.id);
+              showToast('Achievement deleted');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not delete achievement.', 'error');
+            } finally {
+              setDeletingAchievement(null);
+            }
           }}
         />
       )}
