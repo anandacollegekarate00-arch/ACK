@@ -352,6 +352,15 @@ export function App({ supabaseClient }) {
         openTournament={openTournament}
         onUpdateTournament={tournamentsReadOnly ? undefined : data.updateTournament}
         onDeleteTournament={tournamentsReadOnly ? undefined : data.deleteTournament}
+        onUpdateSeries={tournamentsReadOnly ? undefined : data.updateSeries}
+        onDeleteSeries={
+          tournamentsReadOnly
+            ? undefined
+            : async (id) => {
+                await data.deleteSeries(id);
+                goBack();
+              }
+        }
       />
     ) : (
       <p className="p-6 text-sm text-gray-400">Series not found.</p>
@@ -416,6 +425,8 @@ export function App({ supabaseClient }) {
         onUpdateTournament={tournamentsReadOnly ? undefined : data.updateTournament}
         onDeleteTournament={tournamentsReadOnly ? undefined : data.deleteTournament}
         onCreateSeries={tournamentsReadOnly ? undefined : data.addSeries}
+        onUpdateSeries={tournamentsReadOnly ? undefined : data.updateSeries}
+        onDeleteSeries={tournamentsReadOnly ? undefined : data.deleteSeries}
         onAddAchievement={achievementsReadOnly ? undefined : data.addAchievement}
         onUpdateAchievement={achievementsReadOnly ? undefined : data.updateAchievement}
         onDeleteAchievement={achievementsReadOnly ? undefined : data.deleteAchievement}

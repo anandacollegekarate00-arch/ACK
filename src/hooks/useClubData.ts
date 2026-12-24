@@ -368,9 +368,54 @@ export function useClubData(supabaseClient, enabled, userId) {
   const addSeries = React.useCallback(
     async (s) => {
       const { data, error } = await supabaseClient.from('tournament_series').insert(s).select().single();
-      if (error) throw error;
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied creating series. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
       await refetch('tournament_series');
       return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const updateSeries = React.useCallback(
+    async (s) => {
+      const { id, ...rest } = s;
+      const { data, error } = await supabaseClient.from('tournament_series').update(rest).eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied updating series. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error(
+          'Could not update series. You may not have database permission — if you are an admin, apply migration 0023 in Supabase SQL Editor.'
+        );
+      }
+      await refetch('tournament_series');
+      return data[0];
+    },
+    [refetch, supabaseClient]
+  );
+
+  const deleteSeries = React.useCallback(
+    async (id) => {
+      const { data, error } = await supabaseClient.from('tournament_series').delete().eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied deleting series. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error(
+          'Could not delete series. You may not have database permission — if you are an admin, apply migration 0023 in Supabase SQL Editor.'
+        );
+      }
+      await Promise.all([refetch('tournament_series'), refetch('tournaments')]);
     },
     [refetch, supabaseClient]
   );
@@ -850,6 +895,8 @@ export function useClubData(supabaseClient, enabled, userId) {
     updateTournament,
     deleteTournament,
     addSeries,
+    updateSeries,
+    deleteSeries,
     addEvent,
     deleteEvent,
     registerForEvent,

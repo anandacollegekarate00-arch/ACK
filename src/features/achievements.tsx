@@ -1379,6 +1379,54 @@ export function TournamentDetailPage({
   );
 }
 
+export function SeriesFormModal({ existing = undefined, onClose, onSave }) {
+  const [name, setName] = React.useState(existing?.name || '');
+  const [level, setLevel] = React.useState(existing?.level || 'School');
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  async function submit() {
+    setError('');
+    if (!name.trim()) {
+      setError('Give the series a name (e.g. "Senior School Championship").');
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave({ ...(existing ? { id: existing.id } : {}), name: name.trim(), level });
+      onClose();
+    } catch (e) {
+      setError(errMsg(e, 'Could not save series.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title={existing ? 'Edit Tournament Series' : 'New Tournament Series'} onClose={onClose}>
+      <p className="text-xs text-[var(--ack-muted)] mb-3">
+        Group recurring tournaments (e.g. &ldquo;All-Island Championship&rdquo;) to track year-over-year medals and participation.
+      </p>
+      <Field label="Series name">
+        <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Senior School Championship" />
+      </Field>
+      <Field label="Default level">
+        <select className={inputCls} value={level} onChange={(e) => setLevel(e.target.value)}>
+          {LEVELS.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ROYAL }}>
+        {saving ? 'Saving…' : existing ? 'Save Changes' : 'Create Series'}
+      </PrimaryButton>
+    </Modal>
+  );
+}
+
 export function SeriesDetailPage({
   series,
   tournaments,
@@ -1389,10 +1437,14 @@ export function SeriesDetailPage({
   openTournament,
   onUpdateTournament,
   onDeleteTournament,
+  onUpdateSeries = undefined,
+  onDeleteSeries = undefined,
 }) {
   const { showToast, ToastComponent } = useToast();
   const [editingTournament, setEditingTournament] = React.useState(null);
   const [deletingTournament, setDeletingTournament] = React.useState(null);
+  const [editingSeries, setEditingSeries] = React.useState(false);
+  const [deletingSeries, setDeletingSeries] = React.useState(false);
 
   const rows = React.useMemo(
     () => seriesYearlyStats(series.id, tournaments, events, registrations, achievements),
@@ -1421,15 +1473,46 @@ export function SeriesDetailPage({
   return (
     <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6">
       {ToastComponent}
-      <h1
-        className="text-xl font-extrabold mb-1 flex items-center gap-2"
-        style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
-      >
-        <Medal size={20} color={GOLD} /> {series.name}
-      </h1>
-      <p className="text-xs text-[var(--ack-muted)] mb-4">
-        {rows.length} edition{rows.length === 1 ? '' : 's'} tracked · Year-over-year performance
-      </p>
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="min-w-0">
+          <h1
+            className="text-xl font-extrabold mb-1 flex items-center gap-2"
+            style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
+          >
+            <Medal size={20} color={GOLD} /> <span className="truncate">{series.name}</span>
+          </h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            {series.level && <LevelBadge level={series.level} />}
+            <p className="text-xs text-[var(--ack-muted)]">
+              {rows.length} edition{rows.length === 1 ? '' : 's'} tracked · Year-over-year performance
+            </p>
+          </div>
+        </div>
+        {!readOnly && (onUpdateSeries || onDeleteSeries) && (
+          <div className="flex gap-1.5 shrink-0">
+            {onUpdateSeries && (
+              <button
+                type="button"
+                onClick={() => setEditingSeries(true)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--ack-border)] bg-[var(--ack-card)] hover:bg-[var(--ack-surface-2)]"
+                title="Rename / edit series"
+              >
+                <Edit2 size={14} color={ROYAL} />
+              </button>
+            )}
+            {onDeleteSeries && (
+              <button
+                type="button"
+                onClick={() => setDeletingSeries(true)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--ack-border)] bg-[var(--ack-card)] hover:bg-[var(--ack-surface-2)]"
+                title="Delete series"
+              >
+                <Trash2 size={14} color={DANGER} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         <StatCard icon={Trophy} label="Total Gold" value={totalGold} tint={GOLD} />
@@ -1533,6 +1616,36 @@ export function SeriesDetailPage({
           }}
         />
       )}
+
+      {editingSeries && (
+        <SeriesFormModal
+          existing={series}
+          onClose={() => setEditingSeries(false)}
+          onSave={async (s) => {
+            await onUpdateSeries(s);
+            showToast('Series updated!');
+          }}
+        />
+      )}
+
+      {deletingSeries && (
+        <ConfirmDialog
+          title="Delete this series?"
+          message={`Remove "${series.name}"? Tournaments in this series will be kept as standalone tournaments (no results are deleted).`}
+          confirmLabel="Delete Series"
+          onCancel={() => setDeletingSeries(false)}
+          onConfirm={async () => {
+            try {
+              await onDeleteSeries(series.id);
+              showToast('Series deleted');
+            } catch (e) {
+              showToast(errMsg(e, 'Could not delete series.'), 'error');
+            } finally {
+              setDeletingSeries(false);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1548,6 +1661,8 @@ export function AchievementsView({
   onUpdateTournament,
   onDeleteTournament,
   onCreateSeries,
+  onUpdateSeries = undefined,
+  onDeleteSeries = undefined,
   onAddAchievement,
   onUpdateAchievement,
   onDeleteAchievement,
@@ -1564,6 +1679,9 @@ export function AchievementsView({
   const [showAddTournament, setShowAddTournament] = React.useState(false);
   const [editingTournament, setEditingTournament] = React.useState(null);
   const [deletingTournament, setDeletingTournament] = React.useState(null);
+  const [showAddSeries, setShowAddSeries] = React.useState(false);
+  const [editingSeries, setEditingSeries] = React.useState(null);
+  const [deletingSeries, setDeletingSeries] = React.useState(null);
   const [showLogAchievement, setShowLogAchievement] = React.useState(false);
   const [editingAchievement, setEditingAchievement] = React.useState(null);
   const [deletingAchievement, setDeletingAchievement] = React.useState(null);
@@ -1662,7 +1780,7 @@ export function AchievementsView({
         });
         return { series: s, count: editions.length, gold, silver, bronze };
       })
-      .filter((x) => x.count > 0);
+      .sort((a, b) => (a.series.name || '').localeCompare(b.series.name || ''));
   }, [tournamentSeries, tournaments, byTournament]);
 
   const filteredResults = React.useMemo(() => {
@@ -1764,28 +1882,82 @@ export function AchievementsView({
       {/* TAB 1: TOURNAMENTS */}
       {subTab === 'tournaments' && (
         <>
-          {seriesWithStats.length > 0 && (
+          {(seriesWithStats.length > 0 || (!readOnly && onCreateSeries)) && (
             <div className="mb-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide mb-2" style={{ color: 'var(--ack-muted)' }}>
-                Recurring Series
-              </p>
-              <div className="flex gap-2.5 overflow-x-auto pb-1">
-                {seriesWithStats.map(({ series, count, gold, silver, bronze }) => (
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--ack-muted)' }}>
+                  Recurring Series
+                </p>
+                {!readOnly && onCreateSeries && (
                   <button
-                    key={series.id}
-                    onClick={() => openSeries(series.id)}
-                    className="shrink-0 px-3.5 py-2.5 rounded-xl text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
+                    type="button"
+                    onClick={() => setShowAddSeries(true)}
+                    className="text-xs font-semibold flex items-center gap-1"
+                    style={{ color: ROYAL }}
                   >
-                    <p className="text-xs font-bold" style={{ color: ROYAL }}>
-                      {series.name}
-                    </p>
-                    <p className="text-[10px] text-[var(--ack-muted)] mb-1.5">
-                      {count} edition{count === 1 ? '' : 's'} · view trends
-                    </p>
-                    <MedalPills gold={gold} silver={silver} bronze={bronze} compact />
+                    <Plus size={13} /> New Series
                   </button>
-                ))}
+                )}
               </div>
+              {seriesWithStats.length > 0 ? (
+                <div className="flex gap-2.5 overflow-x-auto pb-1">
+                  {seriesWithStats.map(({ series, count, gold, silver, bronze }) => (
+                    <div
+                      key={series.id}
+                      className="shrink-0 px-3.5 py-2.5 rounded-xl text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition min-w-[180px]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button onClick={() => openSeries(series.id)} className="text-left flex-1 min-w-0">
+                          <p className="text-xs font-bold truncate" style={{ color: ROYAL }}>
+                            {series.name}
+                          </p>
+                          <p className="text-[10px] text-[var(--ack-muted)] mb-1.5">
+                            {count} edition{count === 1 ? '' : 's'}
+                            {count > 0 ? ' · view trends' : ''}
+                          </p>
+                        </button>
+                        {!readOnly && (onUpdateSeries || onDeleteSeries) && (
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            {onUpdateSeries && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingSeries(series);
+                                }}
+                                className="p-1 rounded hover:bg-[var(--ack-surface-2)] transition"
+                                title="Rename / edit series"
+                              >
+                                <Edit2 size={12} color={ROYAL} />
+                              </button>
+                            )}
+                            {onDeleteSeries && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeletingSeries(series);
+                                }}
+                                className="p-1 rounded hover:bg-[var(--ack-surface-2)] transition"
+                                title="Delete series"
+                              >
+                                <Trash2 size={12} color={DANGER} />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <button onClick={() => openSeries(series.id)} className="text-left w-full">
+                        <MedalPills gold={gold} silver={silver} bronze={bronze} compact />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--ack-muted)] py-2">
+                  No tournament series yet — click &ldquo;+ New Series&rdquo; to group annual championships.
+                </p>
+              )}
             </div>
           )}
 
@@ -2164,6 +2336,46 @@ export function AchievementsView({
               showToast(errMsg(e, 'Could not delete tournament.'), 'error');
             } finally {
               setDeletingTournament(null);
+            }
+          }}
+        />
+      )}
+
+      {showAddSeries && (
+        <SeriesFormModal
+          onClose={() => setShowAddSeries(false)}
+          onSave={async (s) => {
+            await onCreateSeries(s);
+            showToast('Series created!');
+          }}
+        />
+      )}
+
+      {editingSeries && (
+        <SeriesFormModal
+          existing={editingSeries}
+          onClose={() => setEditingSeries(null)}
+          onSave={async (s) => {
+            await onUpdateSeries(s);
+            showToast('Series updated!');
+          }}
+        />
+      )}
+
+      {deletingSeries && (
+        <ConfirmDialog
+          title="Delete this series?"
+          message={`Remove "${deletingSeries.name}"? Tournaments in this series will be kept as standalone tournaments (no results are deleted).`}
+          confirmLabel="Delete Series"
+          onCancel={() => setDeletingSeries(null)}
+          onConfirm={async () => {
+            try {
+              await onDeleteSeries(deletingSeries.id);
+              showToast('Series deleted');
+            } catch (e) {
+              showToast(errMsg(e, 'Could not delete series.'), 'error');
+            } finally {
+              setDeletingSeries(null);
             }
           }}
         />
