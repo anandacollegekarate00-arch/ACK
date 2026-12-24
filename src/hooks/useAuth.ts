@@ -25,11 +25,7 @@ export function useAuth(supabaseClient) {
   // Called after OAuth sign-in where no profile was pre-created.
   const ensureProfile = React.useCallback(
     async (userId: string, userName?: string, userEmail?: string) => {
-      const { data: existing } = await supabaseClient
-        .from('profiles')
-        .select('id')
-        .eq('id', userId)
-        .single();
+      const { data: existing } = await supabaseClient.from('profiles').select('id').eq('id', userId).single();
 
       if (existing) return; // Already has a profile — nothing to do
 

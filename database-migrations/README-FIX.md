@@ -1,9 +1,11 @@
 # ⚠️ IMPORTANT: Run This SQL Fix
 
 ## Issue
+
 The error `column "action_type" of relation "linking_audit" does not exist` happens because the `linking_audit` table uses column name `action` but the functions are trying to use `action_type`.
 
 ## Solution
+
 Run the SQL file: `004-fix-linking-audit-column.sql`
 
 ## Steps to Fix:
@@ -38,10 +40,11 @@ Run the SQL file: `004-fix-linking-audit-column.sql`
 ## After Running the Fix:
 
 The admin panel will work correctly:
+
 - ✅ Link parents to students
 - ✅ Unlink parents from students
 - ✅ No more "action_type" errors
 
 ---
 
-**Status**: ⏳ This fix needs to be run in Supabase SQL Editor
+**Status**: ✅ Superseded by `supabase/migrations/0023_reconcile_roles_security_and_parent_changes.sql` (apply `0023` in Supabase SQL Editor to reconcile all `linking_audit` functions).

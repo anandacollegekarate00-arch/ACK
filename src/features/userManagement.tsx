@@ -4,13 +4,27 @@ import { Avatar, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '..
 import { useToast } from '../components/Toast';
 import { ROYAL, DANGER, WARNING } from '../lib/theme';
 
+import { Profile, UserPermissions } from '../types';
+
+type PermissionKey =
+  'can_mark_attendance' | 'can_manage_students' | 'can_add_achievements' | 'can_register_tournaments' | 'can_promote_belts';
+type PermissionsMap = Record<PermissionKey, boolean>;
+
+interface CreateStaffPayload {
+  email: string;
+  password: string;
+  name: string;
+  role: 'coach' | 'captain' | 'senior_player';
+  permissions?: PermissionsMap;
+}
+
 interface UserManagementPanelProps {
-  profiles: any[];
-  userPermissions: any[];
-  onCreate: (data: any) => Promise<void>;
+  profiles: Profile[];
+  userPermissions: UserPermissions[];
+  onCreate: (data: CreateStaffPayload) => Promise<void>;
   onResetPassword: (userId: string) => Promise<string>;
   onDeleteUser: (userId: string) => Promise<void>;
-  onUpdatePermissions: (userId: string, permissions: any) => Promise<void>;
+  onUpdatePermissions: (userId: string, permissions: PermissionsMap) => Promise<void>;
   onClose: () => void;
 }
 
@@ -37,9 +51,9 @@ export function UserManagementPanel({
   const [busy, setBusy] = React.useState(false);
   const { showToast, ToastComponent } = useToast();
 
-  const [confirmDeleteTarget, setConfirmDeleteTarget] = React.useState<any>(null);
-  const [confirmResetTarget, setConfirmResetTarget] = React.useState<any>(null);
-  const [editingPermissionsFor, setEditingPermissionsFor] = React.useState<any>(null);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = React.useState<Profile | null>(null);
+  const [confirmResetTarget, setConfirmResetTarget] = React.useState<Profile | null>(null);
+  const [editingPermissionsFor, setEditingPermissionsFor] = React.useState<Profile | null>(null);
 
   const staffUsers = profiles.filter((p) => ['coach', 'captain', 'senior_player'].includes(p.role));
 
@@ -73,8 +87,8 @@ export function UserManagementPanel({
         can_register_tournaments: false,
         can_promote_belts: false,
       });
-    } catch (e: any) {
-      setError(e.message || 'Could not create account.');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not create account.');
     } finally {
       setBusy(false);
     }
@@ -91,13 +105,7 @@ export function UserManagementPanel({
         </h3>
 
         <Field label="Email (Gmail)">
-          <input
-            type="email"
-            className={inputCls}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="user@gmail.com"
-          />
+          <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@gmail.com" />
         </Field>
 
         <Field label="Full Name">
@@ -113,11 +121,9 @@ export function UserManagementPanel({
             ].map((r) => (
               <button
                 key={r.value}
-                onClick={() => setRole(r.value as any)}
+                onClick={() => setRole(r.value as 'coach' | 'captain' | 'senior_player')}
                 className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
-                  role === r.value
-                    ? 'text-white'
-                    : 'bg-[var(--ack-surface-1)] text-[var(--ack-muted)]'
+                  role === r.value ? 'text-white' : 'bg-[var(--ack-surface-1)] text-[var(--ack-muted)]'
                 }`}
                 style={role === r.value ? { background: ROYAL } : {}}
               >
@@ -129,7 +135,9 @@ export function UserManagementPanel({
 
         {role === 'senior_player' && (
           <div className="mb-3 p-3 rounded-xl" style={{ background: 'var(--ack-surface-1)' }}>
-            <p className="text-xs font-bold mb-1" style={{ color: 'var(--ack-heading)' }}>Initial Permissions</p>
+            <p className="text-xs font-bold mb-1" style={{ color: 'var(--ack-heading)' }}>
+              Initial Permissions
+            </p>
             <p className="text-[11px] text-[var(--ack-muted)] mb-2">All off by default — enable what this senior player can do.</p>
             {[
               { key: 'can_mark_attendance', label: 'Mark Attendance' },
@@ -177,7 +185,8 @@ export function UserManagementPanel({
                     {user.name}
                   </p>
                   <p className="text-[11px] text-[var(--ack-muted)] truncate">
-                    {user.role === 'captain' ? 'Captain' : user.role === 'senior_player' ? 'Senior Player' : 'Coach'} • {user.email || 'No email'}
+                    {user.role === 'captain' ? 'Captain' : user.role === 'senior_player' ? 'Senior Player' : 'Coach'} •{' '}
+                    {user.email || 'No email'}
                   </p>
 
                   {/* Action buttons */}
@@ -230,8 +239,8 @@ export function UserManagementPanel({
             try {
               await onDeleteUser(confirmDeleteTarget.id);
               showToast('User deleted successfully');
-            } catch (e: any) {
-              showToast('Error: ' + (e.message || 'Could not delete user.'));
+            } catch (e: unknown) {
+              showToast('Error: ' + (e instanceof Error ? e.message : 'Could not delete user.'), 'error');
             } finally {
               setConfirmDeleteTarget(null);
             }
@@ -250,8 +259,8 @@ export function UserManagementPanel({
             try {
               const newPw = await onResetPassword(confirmResetTarget.id);
               showToast(`Password reset — new temporary password: ${newPw}`);
-            } catch (e: any) {
-              showToast('Error: ' + (e.message || 'Could not reset password.'));
+            } catch (e: unknown) {
+              showToast('Error: ' + (e instanceof Error ? e.message : 'Could not reset password.'), 'error');
             } finally {
               setConfirmResetTarget(null);
             }
@@ -278,20 +287,21 @@ function EditPermissionsModal({
   onSave,
   onClose,
 }: {
-  user: any;
-  userPermissions: any[];
-  onSave: (id: string, p: any) => Promise<void>;
+  user: Profile;
+  userPermissions: UserPermissions[];
+  onSave: (id: string, p: PermissionsMap) => Promise<void>;
   onClose: () => void;
 }) {
-  const existing = userPermissions.find((p) => p.user_id === user.id) || {};
-  const [perms, setPerms] = React.useState({
-    can_mark_attendance: existing.can_mark_attendance ?? false,
-    can_manage_students: existing.can_manage_students ?? false,
-    can_add_achievements: existing.can_add_achievements ?? false,
-    can_register_tournaments: existing.can_register_tournaments ?? false,
-    can_promote_belts: existing.can_promote_belts ?? false,
+  const existing = userPermissions.find((p) => p.user_id === user.id);
+  const [perms, setPerms] = React.useState<PermissionsMap>({
+    can_mark_attendance: existing?.can_mark_attendance ?? false,
+    can_manage_students: existing?.can_manage_students ?? false,
+    can_add_achievements: existing?.can_add_achievements ?? false,
+    can_register_tournaments: existing?.can_register_tournaments ?? false,
+    can_promote_belts: existing?.can_promote_belts ?? false,
   });
   const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState('');
 
   const PERM_LABELS = [
     { key: 'can_mark_attendance', label: 'Mark Attendance', desc: 'Can mark students present / late / absent' },
@@ -303,11 +313,12 @@ function EditPermissionsModal({
 
   async function save() {
     setSaving(true);
+    setError('');
     try {
       await onSave(user.id, perms);
       onClose();
-    } catch (_e) {
-      /* ignore */
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not save permissions.');
     } finally {
       setSaving(false);
     }
@@ -315,18 +326,14 @@ function EditPermissionsModal({
 
   return (
     <Modal title={`Permissions — ${user.name}`} onClose={onClose}>
-      <p className="text-xs text-[var(--ack-muted)] mb-4">
-        Control what this senior player can do. Disabled = view only.
-      </p>
+      <p className="text-xs text-[var(--ack-muted)] mb-4">Control what this senior player can do. Disabled = view only.</p>
       <div className="space-y-2 mb-5">
         {PERM_LABELS.map(({ key, label, desc }) => (
-          <div
-            key={key}
-            className="flex items-center justify-between gap-3 p-3 rounded-xl"
-            style={{ background: 'var(--ack-surface-2)' }}
-          >
+          <div key={key} className="flex items-center justify-between gap-3 p-3 rounded-xl" style={{ background: 'var(--ack-surface-2)' }}>
             <div className="min-w-0">
-              <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>{label}</p>
+              <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+                {label}
+              </p>
               <p className="text-[11px] text-[var(--ack-muted)]">{desc}</p>
             </div>
             <button
@@ -342,6 +349,11 @@ function EditPermissionsModal({
           </div>
         ))}
       </div>
+      {error && (
+        <p role="alert" className="text-xs text-red-600 mb-3">
+          {error}
+        </p>
+      )}
       <PrimaryButton onClick={save} disabled={saving} className="w-full">
         {saving ? 'Saving…' : 'Save Permissions'}
       </PrimaryButton>

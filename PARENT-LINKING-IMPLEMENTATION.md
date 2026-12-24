@@ -1,6 +1,7 @@
 # Parent-Student Linking System Implementation Guide
 
 ## Overview
+
 This implementation provides an **admin-controlled parent-student linking system** with secure codes, 24-hour expiration, audit trails, and comprehensive RLS policies. Parents can redeem codes to link their accounts to students, eliminating the need for admin approval workflows.
 
 ---
@@ -8,6 +9,7 @@ This implementation provides an **admin-controlled parent-student linking system
 ## 🔐 Security Features
 
 ### Code Generation
+
 - **8-character alphanumeric codes** (format: `XXXX-XXXX`)
 - **Bcrypt hashing** - plain codes never stored in database
 - **24-hour expiration** - automatic cleanup
@@ -15,6 +17,7 @@ This implementation provides an **admin-controlled parent-student linking system
 - **Revocation** - admins can revoke codes before redemption
 
 ### Database Security
+
 - **Row Level Security (RLS)** enabled on all tables
 - **Server-side enforcement** - all operations via SECURITY DEFINER functions
 - **Audit trail** - complete history of all linking operations
@@ -27,43 +30,47 @@ This implementation provides an **admin-controlled parent-student linking system
 ### Tables Created
 
 #### `linking_codes`
+
 Stores admin-generated codes for parent-student linking.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `id` | UUID | Primary key |
-| `code_hash` | TEXT | Bcrypt hash of the code (never plain text) |
-| `student_id` | UUID | Reference to students table |
-| `created_by` | UUID | Admin who created the code |
-| `created_at` | TIMESTAMPTZ | Creation timestamp |
-| `expires_at` | TIMESTAMPTZ | Expiration timestamp (24 hours) |
-| `redeemed_at` | TIMESTAMPTZ | Redemption timestamp (NULL if unredeemed) |
-| `redeemed_by` | UUID | Parent who redeemed (NULL if unredeemed) |
-| `is_revoked` | BOOLEAN | Revocation status |
-| `revoked_at` | TIMESTAMPTZ | Revocation timestamp |
-| `revoked_by` | UUID | Admin who revoked |
+| Column        | Type        | Description                                |
+| ------------- | ----------- | ------------------------------------------ |
+| `id`          | UUID        | Primary key                                |
+| `code_hash`   | TEXT        | Bcrypt hash of the code (never plain text) |
+| `student_id`  | UUID        | Reference to students table                |
+| `created_by`  | UUID        | Admin who created the code                 |
+| `created_at`  | TIMESTAMPTZ | Creation timestamp                         |
+| `expires_at`  | TIMESTAMPTZ | Expiration timestamp (24 hours)            |
+| `redeemed_at` | TIMESTAMPTZ | Redemption timestamp (NULL if unredeemed)  |
+| `redeemed_by` | UUID        | Parent who redeemed (NULL if unredeemed)   |
+| `is_revoked`  | BOOLEAN     | Revocation status                          |
+| `revoked_at`  | TIMESTAMPTZ | Revocation timestamp                       |
+| `revoked_by`  | UUID        | Admin who revoked                          |
 
 **Indexes:**
+
 - `idx_linking_codes_student_id` - Student lookups
 - `idx_linking_codes_code_hash` - Fast hash verification
 - `idx_linking_codes_expires_at` - Expiration cleanup
 - `idx_linking_codes_active` - Active code queries (partial index)
 
 #### `linking_audit`
+
 Complete audit trail for all linking operations.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `id` | UUID | Primary key |
-| `action` | TEXT | Action type (enum) |
-| `parent_id` | UUID | Parent account involved |
-| `student_id` | UUID | Student involved |
-| `linking_code_id` | UUID | Code involved (if applicable) |
-| `performed_by` | UUID | User who performed action |
-| `performed_at` | TIMESTAMPTZ | Action timestamp |
-| `metadata` | JSONB | Additional context |
+| Column            | Type        | Description                   |
+| ----------------- | ----------- | ----------------------------- |
+| `id`              | UUID        | Primary key                   |
+| `action`          | TEXT        | Action type (enum)            |
+| `parent_id`       | UUID        | Parent account involved       |
+| `student_id`      | UUID        | Student involved              |
+| `linking_code_id` | UUID        | Code involved (if applicable) |
+| `performed_by`    | UUID        | User who performed action     |
+| `performed_at`    | TIMESTAMPTZ | Action timestamp              |
+| `metadata`        | JSONB       | Additional context            |
 
 **Action Types:**
+
 - `code_generated` - Admin generated a new code
 - `code_redeemed` - Parent redeemed a code
 - `code_revoked` - Admin revoked a code
@@ -73,6 +80,7 @@ Complete audit trail for all linking operations.
 - `redemption_failed` - Failed redemption attempt
 
 **Indexes:**
+
 - `idx_linking_audit_parent_id` - Parent history
 - `idx_linking_audit_student_id` - Student history
 - `idx_linking_audit_performed_at` - Chronological queries
@@ -85,75 +93,90 @@ Complete audit trail for all linking operations.
 ### Admin Functions
 
 #### `generate_linking_code(student_id UUID)`
+
 **Returns:** Plain code string (shown only once)
 
 Generates a secure 8-character linking code for a student.
 
 **Security:**
+
 - Only staff (coaches/captains) can call
 - Code is hashed before storage
 - Creates audit log entry
 
 **Example:**
+
 ```sql
 SELECT generate_linking_code('uuid-of-student');
 -- Returns: "A3F7-9K2M"
 ```
 
 #### `revoke_linking_code(code_id UUID)`
+
 **Returns:** BOOLEAN (success)
 
 Revokes an unused linking code.
 
 **Security:**
+
 - Only staff can call
 - Cannot revoke redeemed codes
 - Creates audit log entry
 
 **Example:**
+
 ```sql
 SELECT revoke_linking_code('uuid-of-code');
 ```
 
 #### `manual_link_parent_student(parent_id UUID, student_id UUID)`
+
 **Returns:** BOOLEAN (TRUE if new link created, FALSE if already linked)
 
 Manually links a parent to a student without a code.
 
 **Security:**
+
 - Only staff can call
 - Verifies parent and student exist
 - Creates audit log entry
 
 **Example:**
+
 ```sql
 SELECT manual_link_parent_student('parent-uuid', 'student-uuid');
 ```
 
 #### `remove_parent_student_link(parent_id UUID, student_id UUID)`
+
 **Returns:** BOOLEAN (success)
 
 Removes a parent-student link.
 
 **Security:**
+
 - Only staff can call
 - Creates audit log entry
 
 **Example:**
+
 ```sql
 SELECT remove_parent_student_link('parent-uuid', 'student-uuid');
 ```
 
 #### `get_active_linking_codes(student_id UUID)`
+
 **Returns:** TABLE (id, student_id, created_by_name, created_at, expires_at, is_expired)
 
 Lists all active codes for a student.
 
 **Security:**
+
 - Only staff can call
 - Shows unredeemed, non-revoked codes only
 
 **Example:**
+
 ```sql
 SELECT * FROM get_active_linking_codes('student-uuid');
 ```
@@ -161,17 +184,20 @@ SELECT * FROM get_active_linking_codes('student-uuid');
 ### Parent Functions
 
 #### `redeem_linking_code(code TEXT, parent_id UUID)`
+
 **Returns:** JSONB with redemption result
 
 Redeems a linking code to establish parent-student relationship.
 
 **Security:**
+
 - Parent can only redeem for themselves
 - Uses row locking to prevent race conditions
 - Verifies parent role
 - Creates audit log entry
 
 **Returns:**
+
 ```json
 {
   "success": true,
@@ -182,6 +208,7 @@ Redeems a linking code to establish parent-student relationship.
 ```
 
 **Example:**
+
 ```sql
 SELECT redeem_linking_code('A3F7-9K2M', 'parent-uuid');
 ```
@@ -189,11 +216,13 @@ SELECT redeem_linking_code('A3F7-9K2M', 'parent-uuid');
 ### Maintenance Functions
 
 #### `cleanup_expired_codes()`
+
 **Returns:** INTEGER (count of expired codes marked)
 
 Scheduled function to mark expired codes in audit trail.
 
 **Usage:**
+
 - Run via cron or pg_cron
 - Recommended: hourly or daily
 - System-level operation
@@ -205,9 +234,11 @@ Scheduled function to mark expired codes in audit trail.
 ### Admin Components
 
 #### `GenerateLinkingCodeModal`
+
 Modal for generating a new linking code.
 
 **Features:**
+
 - Shows student information
 - Generates 8-character code
 - Copy code button
@@ -216,6 +247,7 @@ Modal for generating a new linking code.
 - 24-hour expiration notice
 
 **Props:**
+
 ```typescript
 {
   student: Student;
@@ -225,9 +257,11 @@ Modal for generating a new linking code.
 ```
 
 #### `ManualLinkParentStudentModal`
+
 Modal for manually linking a parent to a student.
 
 **Features:**
+
 - Shows student information
 - Dropdown to select existing parent account
 - Filters out already-linked parents
@@ -235,6 +269,7 @@ Modal for manually linking a parent to a student.
 - Success confirmation
 
 **Props:**
+
 ```typescript
 {
   student: Student;
@@ -246,9 +281,11 @@ Modal for manually linking a parent to a student.
 ```
 
 #### `ViewActiveLinkingCodesModal`
+
 Modal for viewing and managing active codes for a student.
 
 **Features:**
+
 - Lists all unredeemed, non-revoked codes
 - Shows creation date, expiration, creator
 - Revoke button for each active code
@@ -256,6 +293,7 @@ Modal for viewing and managing active codes for a student.
 - Auto-refresh after revocation
 
 **Props:**
+
 ```typescript
 {
   student: Student;
@@ -268,9 +306,11 @@ Modal for viewing and managing active codes for a student.
 ### Parent Components
 
 #### `RedeemLinkingCodeModal`
+
 Modal for parents to redeem a linking code.
 
 **Features:**
+
 - Auto-formatting (XXXX-XXXX)
 - Clear instructions
 - Error handling
@@ -278,6 +318,7 @@ Modal for parents to redeem a linking code.
 - Help text for expired codes
 
 **Props:**
+
 ```typescript
 {
   parentId: string;
@@ -368,6 +409,7 @@ redeemLinkingCode(code: string, parentId: string): Promise<RedemptionResult>
 ### Component Integration
 
 #### Student Profile Page
+
 ```typescript
 <StudentProfilePage
   student={student}
@@ -382,6 +424,7 @@ redeemLinkingCode(code: string, parentId: string): Promise<RedemptionResult>
 ```
 
 #### Parent View
+
 ```typescript
 <ParentView
   profile={profile}
@@ -405,6 +448,7 @@ psql $DATABASE_URL
 ```
 
 **Expected output:**
+
 - Tables created: `linking_codes`, `linking_audit`
 - Indexes created: 8 total indexes
 - Functions created: 7 total functions
@@ -423,8 +467,8 @@ psql $DATABASE_URL
 \df redeem_linking_code
 
 -- Check RLS is enabled
-SELECT tablename, rowsecurity 
-FROM pg_tables 
+SELECT tablename, rowsecurity
+FROM pg_tables
 WHERE tablename IN ('linking_codes', 'linking_audit');
 ```
 
@@ -441,6 +485,7 @@ firebase deploy --only hosting
 ### 4. Test End-to-End
 
 #### Test Code Generation
+
 1. Log in as coach/captain
 2. Open any student profile
 3. Click "Generate Linking Code"
@@ -448,6 +493,7 @@ firebase deploy --only hosting
 5. Copy code
 
 #### Test Code Redemption
+
 1. Log in as parent
 2. Navigate to "My Children"
 3. Click "Link New Child"
@@ -456,6 +502,7 @@ firebase deploy --only hosting
 6. Verify child now appears in parent view
 
 #### Test Manual Link
+
 1. Log in as coach/captain
 2. Open student profile
 3. Click "Manual Link"
@@ -463,6 +510,7 @@ firebase deploy --only hosting
 5. Verify success
 
 #### Test Revocation
+
 1. Generate a code
 2. Click "View Active Codes"
 3. Click "Revoke" on the code
@@ -473,6 +521,7 @@ firebase deploy --only hosting
 ## 🎯 Testing Checklist
 
 ### Security Tests
+
 - [ ] Non-staff cannot generate codes
 - [ ] Non-staff cannot revoke codes
 - [ ] Non-staff cannot manually link
@@ -483,6 +532,7 @@ firebase deploy --only hosting
 - [ ] Redeemed codes cannot be used again
 
 ### Functionality Tests
+
 - [ ] Code generation creates audit entry
 - [ ] Code redemption creates link
 - [ ] Manual link creates audit entry
@@ -493,6 +543,7 @@ firebase deploy --only hosting
 - [ ] Admin buttons appear in student profile
 
 ### UI Tests
+
 - [ ] Code modal shows formatted code
 - [ ] Copy buttons work
 - [ ] Manual link filters linked parents
@@ -502,6 +553,7 @@ firebase deploy --only hosting
 - [ ] Success messages appear
 
 ### Edge Cases
+
 - [ ] Code with wrong format rejected
 - [ ] Expired code rejected with clear message
 - [ ] Already redeemed code handled gracefully
@@ -521,6 +573,7 @@ firebase deploy --only hosting
 **Cause:** User doesn't have staff role
 
 **Solution:**
+
 ```sql
 -- Check user's role
 SELECT role FROM profiles WHERE id = auth.uid();
@@ -534,21 +587,23 @@ UPDATE profiles SET role = 'coach' WHERE id = 'user-uuid';
 **Symptom:** "Invalid or expired linking code"
 
 **Possible Causes:**
+
 1. Code entered incorrectly
 2. Code expired (> 24 hours)
 3. Code already redeemed
 4. Code revoked
 
 **Debug:**
+
 ```sql
 -- Check code status (admin only)
-SELECT 
+SELECT
   created_at,
   expires_at,
   redeemed_at,
   is_revoked,
   expires_at < NOW() as is_expired
-FROM linking_codes 
+FROM linking_codes
 WHERE code_hash = extensions.crypt('XXXX-XXXX', code_hash);
 ```
 
@@ -557,14 +612,16 @@ WHERE code_hash = extensions.crypt('XXXX-XXXX', code_hash);
 **Symptom:** Child doesn't appear in parent's "My Children" list
 
 **Possible Causes:**
+
 1. Link not created in database
 2. RLS policy blocking access
 
 **Debug:**
+
 ```sql
 -- Check if link exists
-SELECT * FROM parent_students 
-WHERE parent_id = 'parent-uuid' 
+SELECT * FROM parent_students
+WHERE parent_id = 'parent-uuid'
   AND student_id = 'student-uuid';
 
 -- Test RLS policy
@@ -578,9 +635,10 @@ SELECT * FROM parent_students;
 **Symptom:** Actions not appearing in audit log
 
 **Solution:**
+
 ```sql
 -- Check audit entries
-SELECT 
+SELECT
   action,
   performed_at,
   metadata
@@ -597,9 +655,10 @@ LIMIT 10;
 ### Key Metrics to Track
 
 #### Code Generation
+
 ```sql
 -- Codes generated per week
-SELECT 
+SELECT
   DATE_TRUNC('week', created_at) as week,
   COUNT(*) as codes_generated
 FROM linking_codes
@@ -608,28 +667,31 @@ ORDER BY week DESC;
 ```
 
 #### Redemption Rate
+
 ```sql
 -- Percentage of codes redeemed before expiration
-SELECT 
-  COUNT(CASE WHEN redeemed_at IS NOT NULL THEN 1 END)::float / 
+SELECT
+  COUNT(CASE WHEN redeemed_at IS NOT NULL THEN 1 END)::float /
     COUNT(*)::float * 100 as redemption_rate
 FROM linking_codes
 WHERE created_at > NOW() - INTERVAL '30 days';
 ```
 
 #### Average Time to Redemption
+
 ```sql
 -- Average time between generation and redemption
-SELECT 
+SELECT
   AVG(redeemed_at - created_at) as avg_redemption_time
 FROM linking_codes
 WHERE redeemed_at IS NOT NULL;
 ```
 
 #### Failed Redemptions
+
 ```sql
 -- Count of failed redemption attempts
-SELECT 
+SELECT
   COUNT(*) as failed_attempts
 FROM linking_audit
 WHERE action = 'redemption_failed'
@@ -637,9 +699,10 @@ WHERE action = 'redemption_failed'
 ```
 
 #### Active Parent Accounts
+
 ```sql
 -- Parents with linked children
-SELECT 
+SELECT
   COUNT(DISTINCT parent_id) as active_parents
 FROM parent_students;
 ```
@@ -671,7 +734,7 @@ SELECT cron.schedule(
 SELECT cleanup_expired_codes();
 
 -- View cleanup results
-SELECT 
+SELECT
   COUNT(*) as expired_codes_marked
 FROM linking_audit
 WHERE action = 'code_expired'
@@ -698,17 +761,20 @@ WHERE performed_at < NOW() - INTERVAL '1 year';
 ### For Coaches/Captains
 
 **When to use Linking Codes:**
+
 - Standard process for all parent-student linking
 - Parent is remote (not physically present)
 - Gives parents control over their account
 - Provides audit trail
 
 **When to use Manual Link:**
+
 - Parent is physically present with coach
 - Urgent situation requiring immediate access
 - Parent having technical difficulties with code redemption
 
 **Best Practices:**
+
 1. Generate codes only when parent requests
 2. Share via WhatsApp/SMS immediately
 3. Never share codes publicly
@@ -718,6 +784,7 @@ WHERE performed_at < NOW() - INTERVAL '1 year';
 ### For Parents
 
 **How to Link Your Child:**
+
 1. Coach will send you an 8-character code (e.g., A3F7-9K2M)
 2. Log in to ACK Web parent portal
 3. Tap "My Children"
@@ -726,6 +793,7 @@ WHERE performed_at < NOW() - INTERVAL '1 year';
 6. Code works for 24 hours only
 
 **Troubleshooting:**
+
 - **"Invalid code"**: Double-check the code you entered
 - **"Expired code"**: Code is older than 24 hours, ask coach for new code
 - **"Already linked"**: This child is already in your account
@@ -738,23 +806,27 @@ WHERE performed_at < NOW() - INTERVAL '1 year';
 ### What Was Built
 
 ✅ **Database Layer**
+
 - Two new tables (`linking_codes`, `linking_audit`)
 - 7 secure RPC functions with RLS
 - Complete audit trail system
 - Automatic expiration handling
 
 ✅ **API Layer**
+
 - 6 new TypeScript functions in `useClubData.ts`
 - Type-safe interfaces
 - Error handling
 
 ✅ **UI Layer**
+
 - 4 new modal components
 - Admin controls in student profile
 - Parent redemption interface
 - Toast notifications
 
 ✅ **Security**
+
 - Bcrypt password hashing for codes
 - Row-level security policies
 - Server-side permission enforcement
@@ -766,6 +838,7 @@ WHERE performed_at < NOW() - INTERVAL '1 year';
 The old system (`CreateParentLoginModal` with WhatsApp-based accounts) **continues to work**. This new linking code system is an **addition**, not a replacement.
 
 **Both workflows are available:**
+
 1. **Legacy:** "Create Parent Login" (WhatsApp number + password)
 2. **New:** "Generate Linking Code" (secure code redemption)
 
@@ -789,19 +862,21 @@ Coaches can choose which method to use based on the situation.
 ### Code Examples for Enhancements
 
 #### Email Integration
+
 ```typescript
 async function generateAndEmailCode(studentId: string, parentEmail: string) {
   const code = await generateLinkingCode(studentId);
-  
+
   await sendEmail({
     to: parentEmail,
     subject: 'Your Child Linking Code',
-    body: `Your linking code: ${code}\nExpires in 24 hours.`
+    body: `Your linking code: ${code}\nExpires in 24 hours.`,
   });
 }
 ```
 
 #### QR Code Generation
+
 ```typescript
 import QRCode from 'qrcode';
 
@@ -816,6 +891,7 @@ async function generateQRCode(code: string) {
 ## 📞 Support
 
 For issues or questions:
+
 1. Check troubleshooting section above
 2. Review audit logs for specific cases
 3. Test with sample data in development

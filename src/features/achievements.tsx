@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Users, Calendar, Trophy, Plus, X, Edit3, Edit2, Trash2, Award, Medal, TrendingUp, PieChartIcon } from '../icons';
 import { DonutChart, TrendBarChart } from '../components/charts';
 import { Avatar, LevelBadge, Card, StatCard, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
@@ -19,7 +19,7 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
 
   async function submit() {
     if (!studentId || !title) return;
-    const data: any = {
+    const data: Record<string, unknown> = {
       student_id: studentId,
       title,
       level,
@@ -33,7 +33,7 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
   }
 
   return (
-    <Modal title={existing ? "Edit Achievement" : "Add Achievement"} onClose={onClose} wide>
+    <Modal title={existing ? 'Edit Achievement' : 'Add Achievement'} onClose={onClose} wide>
       <Field label="Student">
         {lockedStudent ? (
           <div className={`${inputCls} flex items-center text-[var(--ack-muted)]`}>
@@ -423,6 +423,8 @@ export function EventRosterCard({
   registrations,
   achievements,
   tournament,
+  readOnly = false,
+  achievementsReadOnly = false,
   onRegister,
   onUnregister,
   onSaveResult,
@@ -463,13 +465,15 @@ export function EventRosterCard({
           </p>
           {event.dates && event.dates.length > 0 && <p className="text-[11px] text-[var(--ack-muted)] mt-0.5">{event.dates.join(' · ')}</p>}
         </div>
-        <button
-          onClick={() => setConfirmDeleteEvent(true)}
-          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: `${DANGER}14` }}
-        >
-          <Trash2 size={13} color={DANGER} />
-        </button>
+        {!readOnly && onDeleteEvent && (
+          <button
+            onClick={() => setConfirmDeleteEvent(true)}
+            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+            style={{ background: `${DANGER}14` }}
+          >
+            <Trash2 size={13} color={DANGER} />
+          </button>
+        )}
       </div>
 
       <div className="space-y-2 mb-3">
@@ -491,20 +495,24 @@ export function EventRosterCard({
                   </span>
                 )}
               </button>
-              <button
-                onClick={() => setResultStudent(student)}
-                className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg shrink-0"
-                style={{ background: result ? `${GOLD}1A` : ROYAL, color: result ? GOLD : '#fff' }}
-              >
-                {result ? 'Edit Result' : 'Add Result'}
-              </button>
-              <button
-                onClick={() => onUnregister(registration.id)}
-                className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-                title="Remove from roster"
-              >
-                <X size={12} color="#9CA3AF" />
-              </button>
+              {!achievementsReadOnly && onSaveResult && (
+                <button
+                  onClick={() => setResultStudent(student)}
+                  className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg shrink-0"
+                  style={{ background: result ? `${GOLD}1A` : ROYAL, color: result ? GOLD : '#fff' }}
+                >
+                  {result ? 'Edit Result' : 'Add Result'}
+                </button>
+              )}
+              {!readOnly && onUnregister && (
+                <button
+                  onClick={() => onUnregister(registration.id)}
+                  className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                  title="Remove from roster"
+                >
+                  <X size={12} color="#9CA3AF" />
+                </button>
+              )}
             </div>
           );
         })}
@@ -513,7 +521,7 @@ export function EventRosterCard({
         )}
       </div>
 
-      {!full && (
+      {!readOnly && onRegister && !full && (
         <div className="flex gap-2">
           <select className={`${inputCls} flex-1`} value={addingStudentId} onChange={(e) => setAddingStudentId(e.target.value)}>
             <option value="">Select a student…</option>
@@ -573,6 +581,8 @@ export function TournamentDetailPage({
   events,
   registrations,
   achievements,
+  readOnly = false,
+  achievementsReadOnly = false,
   onAddEvent,
   onDeleteEvent,
   onRegister,
@@ -619,22 +629,28 @@ export function TournamentDetailPage({
               {tournament.location && <span className="text-[11px] text-[var(--ack-muted)]">· {tournament.location}</span>}
             </div>
           </div>
-          <div className="flex gap-1.5 shrink-0">
-            <button
-              onClick={() => setShowEdit(true)}
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ background: `${ROYAL}14` }}
-            >
-              <Edit3 size={14} color={ROYAL} />
-            </button>
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ background: `${DANGER}14` }}
-            >
-              <Trash2 size={14} color={DANGER} />
-            </button>
-          </div>
+          {!readOnly && (
+            <div className="flex gap-1.5 shrink-0">
+              {onSaveTournament && (
+                <button
+                  onClick={() => setShowEdit(true)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center"
+                  style={{ background: `${ROYAL}14` }}
+                >
+                  <Edit3 size={14} color={ROYAL} />
+                </button>
+              )}
+              {onDeleteTournament && (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center"
+                  style={{ background: `${DANGER}14` }}
+                >
+                  <Trash2 size={14} color={DANGER} />
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </Card>
 
@@ -709,9 +725,11 @@ export function TournamentDetailPage({
         <p className="font-bold text-sm" style={{ color: 'var(--ack-heading)' }}>
           Events & Roster
         </p>
-        <button onClick={() => setShowAddEvent(true)} className="text-xs font-semibold flex items-center gap-1" style={{ color: ROYAL }}>
-          <Plus size={13} /> Add Event
-        </button>
+        {!readOnly && onAddEvent && (
+          <button onClick={() => setShowAddEvent(true)} className="text-xs font-semibold flex items-center gap-1" style={{ color: ROYAL }}>
+            <Plus size={13} /> Add Event
+          </button>
+        )}
       </div>
       {myEvents.map((event) => (
         <EventRosterCard
@@ -721,6 +739,8 @@ export function TournamentDetailPage({
           registrations={registrations}
           achievements={achievements}
           tournament={tournament}
+          readOnly={readOnly}
+          achievementsReadOnly={achievementsReadOnly}
           onRegister={onRegister}
           onUnregister={onUnregister}
           onSaveResult={onSaveResult}
@@ -765,10 +785,20 @@ export function TournamentDetailPage({
   );
 }
 
-export function SeriesDetailPage({ series, tournaments, events, registrations, achievements, openTournament, onUpdateTournament, onDeleteTournament }) {
+export function SeriesDetailPage({
+  series,
+  tournaments,
+  events,
+  registrations,
+  achievements,
+  readOnly = false,
+  openTournament,
+  onUpdateTournament,
+  onDeleteTournament,
+}) {
   const [editingTournament, setEditingTournament] = React.useState(null);
   const [deletingTournament, setDeletingTournament] = React.useState(null);
-  
+
   const rows = React.useMemo(
     () => seriesYearlyStats(series.id, tournaments, events, registrations, achievements),
     [series.id, tournaments, events, registrations, achievements]
@@ -834,14 +864,8 @@ export function SeriesDetailPage({ series, tournaments, events, registrations, a
         </div>
         <div className="divide-y divide-[var(--ack-border)]">
           {rows.map((r) => (
-            <div
-              key={r.tournament.id}
-              className="px-4 py-3 flex items-center justify-between"
-            >
-              <button
-                onClick={() => openTournament(r.tournament.id)}
-                className="flex-1 flex items-center justify-between text-left"
-              >
+            <div key={r.tournament.id} className="px-4 py-3 flex items-center justify-between">
+              <button onClick={() => openTournament(r.tournament.id)} className="flex-1 flex items-center justify-between text-left">
                 <div>
                   <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
                     {r.tournament.name}
@@ -856,22 +880,28 @@ export function SeriesDetailPage({ series, tournaments, events, registrations, a
                   <span style={{ color: '#B4622A' }}>{r.medals.Bronze}B</span>
                 </div>
               </button>
-              <div className="flex gap-1 ml-2">
-                <button
-                  onClick={() => setEditingTournament(r.tournament)}
-                  className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
-                  title="Edit tournament"
-                >
-                  <Edit2 size={14} color={ROYAL} />
-                </button>
-                <button
-                  onClick={() => setDeletingTournament(r.tournament)}
-                  className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
-                  title="Delete tournament"
-                >
-                  <Trash2 size={14} color="#ef4444" />
-                </button>
-              </div>
+              {!readOnly && (
+                <div className="flex gap-1 ml-2">
+                  {onUpdateTournament && (
+                    <button
+                      onClick={() => setEditingTournament(r.tournament)}
+                      className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
+                      title="Edit tournament"
+                    >
+                      <Edit2 size={14} color={ROYAL} />
+                    </button>
+                  )}
+                  {onDeleteTournament && (
+                    <button
+                      onClick={() => setDeletingTournament(r.tournament)}
+                      className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
+                      title="Delete tournament"
+                    >
+                      <Trash2 size={14} color="#ef4444" />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
           {rows.length === 0 && (
@@ -879,7 +909,7 @@ export function SeriesDetailPage({ series, tournaments, events, registrations, a
           )}
         </div>
       </Card>
-      
+
       {editingTournament && (
         <TournamentFormModal
           series={[series]}
@@ -892,7 +922,7 @@ export function SeriesDetailPage({ series, tournaments, events, registrations, a
           onCreateSeries={undefined}
         />
       )}
-      
+
       {deletingTournament && (
         <ConfirmDialog
           title="Delete Tournament?"
@@ -977,13 +1007,15 @@ export function AchievementsView({
         </div>
       )}
 
-      <button
-        onClick={() => setShowAdd(true)}
-        className="w-full mb-4 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2"
-        style={{ background: GOLD }}
-      >
-        <Plus size={16} /> New Tournament
-      </button>
+      {!readOnly && onAddTournament && (
+        <button
+          onClick={() => setShowAdd(true)}
+          className="w-full mb-4 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2"
+          style={{ background: GOLD }}
+        >
+          <Plus size={16} /> New Tournament
+        </button>
+      )}
 
       <div className="space-y-3">
         {sortedTournaments.map((t) => {

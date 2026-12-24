@@ -17,10 +17,10 @@ export function QRScannerModal({
   cooldownMs = 2000,
   title = 'Scan Student QR ID',
 }: QRScannerProps) {
-  const videoRef  = React.useRef<HTMLVideoElement>(null);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
-  const rafRef    = React.useRef<number | null>(null);
+  const rafRef = React.useRef<number | null>(null);
 
   // ── Stable callback ref ──────────────────────────────────────────────────
   // The rAF tick loop runs for the lifetime of the camera session and must
@@ -28,12 +28,14 @@ export function QRScannerModal({
   // camera effect. We achieve this by writing the prop into a ref on every
   // render; the tick closure reads from the ref, not the prop directly.
   const onDetectedRef = React.useRef(onDetected);
-  React.useLayoutEffect(() => { onDetectedRef.current = onDetected; });
+  React.useLayoutEffect(() => {
+    onDetectedRef.current = onDetected;
+  });
 
-  const lastCodeRef     = React.useRef<string>('');
+  const lastCodeRef = React.useRef<string>('');
   const lastCodeTimeRef = React.useRef<number>(0);
 
-  const [error,    setError]    = React.useState('');
+  const [error, setError] = React.useState('');
   const [scanning, setScanning] = React.useState(false);
 
   React.useEffect(() => {
@@ -48,7 +50,10 @@ export function QRScannerModal({
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
         });
-        if (cancelled) { stream.getTracks().forEach(t => t.stop()); return; }
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         streamRef.current = stream;
         const video = videoRef.current;
         if (video) {
@@ -64,10 +69,10 @@ export function QRScannerModal({
 
     function tick() {
       if (cancelled) return;
-      const video  = videoRef.current;
+      const video = videoRef.current;
       const canvas = canvasRef.current;
       if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
-        canvas.width  = video.videoWidth;
+        canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         const ctx = canvas.getContext('2d')!;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -76,12 +81,10 @@ export function QRScannerModal({
 
         if (code?.data) {
           const now = Date.now();
-          const isDuplicate =
-            code.data === lastCodeRef.current &&
-            now - lastCodeTimeRef.current < cooldownMs;
+          const isDuplicate = code.data === lastCodeRef.current && now - lastCodeTimeRef.current < cooldownMs;
 
           if (!isDuplicate) {
-            lastCodeRef.current     = code.data;
+            lastCodeRef.current = code.data;
             lastCodeTimeRef.current = now;
 
             // Always call through the ref — picks up the latest callback
@@ -109,7 +112,7 @@ export function QRScannerModal({
         cancelAnimationFrame(rafRef.current);
         clearTimeout(rafRef.current);
       }
-      streamRef.current?.getTracks().forEach(t => t.stop());
+      streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, [continuous, cooldownMs]); // onDetected intentionally omitted — handled via ref above
 
@@ -118,35 +121,30 @@ export function QRScannerModal({
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 shrink-0 bg-black/60">
         <span className="text-white font-semibold text-sm truncate pr-4">{title}</span>
-        <button
-          onClick={onClose}
-          className="text-white p-2 active:scale-90 transition rounded-full shrink-0"
-          aria-label="Close scanner"
-        >
+        <button onClick={onClose} className="text-white p-2 active:scale-90 transition rounded-full shrink-0" aria-label="Close scanner">
           <X size={20} />
         </button>
       </div>
 
       {/* Viewfinder */}
       <div className="flex-1 relative overflow-hidden flex items-center justify-center">
-        <video
-          ref={videoRef}
-          className="w-full h-full object-cover"
-          muted
-          playsInline
-        />
+        <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
 
         {scanning && !error && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="absolute inset-0 bg-black/40"
+            <div
+              className="absolute inset-0 bg-black/40"
               style={{ maskImage: 'radial-gradient(ellipse 55% 45% at 50% 50%, transparent 100%, black 100%)' }}
             />
             <div className="relative w-56 h-56">
-              {(['top-0 left-0 border-t-4 border-l-4 rounded-tl-lg',
-                 'top-0 right-0 border-t-4 border-r-4 rounded-tr-lg',
-                 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-lg',
-                 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-lg',
-              ] as const).map((cls, i) => (
+              {(
+                [
+                  'top-0 left-0 border-t-4 border-l-4 rounded-tl-lg',
+                  'top-0 right-0 border-t-4 border-r-4 rounded-tr-lg',
+                  'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-lg',
+                  'bottom-0 right-0 border-b-4 border-r-4 rounded-br-lg',
+                ] as const
+              ).map((cls, i) => (
                 <span key={i} className={`absolute w-7 h-7 border-white ${cls}`} />
               ))}
             </div>

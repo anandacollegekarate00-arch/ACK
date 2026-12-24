@@ -83,8 +83,8 @@ Firebase Hosting:
 - Publish directory: `dist`
 - Auto-deploys via GitHub Actions on push to `main`
 
-The GitHub Actions workflow (`.github/workflows/firebase-hosting-merge.yml`) 
-runs build and deployment automatically. CI workflow (`.github/workflows/ci.yml`) 
+The GitHub Actions workflow (`.github/workflows/firebase-hosting-merge.yml`)
+runs build and deployment automatically. CI workflow (`.github/workflows/ci.yml`)
 runs lint, format check, typecheck, and tests on every push/PR.
 
 ## Testing

@@ -63,7 +63,7 @@ html {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.65);
+  outline: 2px solid var(--ack-focus, #245477);
   outline-offset: 2px;
 }
 @keyframes iosScreenIn {
@@ -132,55 +132,48 @@ a:focus-visible {
    multi-color radial blobs + drift animation were the main source of the
    "too many effects" look; this is deliberately quiet. */
 body {
-  background: linear-gradient(180deg, #f7f9fc 0%, #eef2f7 100%);
+  background: #f0f6fb;
 }
 
 :root {
-  --ack-bg: transparent;
-  --ack-card: rgba(255, 255, 255, 0.82);
-  --ack-border: rgba(15, 23, 42, 0.08);
-  --ack-heading: #0b1f3a;
-  --ack-muted: #6b7280;
+  --ack-bg: #f0f6fb;
+  --ack-card: #ffffff;
+  --ack-border: #dce3e8;
+  --ack-glass-border: #dce3e8;
+  --ack-heading: #1a2432;
+  --ack-muted: #5a6978;
   --ack-text: #374151;
-  --ack-surface-2: rgba(15, 23, 42, 0.045);
-  --ack-glass-border: rgba(15, 23, 42, 0.06);
+  --ack-primary: #245477;
+  --ack-focus: #245477;
+  --ack-surface-2: #f8fafb;
 }
 .ack-dark {
-  --ack-bg: transparent;
-  --ack-card: rgba(15, 23, 42, 0.85);
-  --ack-border: rgba(148, 163, 184, 0.16);
+  --ack-bg: #0b1220;
+  --ack-card: #131f30;
+  --ack-border: rgba(148, 163, 184, 0.2);
+  --ack-glass-border: rgba(148, 163, 184, 0.16);
   --ack-heading: #f1f5f9;
-  --ack-muted: #8fa0bf;
+  --ack-muted: #a8b6c8;
   --ack-text: #d3dcec;
-  --ack-surface-2: rgba(30, 41, 59, 0.55);
-  --ack-glass-border: rgba(148, 163, 184, 0.14);
+  --ack-primary: #397baa;
+  --ack-focus: #93c5fd;
+  --ack-surface-2: #1b2a3d;
   color-scheme: dark;
 }
 body:has(.ack-dark) {
-  background: linear-gradient(180deg, #0b1220 0%, #0e1526 100%);
+  background: #0b1220;
 }
+.ack-grad-text,
 body:has(.ack-dark) .ack-grad-text {
-  background: linear-gradient(120deg, #60a5fa, #93c5fd);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--ack-heading);
 }
 .safe-top {
   padding-top: max(env(safe-area-inset-top), 0.875rem);
 }
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
-}
-
-.bg-\[var\(--ack-card\)\] {
-  backdrop-filter: blur(26px) saturate(1.7);
-  -webkit-backdrop-filter: blur(26px) saturate(1.7);
-}
-.bg-\[var\(--ack-card\)\]\/75,
-.bg-\[var\(--ack-card\)\]\/95 {
-  backdrop-filter: blur(30px) saturate(1.7);
-  -webkit-backdrop-filter: blur(30px) saturate(1.7);
 }
 
 @media print {
@@ -219,4 +212,3 @@ body:has(.ack-dark) .ack-grad-text {
 .animate-slide-up {
   animation: slide-up 0.3s ease-out;
 }
-

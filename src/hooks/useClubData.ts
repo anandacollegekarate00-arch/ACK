@@ -1,6 +1,6 @@
-﻿import React from 'react';
+import React from 'react';
 
-export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, userId) {
+export function useClubData(supabaseClient, enabled, userId) {
   const [students, setStudents] = React.useState([]);
   const [attendance, setAttendance] = React.useState([]);
   const [achievements, setAchievements] = React.useState([]);
@@ -9,16 +9,24 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
   const [tournamentEvents, setTournamentEvents] = React.useState([]);
   const [eventRegistrations, setEventRegistrations] = React.useState([]);
   const [sessions, setSessions] = React.useState([]);
-  const [settings, setSettings] = React.useState({ id: 1, weight_attendance: 0.6 });
+  const [settings, setSettings] = React.useState({ id: 1 });
   const [profiles, setProfiles] = React.useState([]);
   const [parentLinks, setParentLinks] = React.useState([]);
   const [userPermissions, setUserPermissions] = React.useState([]);
   const [clubHistory, setClubHistory] = React.useState([]);
   const [clubHistoryEntries, setClubHistoryEntries] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
+  const mountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const refetch = React.useCallback(
-    async (table) => {
+    async (table: string, signal?: AbortSignal) => {
       const setters = {
         students: setStudents,
         attendance: setAttendance,
@@ -35,14 +43,17 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
         club_history_entries: setClubHistoryEntries,
       };
       if (table === 'club_settings') {
-        const { data } = await supabaseClient.from('club_settings').select('*').eq('id', 1).single();
+        const req = supabaseClient.from('club_settings').select('*').eq('id', 1);
+        const { data } = await (signal && req.abortSignal ? req.abortSignal(signal).single() : req.single());
+        if (!mountedRef.current || signal?.aborted) return;
         if (data) setSettings(data);
         return;
       }
       // Former members (left_at set) are filtered at the UI layer — the
       // database no longer uses a deleted_at column.
-      const query = supabaseClient.from(table).select('*');
-      const { data, error } = await query;
+      const base = supabaseClient.from(table).select('*');
+      const { data, error } = await (signal && base.abortSignal ? base.abortSignal(signal) : base);
+      if (!mountedRef.current || signal?.aborted) return;
       if (error) {
         console.error(`Failed to load ${table}:`, error);
         return;
@@ -52,30 +63,34 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     [supabaseClient]
   );
 
-  const refetchAll = React.useCallback(async () => {
-    await Promise.all([
-      refetch('students'),
-      refetch('attendance'),
-      refetch('achievements'),
-      refetch('tournaments'),
-      refetch('tournament_series'),
-      refetch('tournament_events'),
-      refetch('event_registrations'),
-      refetch('sessions'),
-      refetch('club_settings'),
-      refetch('profiles'),
-      refetch('parent_students'),
-      refetch('user_permissions'),
-      refetch('club_history'),
-      refetch('club_history_entries'),
-    ]);
-  }, [refetch]);
+  const refetchAll = React.useCallback(
+    async (signal?: AbortSignal) => {
+      await Promise.all([
+        refetch('students', signal),
+        refetch('attendance', signal),
+        refetch('achievements', signal),
+        refetch('tournaments', signal),
+        refetch('tournament_series', signal),
+        refetch('tournament_events', signal),
+        refetch('event_registrations', signal),
+        refetch('sessions', signal),
+        refetch('club_settings', signal),
+        refetch('profiles', signal),
+        refetch('parent_students', signal),
+        refetch('user_permissions', signal),
+        refetch('club_history', signal),
+        refetch('club_history_entries', signal),
+      ]);
+    },
+    [refetch]
+  );
 
   // Apply a realtime change to local state directly instead of re-downloading
   // the whole table. This keeps cross-device sync instant and cheap; full
   // refetches only happen after our own mutations or an explicit refresh.
   const applyChange = React.useCallback(
     (table, payload) => {
+      if (!mountedRef.current) return;
       const setters = {
         students: setStudents,
         attendance: setAttendance,
@@ -126,26 +141,31 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     (async () => {
-      await refetchAll();
-      if (!cancelled) setLoading(false);
+      await refetchAll(controller.signal);
+      if (!cancelled && mountedRef.current) setLoading(false);
     })();
+    const handleEvent = (table: string) => (p: unknown) => {
+      if (!cancelled) applyChange(table, p);
+    };
     const channel = supabaseClient
       .channel('club-data-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, (p) => applyChange('students', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, (p) => applyChange('attendance', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'achievements' }, (p) => applyChange('achievements', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, (p) => applyChange('sessions', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_events' }, (p) => applyChange('tournament_events', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_registrations' }, (p) => applyChange('event_registrations', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'parent_students' }, (p) => applyChange('parent_students', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_history' }, (p) => applyChange('club_history', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_history_entries' }, (p) => applyChange('club_history_entries', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments' }, (p) => applyChange('tournaments', p))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_series' }, (p) => applyChange('tournament_series', p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, handleEvent('students'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, handleEvent('attendance'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'achievements' }, handleEvent('achievements'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, handleEvent('sessions'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_events' }, handleEvent('tournament_events'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_registrations' }, handleEvent('event_registrations'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parent_students' }, handleEvent('parent_students'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_history' }, handleEvent('club_history'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_history_entries' }, handleEvent('club_history_entries'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments' }, handleEvent('tournaments'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_series' }, handleEvent('tournament_series'))
       .subscribe();
     return () => {
       cancelled = true;
+      controller.abort();
       supabaseClient.removeChannel(channel);
     };
   }, [enabled, refetchAll, applyChange, supabaseClient]);
@@ -268,12 +288,12 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
         marked_by,
         notes: null,
       }));
-      
+
       // Use PostgreSQL RPC for bulk upsert (single query, handles conflicts automatically)
       const { error } = await supabaseClient.rpc('bulk_mark_attendance', {
-        attendance_records: rows
+        attendance_records: rows,
       });
-      
+
       if (error) throw error;
       await refetch('attendance');
     },
@@ -394,14 +414,6 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     },
     [refetch, supabaseClient]
   );
-  const updateSettings = React.useCallback(
-    async (patch) => {
-      const { error } = await supabaseClient.from('club_settings').update(patch).eq('id', 1);
-      if (error) throw error;
-      await refetch('club_settings');
-    },
-    [refetch, supabaseClient]
-  );
   const updateOwnProfile = React.useCallback(
     async (userId, patch) => {
       const { error } = await supabaseClient.from('profiles').update(patch).eq('id', userId);
@@ -411,124 +423,31 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     [refetch, supabaseClient]
   );
 
-  const createParentAccount = React.useCallback(
-    async ({ email, password, studentIds, name }) => {
-      const { data, error } = await supabaseSecondaryClient.auth.signUp({ email, password, options: { data: { role: 'parent', name } } });
-      if (error) {
-        console.error('Parent signup error:', error);
-        throw error;
-      }
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        await supabaseSecondaryClient.auth.signOut();
-        throw new Error('That email is already registered to an account. Use a different email for this parent.');
-      }
-      const newUserId = data.user?.id;
-      if (newUserId) {
-        await new Promise((r) => setTimeout(r, 500));
-        const profileUpdate = await supabaseClient.from('profiles').update({ role: 'parent', name }).eq('id', newUserId);
-        if (profileUpdate.error) {
-          console.error('Profile update error:', profileUpdate.error);
-          throw profileUpdate.error;
-        }
-        if (studentIds && studentIds.length > 0) {
-          const linkResult = await supabaseClient.from('parent_students').insert(studentIds.map((student_id) => ({ parent_id: newUserId, student_id })));
-          if (linkResult.error) {
-            console.error('Student linking error:', linkResult.error);
-            throw linkResult.error;
-          }
-        }
-      }
-      await supabaseSecondaryClient.auth.signOut();
-      await Promise.all([refetch('profiles'), refetch('parent_students')]);
-    },
-    [refetch, supabaseClient, supabaseSecondaryClient]
-  );
-
   const resetParentPassword = React.useCallback(
     async (userId, newPassword) => {
-      // Check if user is staff or parent
-      const profile = profiles.find(p => p.id === userId);
-      if (!profile) throw new Error('User not found');
-      
-      if (['coach', 'captain', 'senior_player'].includes(profile.role)) {
-        // Staff users: use admin_reset_staff_password (always returns "000000")
+      const target = profiles.find((p) => p.id === userId);
+      if (!target) throw new Error('User not found');
+
+      if (['coach', 'captain', 'senior_player'].includes(target.role)) {
         const { data, error } = await supabaseClient.rpc('admin_reset_staff_password', {
           target_user_id: userId,
         });
         if (error) throw error;
-        return data; // Returns "000000"
-      } else {
-        // Parent users: use the old function with random password
-        const { data, error } = await supabaseClient.rpc('admin_reset_parent_password', {
-          target_user_id: userId,
-          new_password: newPassword || null,
-        });
-        if (error) throw error;
         return data;
       }
+
+      const { data, error } = await supabaseClient.rpc('admin_reset_parent_password', {
+        target_user_id: userId,
+        new_password: newPassword || null,
+      });
+      if (error) throw error;
+      return data;
     },
     [supabaseClient, profiles]
   );
 
-  const createParentAccountByPhone = React.useCallback(
-    async ({ phone, studentIds, name, password }) => {
-      const cleanPhone = phone.replace(/\D/g, '');
-      
-      // First try to create the account
-      const { data, error } = await supabaseClient.rpc('admin_create_parent_login', {
-        student_ids: studentIds,
-        login_phone: phone,
-        parent_name: name,
-        new_password: password || null,
-      });
-      
-      if (error) {
-        // If account already exists, use the purpose-built RPC to link students
-        // to the correct parent (matched by synthetic email from phone number).
-        if (error.message && error.message.includes('already exists')) {
-          for (const sid of studentIds) {
-            await supabaseClient.rpc('link_student_to_phone_parent', {
-              login_phone: phone,
-              p_student_id: sid,
-            });
-          }
-          await Promise.all([refetch('profiles'), refetch('parent_students')]);
-          return 'LINKED_TO_EXISTING';
-        }
-        throw error;
-      }
-      
-      await Promise.all([refetch('profiles'), refetch('parent_students')]);
-      return data; // the generated password
-    },
-    [refetch, supabaseClient]
-  );
-
-  // Link/unlink additional students on an EXISTING parent account (staff RLS
-  // policy "Staff can manage parent links" allows direct inserts/deletes).
-  const linkParentToStudent = React.useCallback(
-    async (parentId, studentId) => {
-      const { error } = await supabaseClient.from('parent_students').insert({ parent_id: parentId, student_id: studentId });
-      if (error) {
-        console.error('Link parent to student error:', error);
-        throw new Error(error.message || 'Could not link student to parent');
-      }
-      await refetch('parent_students');
-    },
-    [refetch, supabaseClient]
-  );
-
-  const unlinkParentFromStudent = React.useCallback(
-    async (parentId, studentId) => {
-      const { error } = await supabaseClient.from('parent_students').delete().eq('parent_id', parentId).eq('student_id', studentId);
-      if (error) throw error;
-      await refetch('parent_students');
-    },
-    [refetch, supabaseClient]
-  );
-
   // === LINKING CODE FUNCTIONS ===
-  
+
   const generateLinkingCode = React.useCallback(
     async (studentId: string): Promise<string> => {
       const { data, error } = await supabaseClient.rpc('generate_linking_code', {
@@ -602,51 +521,29 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
   );
 
   // === USER MANAGEMENT FUNCTIONS ===
-  
+
   const createStaffAccount = React.useCallback(
-    async ({ email, password, name, role, permissions }) => {
-      const { data, error } = await supabaseSecondaryClient.auth.signUp({
-        email: email.trim(),
-        password: '000000',
-        options: { data: { role, name, must_change_password: true } },
+    async ({ email, name, role, permissions }) => {
+      const { error } = await supabaseClient.rpc('admin_create_staff_user', {
+        user_email: email.trim(),
+        user_name: name.trim(),
+        user_role: role,
+        user_permissions:
+          role === 'senior_player'
+            ? permissions || {
+                can_mark_attendance: false,
+                can_manage_students: false,
+                can_add_achievements: false,
+                can_register_tournaments: false,
+                can_promote_belts: false,
+              }
+            : null,
       });
 
       if (error) throw new Error(error.message || 'Could not create staff account');
-
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        await supabaseSecondaryClient.auth.signOut();
-        throw new Error('That email is already registered. Use a different email.');
-      }
-
-      const newUserId = data.user?.id;
-      if (newUserId) {
-        // Give the auth trigger ~800 ms to create the profiles row before updating role.
-        await new Promise((r) => setTimeout(r, 800));
-        const { error: updateError } = await supabaseClient
-          .from('profiles')
-          .update({ role, name })
-          .eq('id', newUserId);
-        if (updateError) console.error('Profile update error:', updateError);
-
-        if (role === 'senior_player') {
-          const permsToInsert = permissions || {
-            can_mark_attendance: false,
-            can_manage_students: false,
-            can_add_achievements: false,
-            can_register_tournaments: false,
-            can_promote_belts: false,
-          };
-          const { error: permError } = await supabaseClient
-            .from('user_permissions')
-            .insert({ user_id: newUserId, ...permsToInsert });
-          if (permError) console.error('Permissions insert error:', permError);
-        }
-      }
-
-      await supabaseSecondaryClient.auth.signOut();
       await Promise.all([refetch('profiles'), refetch('user_permissions')]);
     },
-    [refetch, supabaseClient, supabaseSecondaryClient]
+    [refetch, supabaseClient]
   );
 
   const updateUserPermissions = React.useCallback(
@@ -654,7 +551,7 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
       const { error } = await supabaseClient
         .from('user_permissions')
         .upsert({ user_id: userId, ...permissions, updated_at: new Date().toISOString() });
-      
+
       if (error) {
         console.error('Update permissions error:', error);
         throw error;
@@ -666,19 +563,15 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
 
   const deleteUser = React.useCallback(
     async (userId) => {
-      
-      // Use database function to delete user completely (auth + profile + permissions)
-      const { data, error } = await supabaseClient.rpc('admin_delete_user', {
-        target_user_id: userId
+      const { error } = await supabaseClient.rpc('admin_delete_user', {
+        target_user_id: userId,
       });
-      
-      
+
       if (error) {
         console.error('Delete user error:', error);
         throw new Error(error.message || 'Could not delete user');
       }
-      
-      // Force refetch to update UI
+
       await Promise.all([refetch('profiles'), refetch('user_permissions')]);
     },
     [refetch, supabaseClient]
@@ -832,6 +725,69 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     [supabaseClient]
   );
 
+  // === PARENT CHANGE REQUEST FUNCTIONS ===
+
+  const submitChildInfoChange = React.useCallback(
+    async (studentId: string, fieldName: string, newValue: string) => {
+      const { data, error } = await supabaseClient.rpc('submit_child_info_change', {
+        p_student_id: studentId,
+        p_field_name: fieldName,
+        p_new_value: newValue,
+      });
+      if (error) throw new Error(error.message || 'Could not submit change request');
+
+      // If it was applied immediately, refetch students
+      if (data?.applied_immediately) {
+        await refetch('students');
+      }
+
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const getMyChangeRequests = React.useCallback(async () => {
+    const { data, error } = await supabaseClient.rpc('get_my_change_requests');
+    if (error) throw new Error(error.message || 'Could not fetch change requests');
+    return data || [];
+  }, [supabaseClient]);
+
+  const getAllChangeRequests = React.useCallback(
+    async (status?: string | null) => {
+      const { data, error } = await supabaseClient.rpc('get_all_change_requests', {
+        p_status: status || null,
+      });
+      if (error) throw new Error(error.message || 'Could not fetch change requests');
+      return data || [];
+    },
+    [supabaseClient]
+  );
+
+  const approveChangeRequest = React.useCallback(
+    async (requestId: string, reviewerNotes?: string) => {
+      const { data, error } = await supabaseClient.rpc('approve_change_request', {
+        p_request_id: requestId,
+        p_reviewer_notes: reviewerNotes || null,
+      });
+      if (error) throw new Error(error.message || 'Could not approve change request');
+      await refetch('students');
+      return data;
+    },
+    [refetch, supabaseClient]
+  );
+
+  const rejectChangeRequest = React.useCallback(
+    async (requestId: string, reviewerNotes?: string) => {
+      const { data, error } = await supabaseClient.rpc('reject_change_request', {
+        p_request_id: requestId,
+        p_reviewer_notes: reviewerNotes || null,
+      });
+      if (error) throw new Error(error.message || 'Could not reject change request');
+      return data;
+    },
+    [supabaseClient]
+  );
+
   return {
     students,
     attendance,
@@ -868,13 +824,8 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     unregisterFromEvent,
     addSession,
     deleteSession,
-    updateSettings,
     updateOwnProfile,
-    createParentAccount,
-    createParentAccountByPhone,
     resetParentPassword,
-    linkParentToStudent,
-    unlinkParentFromStudent,
     generateLinkingCode,
     redeemLinkingCode,
     revokeLinkingCode,
@@ -900,7 +851,11 @@ export function useClubData(supabaseClient, supabaseSecondaryClient, enabled, us
     toggleAccountStatus,
     changeUserRole,
     getActivityHistory,
+    // Parent change request functions
+    submitChildInfoChange,
+    getMyChangeRequests,
+    getAllChangeRequests,
+    approveChangeRequest,
+    rejectChangeRequest,
   };
 }
-
-

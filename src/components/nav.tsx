@@ -4,13 +4,13 @@ import { Avatar } from './/ui';
 export function GlassHeader({ title, subtitle = undefined, avatarName, avatarPhoto, onAvatarClick, onBellClick, unread, onBack }) {
   return (
     <div
-      className="sticky top-0 z-30 backdrop-blur-2xl bg-[var(--ack-card)]/75 border-b border-[var(--ack-glass-border)] px-4 sm:px-5 py-3.5 flex items-center gap-3 safe-top"
-      style={{ boxShadow: '0 8px 32px rgba(11,31,58,0.07)' }}
+      className="sticky top-0 z-30 bg-[var(--ack-card)] border-b border-[var(--ack-glass-border)] px-4 sm:px-5 py-3.5 flex items-center gap-3 safe-top"
+      style={{ boxShadow: '0 1px 3px rgba(36,84,119,0.06)' }}
     >
       {onBack ? (
         <button
           onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--ack-card)] shadow flex items-center justify-center shrink-0 active:scale-90 transition"
+          className="w-9 h-9 rounded-full bg-[var(--ack-surface-2)] flex items-center justify-center shrink-0 active:scale-95 transition"
         >
           <ArrowLeft size={17} color="var(--ack-heading)" />
         </button>
@@ -27,7 +27,7 @@ export function GlassHeader({ title, subtitle = undefined, avatarName, avatarPho
         {onBellClick && (
           <button
             onClick={onBellClick}
-            className="relative w-9 h-9 rounded-full bg-[var(--ack-card)] shadow flex items-center justify-center active:scale-90 transition"
+            className="relative w-9 h-9 rounded-full bg-[var(--ack-surface-2)] flex items-center justify-center active:scale-95 transition"
           >
             <Bell size={16} color="var(--ack-heading)" />
             {unread > 0 && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full" style={{ background: '#FF3B30' }} />}
@@ -54,10 +54,7 @@ export const NAV_ITEMS = [
 
 export function BottomNav({ tab, setTab }) {
   return (
-    <div
-      className="fixed bottom-3 left-3 right-3 sm:sticky sm:top-0 sm:h-screen sm:w-20 sm:left-0 sm:right-auto sm:bottom-auto z-40 bg-[var(--ack-card)] backdrop-blur-2xl border border-[var(--ack-glass-border)] sm:border-r sm:border-t-0 sm:border-b-0 rounded-[26px] sm:rounded-none flex sm:flex-col justify-around sm:justify-start sm:pt-8 sm:gap-6 shadow-[0_16px_48px_rgba(11,31,58,0.16)] sm:shadow-none safe-bottom"
-      style={{ animation: 'navSlideUp .5s cubic-bezier(.22,1,.36,1) both' }}
-    >
+    <div className="fixed bottom-3 left-3 right-3 sm:sticky sm:top-0 sm:h-screen sm:w-20 sm:left-0 sm:right-auto sm:bottom-auto z-40 bg-[var(--ack-card)] border border-[var(--ack-glass-border)] sm:border-r sm:border-t-0 sm:border-b-0 rounded-2xl sm:rounded-none flex sm:flex-col justify-around sm:justify-start sm:pt-8 sm:gap-6 shadow-[0_4px_16px_rgba(36,84,119,0.1)] sm:shadow-none safe-bottom">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active = tab === item.id;
@@ -70,14 +67,13 @@ export function BottomNav({ tab, setTab }) {
             <div
               className="w-9 h-9 rounded-xl flex items-center justify-center transition"
               style={{
-                background: active ? '#1F5EFF' : 'transparent',
-                boxShadow: active ? '0 6px 18px rgba(31,94,255,.35)' : 'none',
-                transform: active ? 'scale(1.1)' : 'scale(1)',
+                background: active ? 'var(--ack-primary)' : 'transparent',
+                boxShadow: 'none',
               }}
             >
-              <Icon size={18} color={active ? '#fff' : '#9CA3AF'} />
+              <Icon size={18} color={active ? '#fff' : 'var(--ack-muted)'} />
             </div>
-            <span className="text-[10px] font-medium" style={{ color: active ? '#1F5EFF' : '#9CA3AF' }}>
+            <span className="text-[10px] font-medium" style={{ color: active ? 'var(--ack-primary)' : 'var(--ack-muted)' }}>
               {item.label}
             </span>
           </button>

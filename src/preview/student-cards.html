@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#eef4f7" />
+    <title>Student Card Studio · Local Preview</title>
+    <style>
+      :root {
+        color: #14283a;
+        background: #eef4f7;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+      }
+      .studio {
+        width: min(1120px, 100% - 40px);
+        margin: 0 auto;
+        padding: 44px 0 64px;
+      }
+      .studio-header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 28px;
+      }
+      .eyebrow {
+        color: #517188;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 9px 0 8px;
+        color: #14283a;
+        font-size: clamp(28px, 4vw, 42px);
+        line-height: 1.08;
+        letter-spacing: -0.045em;
+      }
+      .subhead {
+        max-width: 590px;
+        margin: 0;
+        color: #5d7080;
+        font-size: 15px;
+        line-height: 1.6;
+      }
+      .local-pill {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 12px;
+        border: 1px solid #c9ded5;
+        border-radius: 999px;
+        background: #f4faf6;
+        color: #2f6a53;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .local-pill::before {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #52a17a;
+        content: '';
+      }
+      .studio-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+        gap: 20px;
+        align-items: start;
+      }
+      .surface {
+        min-width: 0;
+        padding: 22px;
+        border: 1px solid #d9e4e9;
+        border-radius: 22px;
+        background: #fff;
+        box-shadow: 0 16px 44px rgba(30, 61, 81, 0.07);
+      }
+      .surface-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+      .surface-title h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+      }
+      .surface-title span {
+        color: #718493;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .card-stage {
+        display: grid;
+        place-items: center;
+        min-height: 310px;
+        padding: 20px;
+        border: 1px solid #e4ebef;
+        border-radius: 16px;
+        background: radial-gradient(ellipse at center, #f8fbfc 0, #f2f6f8 72%);
+      }
+      .card-image {
+        display: block;
+        width: min(100%, 660px);
+        height: auto;
+        border-radius: 13px;
+        box-shadow: 0 14px 32px rgba(11, 31, 58, 0.2);
+      }
+      .loading {
+        color: #718493;
+        font-size: 13px;
+      }
+      .preview-note {
+        display: flex;
+        gap: 10px;
+        margin: 16px 2px 0;
+        color: #5c7080;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+      .preview-note strong {
+        color: #24465f;
+      }
+      .preview-note svg {
+        flex: 0 0 auto;
+        margin-top: 1px;
+      }
+      .download-stack {
+        display: grid;
+        gap: 12px;
+      }
+      .download-stack > .eyebrow {
+        margin: 0 0 1px;
+      }
+      .download-copy {
+        margin: -5px 2px 2px;
+        color: #657887;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+      .sample-strip {
+        display: grid;
+        gap: 8px;
+        margin-top: 17px;
+        padding-top: 16px;
+        border-top: 1px solid #e7eef1;
+      }
+      .sample-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        color: #566c7d;
+        font-size: 11px;
+      }
+      .sample-row strong {
+        color: #233f53;
+        font-size: 11px;
+      }
+      .safety-note {
+        margin: 22px 2px 0;
+        color: #748795;
+        font-size: 11px;
+        line-height: 1.55;
+      }
+      @media (max-width: 760px) {
+        .studio {
+          width: min(100% - 28px, 560px);
+          padding-top: 28px;
+        }
+        .studio-header {
+          display: block;
+        }
+        .local-pill {
+          margin-top: 16px;
+        }
+        .studio-grid {
+          grid-template-columns: 1fr;
+        }
+        .surface {
+          padding: 17px;
+          border-radius: 18px;
+        }
+        .card-stage {
+          min-height: 220px;
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import '../styles/app.css';
+      import { StudentCardPanel, StudentCardsBatchPanel } from '../features/studentCards.tsx';
+      import { renderStudentCardFront } from '../lib/studentCards.ts';
+
+      const h = React.createElement;
+      const sampleRecords = [
+        { studentId: 'local-demo-01', fullName: 'Maya Perera', grade: 'Grade 8', admissionId: 'DEMO-2026-001' },
+        {
+          studentId: 'local-demo-02',
+          fullName: 'Kavindu Senanayake Wickramasinghe Bandara',
+          grade: '12M6',
+          admissionId: 'DEMO-2026-002',
+        },
+      ];
+      const panelStudents = sampleRecords.map((record) => ({
+        id: record.studentId,
+        full_name: record.fullName,
+        grade: record.grade,
+        admission_id: record.admissionId,
+      }));
+
+      function StudentCardStudio() {
+        const [activeIdx, setActiveIdx] = React.useState(0);
+        const [imageUrl, setImageUrl] = React.useState('');
+        const [previewError, setPreviewError] = React.useState('');
+        const activeRecord = sampleRecords[activeIdx];
+
+        React.useEffect(() => {
+          let active = true;
+          let objectUrl = '';
+          setPreviewError('');
+          renderStudentCardFront(activeRecord)
+            .then((bytes) => {
+              if (!active) return;
+              objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+              setImageUrl(objectUrl);
+            })
+            .catch((err) => {
+              if (active) setPreviewError(err instanceof Error ? err.message : 'Could not render the sample card preview.');
+            });
+          return () => {
+            active = false;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+          };
+        }, [activeRecord]);
+
+        return h(
+          'main',
+          { className: 'studio' },
+          h(
+            'header',
+            { className: 'studio-header' },
+            h(
+              'div',
+              null,
+              h('div', { className: 'eyebrow' }, 'Ananda College Karate Association · Preview'),
+              h('h1', null, 'Student card studio'),
+              h(
+                'p',
+                { className: 'subhead' },
+                'Create a print-ready CR80 student card or an A4 sheet for a selected batch. The QR encodes the same admission ID Attendance already scans.'
+              )
+            ),
+            h('span', { className: 'local-pill' }, 'Local demo · fictional records only')
+          ),
+          h(
+            'div',
+            { className: 'studio-grid' },
+            h(
+              'section',
+              { className: 'surface', 'aria-labelledby': 'card-preview-title' },
+              h(
+                'div',
+                { className: 'surface-title' },
+                h('h2', { id: 'card-preview-title' }, 'Card front preview'),
+                h('span', null, 'CR80 · 85.6 × 54 mm')
+              ),
+              h(
+                'div',
+                { className: 'card-stage' },
+                imageUrl
+                  ? h('img', { className: 'card-image', src: imageUrl, alt: 'Fictional student ID card with attendance QR code' })
+                  : h('span', { className: 'loading', role: previewError ? 'alert' : 'status' }, previewError || 'Rendering sample card…')
+              ),
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' } },
+                sampleRecords.map((rec, idx) =>
+                  h(
+                    'button',
+                    {
+                      key: rec.studentId,
+                      type: 'button',
+                      onClick: () => setActiveIdx(idx),
+                      style: {
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        border: idx === activeIdx ? '1px solid #0B1F3A' : '1px solid #d9e4e9',
+                        background: idx === activeIdx ? '#0B1F3A' : '#f8fbfc',
+                        color: idx === activeIdx ? '#fff' : '#334e63',
+                        cursor: 'pointer',
+                      },
+                    },
+                    idx === 0 ? 'Standard name' : 'Long name wrap test'
+                  )
+                )
+              ),
+              h(
+                'p',
+                { className: 'preview-note' },
+                h(
+                  'svg',
+                  { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+                  h('path', { d: 'M12 3v18M3 12h18', stroke: '#517188', strokeWidth: '1.8', strokeLinecap: 'round' })
+                ),
+                h(
+                  'span',
+                  null,
+                  h('strong', null, 'Vector-sharp Attendance QR. '),
+                  'PDFs overlay crisp #000000 vector QR modules (27.5 mm, 4-module quiet zone) encoding exactly ',
+                  h('code', null, activeRecord.admissionId),
+                  '—no new card credential is created.'
+                )
+              ),
+              h(
+                'div',
+                { className: 'sample-strip' },
+                h('div', { className: 'sample-row' }, h('span', null, 'Sample student'), h('strong', null, activeRecord.fullName)),
+                h('div', { className: 'sample-row' }, h('span', null, 'Class'), h('strong', null, activeRecord.grade)),
+                h('div', { className: 'sample-row' }, h('span', null, 'Admission ID'), h('strong', null, activeRecord.admissionId))
+              )
+            ),
+            h(
+              'aside',
+              { className: 'surface', 'aria-label': 'Card download options' },
+              h(
+                'div',
+                { className: 'download-stack' },
+                h('p', { className: 'eyebrow' }, 'Print options'),
+                h(StudentCardPanel, { student: panelStudents[0] }),
+                h('p', { className: 'download-copy' }, 'One student · front-only PDF · exact CR80 page size.'),
+                h(StudentCardsBatchPanel, { students: panelStudents }),
+                h('p', { className: 'download-copy' }, 'Two selected samples · A4 landscape sheets · crop marks for trimming.')
+              ),
+              h(
+                'p',
+                { className: 'safety-note' },
+                'Demo mode uses fictional sample data. This page does not sign in to Supabase, read live student records, or make production changes.'
+              )
+            )
+          )
+        );
+      }
+
+      createRoot(document.getElementById('root')).render(h(StudentCardStudio));
+    </script>
+  </body>
+</html>

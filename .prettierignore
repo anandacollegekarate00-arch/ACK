@@ -7,6 +7,10 @@ dist/
 build-app.mjs
 smoke-test.mjs
 
+# Local runtime/tool state — not source code.
+supabase/.temp/
+.impeccable/
+
 # Vendored agent skills (installed via `npx skills`) — third-party content,
 # not ours to reformat.
 .agents/

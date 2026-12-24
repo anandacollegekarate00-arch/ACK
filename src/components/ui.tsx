@@ -11,7 +11,7 @@ export function Avatar({ name, size = 44, photo = undefined }) {
   return (
     <div
       className="rounded-full flex items-center justify-center font-bold shrink-0"
-      style={{ width: size, height: size, background: `linear-gradient(135deg, ${ROYAL}, ${NAVY})`, color: '#fff', fontSize: size * 0.36 }}
+      style={{ width: size, height: size, background: ROYAL, color: '#fff', fontSize: size * 0.36 }}
     >
       {initials(name) || '?'}
     </div>
@@ -42,7 +42,7 @@ export function LevelBadge({ level }) {
 export function Card({ children, className = '', style = undefined }) {
   return (
     <div
-      className={`bg-[var(--ack-card)] border border-[var(--ack-glass-border)] rounded-[22px] shadow-[0_8px_32px_rgba(11,31,58,0.08)] ack-lift ${className}`}
+      className={`bg-[var(--ack-card)] border border-[var(--ack-glass-border)] rounded-2xl shadow-[0_4px_16px_rgba(36,84,119,0.08)] ${className}`}
       style={style}
     >
       {children}
@@ -96,7 +96,7 @@ export function Field({ label, children }) {
   );
 }
 export const inputCls =
-  'w-full min-w-0 border border-[var(--ack-border)] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400 bg-[var(--ack-card)] text-[var(--ack-heading)]';
+  'w-full min-w-0 border border-[var(--ack-border)] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#245477]/20 focus:border-[#245477] bg-[var(--ack-card)] text-[var(--ack-heading)]';
 
 export function Modal({ title, onClose, children, wide = false, required = false }) {
   return (
@@ -104,7 +104,7 @@ export function Modal({ title, onClose, children, wide = false, required = false
       <div
         className={`bg-[var(--ack-card)] w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} rounded-t-[24px] sm:rounded-[24px] max-h-[92vh] overflow-y-auto shadow-2xl`}
       >
-        <div className="sticky top-0 bg-[var(--ack-card)]/95 backdrop-blur flex items-center gap-2 px-3 py-3 border-b border-[var(--ack-border)] rounded-t-[24px]">
+        <div className="sticky top-0 bg-[var(--ack-card)] flex items-center gap-2 px-3 py-3 border-b border-[var(--ack-border)] rounded-t-[24px]">
           {required ? (
             <h3
               className="font-bold text-[15px] flex-1 truncate text-center pr-8"
@@ -200,7 +200,21 @@ export function ProgressRing({ percent, size = 64, stroke = 6, color = ROYAL, tr
 }
 
 export function QRCode({ value, size = 160 }) {
-  const matrix = React.useMemo(() => generateQrMatrix(value), [value]);
+  const matrix = React.useMemo(() => {
+    try {
+      return generateQrMatrix(value);
+    } catch {
+      return null;
+    }
+  }, [value]);
+  if (!matrix) {
+    return (
+      <p role="alert" className="text-xs text-red-600">
+        This attendance ID is too long to encode as a QR code.
+      </p>
+    );
+  }
+
   const modules = matrix.length;
   const quiet = 2;
   const total = modules + quiet * 2;

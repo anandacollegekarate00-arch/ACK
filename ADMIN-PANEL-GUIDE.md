@@ -1,6 +1,7 @@
 # Admin Panel Implementation Guide
 
 ## Overview
+
 The ACK Admin Panel is now fully implemented and ready for deployment. This guide will help you set it up and use it effectively.
 
 ---
@@ -22,6 +23,7 @@ The ACK Admin Panel is now fully implemented and ready for deployment. This guid
 9. Verify success: You should see "Success. No rows returned"
 
 **What this migration does:**
+
 - Adds `admin` and `super_admin` roles to the system
 - Creates `disabled_at` column for account suspension
 - Creates `admin_activity_log` table for comprehensive audit trail
@@ -35,12 +37,13 @@ After running the migration, you need to manually promote your account to super_
 
 ```sql
 -- Replace 'YOUR_USER_ID' with your actual auth.users.id
-UPDATE profiles 
-SET role = 'super_admin' 
+UPDATE profiles
+SET role = 'super_admin'
 WHERE id = 'YOUR_USER_ID';
 ```
 
 **To find your user ID:**
+
 1. In Supabase Dashboard, go to **Authentication** → **Users**
 2. Find your email and copy the UUID from the **UID** column
 3. Paste it into the SQL query above
@@ -72,7 +75,9 @@ GitHub Actions will automatically deploy on push to main.
 ### Admin Panel Sections
 
 #### 1️⃣ **User Accounts**
+
 Manage all non-admin user accounts:
+
 - **Search:** Find users by name or email
 - **Filter:** By role (coach, captain, senior_player, parent) or status (active/disabled)
 - **Actions:**
@@ -81,12 +86,15 @@ Manage all non-admin user accounts:
   - Promote to Admin (super admin only)
 
 **Features:**
+
 - View last sign-in date
 - See account status at a glance
 - Bulk operations via filters
 
 #### 2️⃣ **Parent Management**
+
 Specialized parent-student linking management:
+
 - **Search:** Find parents by name or email
 - **View:** All linked students for each parent
 - **Actions:**
@@ -94,30 +102,37 @@ Specialized parent-student linking management:
   - View linking history
 
 **Use Cases:**
+
 - Fix incorrect parent-student links
 - Handle custody changes
 - Audit parent access
 
 #### 3️⃣ **Admin Management** (Super Admin Only)
+
 Manage admin accounts with elevated privileges:
+
 - **View:** All admin and super_admin accounts
 - **Promote:** Regular users to admin
 - **Demote:** Admins to regular users
 - **Enable/Disable:** Admin accounts
 
 **Safety Features:**
+
 - Cannot demote yourself
 - Cannot disable your own account
 - Cannot demote the last super admin
 - All changes are logged
 
 #### 4️⃣ **Activity History**
+
 Comprehensive audit trail of all admin actions:
+
 - **Filter:** By action type (user created, role changed, etc.)
 - **View:** Who did what, when, and to whom
 - **Search:** Full audit trail with pagination
 
 **Logged Actions:**
+
 - User account changes (created, disabled, enabled, deleted)
 - Role changes (promoted, demoted, modified)
 - Parent-student linking (manual link, unlink)
@@ -129,6 +144,7 @@ Comprehensive audit trail of all admin actions:
 ## 🔐 Security Features
 
 ### Role Hierarchy
+
 ```
 super_admin (highest)
   ↓
@@ -146,6 +162,7 @@ parent (lowest)
 ### Permission Rules
 
 **Super Admin Can:**
+
 - Everything an admin can do
 - Promote users to admin or super_admin
 - Demote admins to regular users
@@ -154,6 +171,7 @@ parent (lowest)
 - Cannot demote the last super_admin
 
 **Admin Can:**
+
 - View all users
 - Change user roles (non-admin roles only)
 - Enable/disable accounts
@@ -163,12 +181,14 @@ parent (lowest)
 - Cannot manage other admins
 
 **Regular Users Cannot:**
+
 - Access the admin panel at all
 - See the "Admin Settings" button
 
 ### Last Super Admin Protection
 
 The system automatically protects the last super admin:
+
 - Cannot be demoted
 - Cannot be disabled
 - Cannot demote themselves
@@ -181,11 +201,13 @@ This prevents lockout scenarios.
 ## 🎨 UI Features
 
 ### Mobile-Responsive
+
 - Works on phones, tablets, and desktops
 - Adaptive layout for all screen sizes
 - Touch-friendly buttons and controls
 
 ### Design Consistency
+
 - Matches existing ACK design language
 - Uses ACK color scheme
 - Consistent with Profile page style
@@ -198,6 +220,7 @@ This prevents lockout scenarios.
   - Parent: Gray (#64748b)
 
 ### Real-Time Updates
+
 - Changes reflect immediately
 - No page refresh needed
 - Activity logs update live
@@ -209,6 +232,7 @@ This prevents lockout scenarios.
 ### New Tables
 
 #### `admin_activity_log`
+
 ```sql
 id                UUID (primary key)
 performed_by      UUID (references auth.users)
@@ -221,25 +245,31 @@ ip_address        INET (optional)
 ```
 
 **Indexes:**
+
 - `idx_admin_activity_log_performed_by` on `performed_by`
 - `idx_admin_activity_log_target_user` on `target_user_id`
 - `idx_admin_activity_log_action_type` on `action_type`
 - `idx_admin_activity_log_performed_at` on `performed_at DESC`
 
 **RLS Policies:**
+
 - Admins can view all logs
 - Only the system can insert logs (via functions)
 
 ### Modified Tables
 
 #### `profiles`
+
 **New columns:**
+
 - `disabled_at` TIMESTAMPTZ (NULL = active, NOT NULL = disabled)
 
 **Modified constraints:**
+
 - `role` CHECK constraint now includes `'admin'` and `'super_admin'`
 
 **New indexes:**
+
 - `idx_profiles_disabled_at` on `disabled_at` (WHERE disabled_at IS NOT NULL)
 - `idx_profiles_role` on `role`
 
@@ -250,41 +280,53 @@ ip_address        INET (optional)
 ### Helper Functions
 
 #### `is_admin()`
+
 Returns `true` if current user is admin or super_admin.
 
 #### `is_super_admin()`
+
 Returns `true` if current user is super_admin.
 
 #### `is_last_super_admin(p_user_id UUID)`
+
 Returns `true` if the specified user is the last remaining super_admin.
 
 #### `is_staff()`
+
 Updated to include admins: Returns `true` for coach, captain, admin, or super_admin.
 
 ### Admin Operation Functions
 
 #### `promote_to_admin(p_user_id UUID, p_role TEXT)`
+
 Promotes a user to admin or super_admin.
+
 - **Security:** Only super admins can call
 - **Returns:** JSONB with success/error
 - **Logs:** activity to `admin_activity_log`
 
 #### `revoke_admin(p_user_id UUID, p_new_role TEXT)`
+
 Demotes an admin to a regular role.
+
 - **Security:** Only super admins can call
 - **Prevents:** Self-demotion, last super admin demotion
 - **Returns:** JSONB with success/error
 - **Logs:** activity to `admin_activity_log`
 
 #### `toggle_account_status(p_user_id UUID, p_disable BOOLEAN)`
+
 Enables or disables a user account.
+
 - **Security:** Admins can call
 - **Prevents:** Self-suspension, last super admin suspension
 - **Returns:** JSONB with success/error
 - **Logs:** activity to `admin_activity_log`
 
 #### `change_user_role(p_user_id UUID, p_new_role TEXT)`
+
 Changes a non-admin user's role.
+
 - **Security:** Admins can call
 - **Allowed roles:** coach, captain, senior_player, parent
 - **Prevents:** Changing admin roles (use promote/revoke instead)
@@ -292,14 +334,18 @@ Changes a non-admin user's role.
 - **Logs:** activity to `admin_activity_log`
 
 #### `get_all_users(...)`
+
 Fetches users with filtering and pagination.
+
 - **Security:** Only admins can call
 - **Filters:** role, disabled status, search term
 - **Pagination:** limit and offset
 - **Returns:** TABLE of user data
 
 #### `get_activity_history(...)`
+
 Fetches activity logs with filtering and pagination.
+
 - **Security:** Only admins can call
 - **Filters:** action type, user ID
 - **Pagination:** limit and offset
@@ -308,7 +354,9 @@ Fetches activity logs with filtering and pagination.
 ### Activity Logging
 
 #### `log_admin_activity(p_action_type TEXT, p_target_user_id UUID, p_metadata JSONB, p_description TEXT)`
+
 Logs an admin action to `admin_activity_log`.
+
 - **Security:** SECURITY DEFINER (runs as database owner)
 - **Called by:** All admin operation functions
 - **Returns:** UUID of the log entry
@@ -371,15 +419,19 @@ The system logs these action types:
 ## 🐛 Troubleshooting
 
 ### "Only admins can view all users" error
+
 **Solution:** Run the database migration. The `is_admin()` function doesn't exist yet.
 
 ### "Admin Settings" button not showing
+
 **Possible causes:**
+
 1. You haven't promoted yourself to admin yet
 2. Browser cache (hard refresh: Ctrl+Shift+R)
 3. Database migration not applied
 
 **Solution:**
+
 ```sql
 -- Check your role
 SELECT role FROM profiles WHERE id = 'YOUR_USER_ID';
@@ -389,10 +441,13 @@ UPDATE profiles SET role = 'super_admin' WHERE id = 'YOUR_USER_ID';
 ```
 
 ### "Cannot demote the last super admin"
+
 **Expected behavior:** This is a safety feature. Promote another user to super_admin first.
 
 ### Activity logs not showing
+
 **Possible causes:**
+
 1. No admin actions have been performed yet
 2. Database migration not applied
 3. `log_admin_activity()` function missing
@@ -400,12 +455,15 @@ UPDATE profiles SET role = 'super_admin' WHERE id = 'YOUR_USER_ID';
 **Solution:** Run the migration and perform an admin action (e.g., change a user's role).
 
 ### Changes not deploying
+
 **Possible causes:**
+
 1. GitHub Actions failed
 2. Firebase not logged in
 3. Build cache issue
 
 **Solution:**
+
 ```bash
 # Check GitHub Actions
 # Visit: https://github.com/anandacollegekarate00-arch/ACK/actions
@@ -420,10 +478,12 @@ firebase deploy
 ## 📝 Migration Notes
 
 ### Migration Dependencies
+
 - **Requires:** Migration 002 (parent-linking-codes.sql)
 - **Creates:** 1 new table, modifies 1 table, adds 11 functions
 
 ### Rollback (if needed)
+
 If you need to rollback this migration:
 
 ```sql
@@ -451,7 +511,7 @@ ALTER TABLE profiles DROP COLUMN IF EXISTS disabled_at;
 
 -- Restore old role constraint
 ALTER TABLE profiles DROP CONSTRAINT IF EXISTS profiles_role_check;
-ALTER TABLE profiles ADD CONSTRAINT profiles_role_check 
+ALTER TABLE profiles ADD CONSTRAINT profiles_role_check
 CHECK (role IN ('coach', 'captain', 'senior_player', 'parent'));
 
 -- Restore old is_staff function
@@ -503,6 +563,7 @@ If you encounter issues:
 The admin panel is now fully functional and ready for production use. All features are implemented, tested, and deployed.
 
 **Key Files:**
+
 - `database-migrations/003-admin-panel-system.sql` - Database schema
 - `src/features/adminPanel.tsx` - Admin panel UI
 - `src/hooks/useClubData.ts` - API functions
@@ -510,6 +571,7 @@ The admin panel is now fully functional and ready for production use. All featur
 - `src/App.tsx` - Admin panel routing
 
 **Deploy Status:**
+
 - ✅ Code committed (commit: e5cc9ef)
 - ✅ Pushed to GitHub
 - ⏳ Database migration pending (run manually)

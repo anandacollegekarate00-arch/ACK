@@ -143,7 +143,18 @@ export function greetingFor() {
   return 'Good Evening';
 }
 
-export function Dashboard({ profile, students, attendance, achievements, sessions, goToTab, push }) {
+export function Dashboard({
+  profile,
+  students,
+  attendance,
+  achievements,
+  sessions,
+  canManageStudents = true,
+  canRegisterTournaments = true,
+  canManageSessions = true,
+  goToTab,
+  push,
+}) {
   // Current-member stats only — former members (left_at set) drop out of the
   // average attendance and absence alerts, but their history still counts in
   // the dated trend charts (AttendanceTrend filters on dates, not students).
@@ -176,9 +187,11 @@ export function Dashboard({ profile, students, attendance, achievements, session
           <p className="font-bold text-sm" style={{ color: 'var(--ack-heading)' }}>
             Today's Sessions
           </p>
-          <button onClick={() => push('manageSessions')} className="text-xs font-semibold" style={{ color: ROYAL }}>
-            Manage
-          </button>
+          {canManageSessions && (
+            <button onClick={() => push('manageSessions')} className="text-xs font-semibold" style={{ color: ROYAL }}>
+              Manage
+            </button>
+          )}
         </div>
         <div className="space-y-2">
           {todaysSessions.map((s) => (
@@ -210,9 +223,13 @@ export function Dashboard({ profile, students, attendance, achievements, session
       </p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Add Student', icon: UserPlus, tint: ROYAL, action: () => goToTab('students', { addStudent: true }) },
+          ...(canManageStudents
+            ? [{ label: 'Add Student', icon: UserPlus, tint: ROYAL, action: () => goToTab('students', { addStudent: true }) }]
+            : []),
           { label: 'Mark Attendance', icon: Check, tint: SUCCESS, action: () => goToTab('attendance') },
-          { label: 'New Tournament', icon: Trophy, tint: GOLD, action: () => goToTab('achievements', { newTournament: true }) },
+          ...(canRegisterTournaments
+            ? [{ label: 'New Tournament', icon: Trophy, tint: GOLD, action: () => goToTab('achievements', { newTournament: true }) }]
+            : []),
           { label: 'Top Players', icon: Award, tint: NAVY, action: () => goToTab('analytics') },
         ].map((a) => (
           <button

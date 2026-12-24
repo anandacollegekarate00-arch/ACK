@@ -40,15 +40,20 @@ import { todayISO } from '../lib/dates';
 import { generateAdmissionId, displayName } from '../lib/identity';
 import { statsFor, monthlySeries } from '../lib/attendance';
 import { downloadCSV, parseCSV, csvToStudents } from '../lib/csv';
+import { STUDENT_CARDS_ENABLED } from '../lib/featureFlags';
+import { canDownloadStudentCard } from '../lib/permissions';
+import { getStudentCardIssue, MAX_STUDENT_CARD_BATCH_SIZE } from '../lib/studentCardLimits';
+import { useToast } from '../components/Toast';
 import { AddAchievementModal } from './/achievements';
-import { 
-  GenerateLinkingCodeModal, 
-  ManualLinkParentStudentModal, 
-  ViewActiveLinkingCodesModal 
-} from './/linkingCodes';
+import { GenerateLinkingCodeModal, ManualLinkParentStudentModal, ViewActiveLinkingCodesModal } from './/linkingCodes';
 
 // Cross-references used by the profile page — module-level so the memo that
 // consumes them stays dependency-clean.
+const LazyStudentCardPanel = React.lazy(() => import('./studentCards').then((module) => ({ default: module.StudentCardPanel })));
+const LazyStudentCardsBatchPanel = React.lazy(() =>
+  import('./studentCards').then((module) => ({ default: module.StudentCardsBatchPanel }))
+);
+
 function tournamentFor(a, tournaments) {
   return tournaments.find((t) => t.id === a.tournament_id);
 }
@@ -56,7 +61,7 @@ function seriesFor(t, tournamentSeries) {
   return t && tournamentSeries.find((s) => s.id === t.series_id);
 }
 
-export function StudentFormModal({ students, existing = undefined, onClose, onSave }) {
+export function StudentFormModal({ students, existing = undefined, canPromoteBelts = true, onClose, onSave }) {
   const [form, setForm] = React.useState(
     existing || {
       name: '',
@@ -81,8 +86,8 @@ export function StudentFormModal({ students, existing = undefined, onClose, onSa
   }
   function submit() {
     if (!form.name || !form.dob) return;
-    if (existing) {
-      onSave(form);
+    if (existing && !canPromoteBelts) {
+      onSave({ ...form, belt: existing.belt });
       return;
     }
     // The database assigns admission_id server-side (see database-schema.sql).
@@ -135,13 +140,21 @@ export function StudentFormModal({ students, existing = undefined, onClose, onSa
           />
         </Field>
         <Field label="Kyu">
-          <select className={inputCls} value={form.belt} onChange={(e) => set('belt', e.target.value)}>
+          <select
+            className={inputCls}
+            value={form.belt}
+            disabled={!!existing && !canPromoteBelts}
+            onChange={(e) => set('belt', e.target.value)}
+          >
             {BELTS.map((b) => (
               <option key={b} value={b}>
                 {b}
               </option>
             ))}
           </select>
+          {existing && !canPromoteBelts && (
+            <p className="text-[11px] text-[var(--ack-muted)] mt-1">Belt changes require the Promote Belts permission.</p>
+          )}
         </Field>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -365,13 +378,24 @@ export function ImportStudentsModal({ roster, onClose, onImport }) {
   );
 }
 
-export function StudentsView({ students, attendance, onAddStudent, openStudent, autoOpenAdd, onConsumeAutoOpen, onImportStudents, readOnly = false }) {
+export function StudentsView({
+  students,
+  attendance,
+  onAddStudent,
+  openStudent,
+  autoOpenAdd,
+  onConsumeAutoOpen,
+  onImportStudents,
+  readOnly = false,
+}) {
   const [query, setQuery] = React.useState('');
   const [filterBy, setFilterBy] = React.useState('All');
   const [selectedBelt, setSelectedBelt] = React.useState(null);
   const [selectedGrade, setSelectedGrade] = React.useState(null);
   const [showAdd, setShowAdd] = React.useState(false);
   const [showImport, setShowImport] = React.useState(false);
+  const [selectedCardStudentIds, setSelectedCardStudentIds] = React.useState<string[]>([]);
+  const [cardSelectionNotice, setCardSelectionNotice] = React.useState('');
 
   React.useEffect(() => {
     if (autoOpenAdd) {
@@ -387,41 +411,100 @@ export function StudentsView({ students, attendance, onAddStudent, openStudent, 
     setQuery('');
   }
 
-  // gradeKey extracts the leading numeric part so "12m6" groups with "12"
-  const gradeKey = (g: string) => { const m = String(g || '').replace(/^(class|grade)\s*/i, '').match(/^(\d+)/); return m ? m[1] : String(g || ''); };
-  const VALID_GRADES = ['1','2','3','4','5','6','7','8','9','10','11','12','13'];
-  const numericGrades = VALID_GRADES.filter((g) => students.some((s) => gradeKey(s.grade) === g));
-  const nonNumericGrades: string[] = Array.from(
-    new Set<string>(
-      students
-        .map((s) => (s.grade || '').trim())
-        .filter((g) => g && !/^\d/.test(g))
-    )
-  ).sort();
-  const distinctGrades: string[] = [...numericGrades, ...nonNumericGrades];
-  const distinctBelts = BELTS.filter((b) => students.some((s) => s.belt === b));
+  function cardIssueFor(student) {
+    return getStudentCardIssue({
+      studentId: student.id,
+      fullName: student.full_name?.trim() || student.name?.trim() || '',
+      grade: student.grade,
+      admissionId: student.admission_id || '',
+    });
+  }
 
-  // Count students per filter section
-  const beltCount = (b: string) => activeStudents.filter((s) => s.belt === b).length;
-  const gradeCount = (g: string) => activeStudents.filter((s) => gradeKey(s.grade) === g || (s.grade || '').trim() === g).length;
-  const sectionCount = (f: string) => {
-    if (f === 'All') return activeStudents.length;
-    if (f === 'Former members') return formerStudents.length;
-    return 0;
-  };
+  function toggleCardStudent(studentId: string, selected: boolean) {
+    setCardSelectionNotice('');
+    if (!selected) {
+      setSelectedCardStudentIds((current) => current.filter((id) => id !== studentId));
+      return;
+    }
+    const target = activeStudents.find((student) => student.id === studentId);
+    if (!target) return;
+    const issue = cardIssueFor(target);
+    if (issue) {
+      setCardSelectionNotice(`${displayName(target)}: ${issue}`);
+      return;
+    }
+    setSelectedCardStudentIds((current) => {
+      const validCurrent = current.filter((id) => activeStudents.some((s) => s.id === id));
+      if (validCurrent.includes(studentId)) return validCurrent;
+      if (validCurrent.length >= MAX_STUDENT_CARD_BATCH_SIZE) {
+        setCardSelectionNotice(`Select no more than ${MAX_STUDENT_CARD_BATCH_SIZE} students per batch.`);
+        return validCurrent;
+      }
+      return [...validCurrent, studentId];
+    });
+  }
+
+  // gradeKey extracts the leading numeric part so "12m6" groups with "12"
+  const gradeKey = React.useCallback((g: string) => {
+    const m = String(g || '')
+      .replace(/^(class|grade)\s*/i, '')
+      .match(/^(\d+)/);
+    return m ? m[1] : String(g || '');
+  }, []);
+  const distinctGrades: string[] = React.useMemo(() => {
+    const validGrades = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'];
+    const numeric = validGrades.filter((g) => students.some((s) => gradeKey(s.grade) === g));
+    const nonNumeric = Array.from(new Set<string>(students.map((s) => (s.grade || '').trim()).filter((g) => g && !/^\d/.test(g)))).sort();
+    return [...numeric, ...nonNumeric];
+  }, [gradeKey, students]);
+  const distinctBelts = React.useMemo(() => BELTS.filter((b) => students.some((s) => s.belt === b)), [students]);
 
   // Former members (left_at set) live behind their own filter — the main
   // roster, imports and attendance stay purely active-member.
-  const activeStudents = students.filter((s) => !s.left_at);
-  const formerStudents = students.filter((s) => s.left_at);
+  const activeStudents = React.useMemo(() => students.filter((s) => !s.left_at), [students]);
+  const formerStudents = React.useMemo(() => students.filter((s) => s.left_at), [students]);
 
-  const filtered = (filterBy === 'Former members' ? formerStudents : activeStudents).filter((s) => {
-    if (filterBy === 'Belt') return selectedBelt ? s.belt === selectedBelt : true;
-    if (filterBy === 'Grade') return selectedGrade ? gradeKey(s.grade) === selectedGrade || (s.grade || '').trim() === selectedGrade : true;
+  // Prune stale IDs if selected students are deleted or marked as former members.
+  React.useEffect(() => {
+    setSelectedCardStudentIds((current) => {
+      const activeIds = new Set(activeStudents.map((s) => s.id));
+      const next = current.filter((id) => activeIds.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [activeStudents]);
+
+  const filtered = React.useMemo(() => {
+    const pool = filterBy === 'Former members' ? formerStudents : activeStudents;
     const q = query.toLowerCase();
-    if (!q) return true;
-    return displayName(s).toLowerCase().includes(q) || s.admission_id.toLowerCase().includes(q);
-  });
+    return pool.filter((s) => {
+      if (filterBy === 'Belt') return selectedBelt ? s.belt === selectedBelt : true;
+      if (filterBy === 'Grade')
+        return selectedGrade ? gradeKey(s.grade) === selectedGrade || (s.grade || '').trim() === selectedGrade : true;
+      if (!q) return true;
+      return displayName(s).toLowerCase().includes(q) || s.admission_id.toLowerCase().includes(q);
+    });
+  }, [activeStudents, filterBy, formerStudents, gradeKey, query, selectedBelt, selectedGrade]);
+  const visibleActiveStudents = React.useMemo(() => filtered.filter((student) => !student.left_at), [filtered]);
+  const eligibleVisibleStudents = React.useMemo(
+    () =>
+      visibleActiveStudents.filter(
+        (student) =>
+          !getStudentCardIssue({
+            studentId: student.id,
+            fullName: student.full_name?.trim() || student.name?.trim() || '',
+            grade: student.grade,
+            admissionId: student.admission_id || '',
+          })
+      ),
+    [visibleActiveStudents]
+  );
+  const selectedCardStudents = React.useMemo(
+    () => activeStudents.filter((student) => selectedCardStudentIds.includes(student.id)),
+    [activeStudents, selectedCardStudentIds]
+  );
+  const canBatchCards = STUDENT_CARDS_ENABLED && !readOnly;
+  const allVisibleSelected =
+    eligibleVisibleStudents.length > 0 && eligibleVisibleStudents.every((student) => selectedCardStudentIds.includes(student.id));
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6 relative">
@@ -478,13 +561,14 @@ export function StudentsView({ students, attendance, onAddStudent, openStudent, 
             <Download size={13} /> Export CSV
           </button>
           {!readOnly && (
-          <button
-            onClick={() => setShowImport(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap text-white"
-            style={{ background: ROYAL }}
-          >
-            <UploadCloud size={13} /> Import CSV
-          </button>)}
+            <button
+              onClick={() => setShowImport(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap text-white"
+              style={{ background: ROYAL }}
+            >
+              <UploadCloud size={13} /> Import CSV
+            </button>
+          )}
         </div>
       </div>
 
@@ -588,9 +672,57 @@ export function StudentsView({ students, attendance, onAddStudent, openStudent, 
       {filterBy === 'Former members' && formerStudents.length > 0 && (
         <div className="mb-4 p-3 rounded-xl" style={{ background: '#fef3c7', border: '1px solid #f59e0b' }}>
           <p className="text-xs font-semibold" style={{ color: '#92400e' }}>
-            📚 Past Students Section — These students have left the club but their records are preserved. Parents can still view their history.
+            📚 Past Students Section — These students have left the club but their records are preserved. Parents can still view their
+            history.
           </p>
         </div>
+      )}
+
+      {canBatchCards && (
+        <section className="mb-4" aria-label="Student card batch tools">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[var(--ack-text)]">
+              {selectedCardStudents.length}/{MAX_STUDENT_CARD_BATCH_SIZE} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCardSelectionNotice('');
+                setSelectedCardStudentIds(eligibleVisibleStudents.map((student) => student.id));
+              }}
+              disabled={
+                eligibleVisibleStudents.length === 0 || eligibleVisibleStudents.length > MAX_STUDENT_CARD_BATCH_SIZE || allVisibleSelected
+              }
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--ack-border)] text-[var(--ack-text)] disabled:opacity-50"
+            >
+              {`Select only visible (${eligibleVisibleStudents.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCardStudentIds([]);
+                setCardSelectionNotice('');
+              }}
+              disabled={selectedCardStudents.length === 0}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--ack-border)] text-[var(--ack-text)] disabled:opacity-50"
+            >
+              Clear selection
+            </button>
+            {eligibleVisibleStudents.length > MAX_STUDENT_CARD_BATCH_SIZE && (
+              <span className="text-xs text-[var(--ack-muted)]">Select up to {MAX_STUDENT_CARD_BATCH_SIZE} students individually.</span>
+            )}
+          </div>
+          {cardSelectionNotice && (
+            <p role="alert" className="text-xs text-amber-700 mt-2">
+              {cardSelectionNotice}
+            </p>
+          )}
+          {selectedCardStudents.length > 0 && (
+            <React.Suspense fallback={<p className="text-xs text-[var(--ack-muted)] mt-3">Loading card tools…</p>}>
+              <LazyStudentCardsBatchPanel students={selectedCardStudents} />
+            </React.Suspense>
+          )}
+        </section>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
@@ -598,6 +730,26 @@ export function StudentsView({ students, attendance, onAddStudent, openStudent, 
           const st = statsFor(s.id, attendance);
           return (
             <Card key={s.id} className="p-4 flex flex-col">
+              {canBatchCards &&
+                !s.left_at &&
+                (() => {
+                  const issue = cardIssueFor(s);
+                  return (
+                    <label
+                      className={`flex items-center gap-2 mb-3 text-xs ${issue ? 'text-amber-700' : 'text-[var(--ack-muted)]'}`}
+                      title={issue || undefined}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedCardStudentIds.includes(s.id)}
+                        disabled={!!issue}
+                        onChange={(event) => toggleCardStudent(s.id, event.target.checked)}
+                        aria-label={`Select ${displayName(s)} for an ID-card batch`}
+                      />
+                      {issue ? issue : 'Select for ID-card batch'}
+                    </label>
+                  );
+                })()}
               <div className="flex items-center gap-3 mb-2">
                 <Avatar name={displayName(s)} size={48} />
                 <div className="flex-1 min-w-0">
@@ -639,14 +791,15 @@ export function StudentsView({ students, attendance, onAddStudent, openStudent, 
       </div>
 
       {!readOnly && (
-      <button
-        onClick={() => setShowAdd(true)}
-        className="fixed bottom-24 right-5 sm:bottom-6 sm:right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg z-30 active:scale-95 transition-transform"
-        style={{ background: ROYAL }}
-        title="Add New Student"
-      >
-        <Plus size={24} color="#fff" />
-      </button>)}
+        <button
+          onClick={() => setShowAdd(true)}
+          className="fixed bottom-24 right-5 sm:bottom-6 sm:right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg z-30 active:scale-95 transition-transform"
+          style={{ background: ROYAL }}
+          title="Add New Student"
+        >
+          <Plus size={24} color="#fff" />
+        </button>
+      )}
 
       {showAdd && (
         <StudentFormModal
@@ -907,6 +1060,8 @@ export function StudentProfilePage({
   profiles = [],
   parentLinks = [],
   readOnly = false,
+  canPromoteBelts = !readOnly,
+  isLinkedParentChild = false,
   onUpdate = undefined,
   onMarkLeft = undefined,
   onReinstate = undefined,
@@ -920,6 +1075,7 @@ export function StudentProfilePage({
   onGetActiveLinkingCodes = undefined,
   openTournament = undefined,
 }) {
+  const { showToast, ToastComponent } = useToast();
   const [showEdit, setShowEdit] = React.useState(false);
   const [showAddAchievement, setShowAddAchievement] = React.useState(false);
   const [editingAchievement, setEditingAchievement] = React.useState(null);
@@ -940,7 +1096,6 @@ export function StudentProfilePage({
     .filter((l) => l.student_id === student.id)
     .map((l) => profiles.find((p) => p.id === l.parent_id))
     .filter(Boolean);
-  const hasParentAccount = parentProfiles.length > 0;
 
   // Upcoming Tournaments — events this student is registered for whose
   // tournament hasn't happened yet (or has no date set).
@@ -959,6 +1114,7 @@ export function StudentProfilePage({
 
   return (
     <div className={`p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto ${readOnly ? 'pb-8' : 'pb-24 sm:pb-6'}`}>
+      {ToastComponent}
       <Card className="p-5 mb-4">
         <div className="flex flex-col items-center text-center mb-4">
           <Avatar name={displayName(student)} size={72} />
@@ -968,7 +1124,7 @@ export function StudentProfilePage({
           <p className="text-xs text-[var(--ack-muted)] mb-2">{student.admission_id}</p>
           <div className="flex items-center gap-2">
             <BeltBadge belt={student.belt} />
-            {!readOnly && !isFormer && (
+            {!readOnly && canPromoteBelts && !isFormer && (
               <button
                 onClick={() => setShowChangeBelt(true)}
                 className="w-6 h-6 rounded-full flex items-center justify-center"
@@ -1100,6 +1256,12 @@ export function StudentProfilePage({
         </p>
       </Card>
 
+      {canDownloadStudentCard({ featureEnabled: STUDENT_CARDS_ENABLED, readOnly, isLinkedParentChild }) && (
+        <React.Suspense fallback={<p className="text-xs text-[var(--ack-muted)] mb-4">Loading card tools…</p>}>
+          <LazyStudentCardPanel student={student} />
+        </React.Suspense>
+      )}
+
       <Card className="p-4 mb-4">
         <p className="font-bold text-sm mb-3" style={{ color: 'var(--ack-heading)' }}>
           Information
@@ -1138,7 +1300,7 @@ export function StudentProfilePage({
         </div>
       </Card>
 
-      {!readOnly && (
+      {!readOnly && onGenerateLinkingCode && (
         <Card className="p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <p className="font-bold text-sm" style={{ color: 'var(--ack-heading)' }}>
@@ -1172,8 +1334,7 @@ export function StudentProfilePage({
                   Linking Code System
                 </p>
                 <p className="text-[11px] text-[var(--ack-muted)]">
-                  Generate a secure code for parents to link their account to this student. 
-                  Code expires in 24 hours and is shown only once.
+                  Generate a secure code for parents to link their account to this student. Code expires in 24 hours and is shown only once.
                 </p>
               </div>
             </div>
@@ -1223,7 +1384,7 @@ export function StudentProfilePage({
         </div>
       )}
 
-      {!readOnly && (
+      {!isLinkedParentChild && onAddAchievement && (
         <button
           onClick={() => setShowAddAchievement(true)}
           className="w-full mb-4 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2"
@@ -1274,22 +1435,26 @@ export function StudentProfilePage({
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[11px] text-[var(--ack-muted)]">{a.date}</span>
-                      {!readOnly && (
+                      {!isLinkedParentChild && (onUpdateAchievement || onDeleteAchievement) && (
                         <div className="flex gap-1">
-                          <button
-                            onClick={() => setEditingAchievement(a)}
-                            className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
-                            title="Edit achievement"
-                          >
-                            <Edit2 size={14} color={ROYAL} />
-                          </button>
-                          <button
-                            onClick={() => setDeletingAchievement(a)}
-                            className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
-                            title="Delete achievement"
-                          >
-                            <Trash2 size={14} color="#ef4444" />
-                          </button>
+                          {onUpdateAchievement && (
+                            <button
+                              onClick={() => setEditingAchievement(a)}
+                              className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
+                              title="Edit achievement"
+                            >
+                              <Edit2 size={14} color={ROYAL} />
+                            </button>
+                          )}
+                          {onDeleteAchievement && (
+                            <button
+                              onClick={() => setDeletingAchievement(a)}
+                              className="p-1 rounded hover:bg-[var(--ack-card)] transition-colors"
+                              title="Delete achievement"
+                            >
+                              <Trash2 size={14} color="#ef4444" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1318,14 +1483,33 @@ export function StudentProfilePage({
         <StudentFormModal
           students={[]}
           existing={student}
+          canPromoteBelts={canPromoteBelts}
           onClose={() => setShowEdit(false)}
           onSave={async (s) => {
-            await onUpdate(s);
-            setShowEdit(false);
+            try {
+              await onUpdate(s);
+              showToast('Student updated');
+              setShowEdit(false);
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not update student', 'error');
+            }
           }}
         />
       )}
-      {showChangeBelt && <ChangeBeltModal student={student} onClose={() => setShowChangeBelt(false)} onSave={onUpdate} />}
+      {showChangeBelt && (
+        <ChangeBeltModal
+          student={student}
+          onClose={() => setShowChangeBelt(false)}
+          onSave={async (s) => {
+            try {
+              await onUpdate(s);
+              showToast('Belt rank updated');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not update belt rank', 'error');
+            }
+          }}
+        />
+      )}
       {showAddAchievement && (
         <AddAchievementModal
           students={[student]}
@@ -1334,8 +1518,13 @@ export function StudentProfilePage({
           existing={undefined}
           onClose={() => setShowAddAchievement(false)}
           onSave={async (a) => {
-            await onAddAchievement(a);
-            setShowAddAchievement(false);
+            try {
+              await onAddAchievement(a);
+              showToast('Achievement added');
+              setShowAddAchievement(false);
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not add achievement', 'error');
+            }
           }}
         />
       )}
@@ -1347,8 +1536,13 @@ export function StudentProfilePage({
           existing={editingAchievement}
           onClose={() => setEditingAchievement(null)}
           onSave={async (a) => {
-            await onUpdateAchievement(a);
-            setEditingAchievement(null);
+            try {
+              await onUpdateAchievement(a);
+              showToast('Achievement updated');
+              setEditingAchievement(null);
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not update achievement', 'error');
+            }
           }}
         />
       )}
@@ -1359,8 +1553,14 @@ export function StudentProfilePage({
           confirmLabel="Delete"
           onCancel={() => setDeletingAchievement(null)}
           onConfirm={async () => {
-            await onDeleteAchievement(deletingAchievement.id);
-            setDeletingAchievement(null);
+            try {
+              await onDeleteAchievement(deletingAchievement.id);
+              showToast('Achievement removed');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not delete achievement', 'error');
+            } finally {
+              setDeletingAchievement(null);
+            }
           }}
         />
       )}
@@ -1371,8 +1571,14 @@ export function StudentProfilePage({
           confirmLabel="Mark as Past Student"
           onCancel={() => setConfirmMarkLeft(false)}
           onConfirm={async () => {
-            await onMarkLeft(student.id);
-            setConfirmMarkLeft(false);
+            try {
+              await onMarkLeft(student.id);
+              showToast('Student marked as past member');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not update student status', 'error');
+            } finally {
+              setConfirmMarkLeft(false);
+            }
           }}
         />
       )}
@@ -1383,8 +1589,14 @@ export function StudentProfilePage({
           confirmLabel="Delete Permanently"
           onCancel={() => setConfirmErase(false)}
           onConfirm={async () => {
-            await onDelete(student.id);
-            setConfirmErase(false);
+            try {
+              await onDelete(student.id);
+              showToast('Student deleted');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not delete student', 'error');
+            } finally {
+              setConfirmErase(false);
+            }
           }}
         />
       )}
@@ -1399,11 +1611,7 @@ export function StudentProfilePage({
         />
       )}
       {showGenerateLinkingCode && onGenerateLinkingCode && (
-        <GenerateLinkingCodeModal 
-          student={student} 
-          onClose={() => setShowGenerateLinkingCode(false)} 
-          onGenerate={onGenerateLinkingCode} 
-        />
+        <GenerateLinkingCodeModal student={student} onClose={() => setShowGenerateLinkingCode(false)} onGenerate={onGenerateLinkingCode} />
       )}
       {showManualLink && onManualLinkParentStudent && (
         <ManualLinkParentStudentModal

@@ -1,6 +1,6 @@
 /**
  * Run this after you have credentials from Google/Facebook/Apple.
- * 
+ *
  * Usage:
  *   node enable-oauth.mjs --google --id YOUR_ID --secret YOUR_SECRET
  *   node enable-oauth.mjs --facebook --id YOUR_ID --secret YOUR_SECRET
@@ -12,7 +12,7 @@ const PROJECT_REF = 'velrrklvyefnpvrkidww';
 const ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
 
 const args = process.argv.slice(2);
-const provider = args.find(a => ['--google','--facebook','--apple'].includes(a))?.slice(2);
+const provider = args.find((a) => ['--google', '--facebook', '--apple'].includes(a))?.slice(2);
 const clientId = args[args.indexOf('--id') + 1];
 const clientSecret = args[args.indexOf('--secret') + 1];
 
@@ -33,14 +33,14 @@ function patch(body) {
       method: 'PATCH',
       rejectUnauthorized: false,
       headers: {
-        'Authorization': `Bearer ${ACCESS_TOKEN}`,
+        Authorization: `Bearer ${ACCESS_TOKEN}`,
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(data),
       },
     };
-    const req = https.request(options, res => {
+    const req = https.request(options, (res) => {
       let raw = '';
-      res.on('data', c => raw += c);
+      res.on('data', (c) => (raw += c));
       res.on('end', () => resolve({ status: res.statusCode, data: JSON.parse(raw) }));
     });
     req.on('error', reject);
@@ -50,9 +50,9 @@ function patch(body) {
 }
 
 const payloads = {
-  google:   { external_google_enabled: true,   external_google_client_id: clientId,   external_google_secret: clientSecret },
+  google: { external_google_enabled: true, external_google_client_id: clientId, external_google_secret: clientSecret },
   facebook: { external_facebook_enabled: true, external_facebook_client_id: clientId, external_facebook_secret: clientSecret },
-  apple:    { external_apple_enabled: true,     external_apple_client_id: clientId,    external_apple_secret: clientSecret },
+  apple: { external_apple_enabled: true, external_apple_client_id: clientId, external_apple_secret: clientSecret },
 };
 
 const { status, data } = await patch(payloads[provider]);

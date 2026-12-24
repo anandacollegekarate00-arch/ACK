@@ -1,15 +1,13 @@
-﻿import React from 'react';
-import { Users, Bell, Edit3, Mail, Phone, KeyRound, Moon, LogOut, RefreshCw, X, Shield, Plus, Trash2, ChevronRight, BookOpen } from '../icons';
-import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
-import { useToast } from '../components/Toast';
+import React from 'react';
+import { Bell, Edit3, Mail, Phone, KeyRound, Moon, LogOut, RefreshCw, Shield, Plus, Trash2, ChevronRight, BookOpen } from '../icons';
+import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, ProgressRing } from '../components/ui';
 import { ROYAL, DANGER, WARNING, SUCCESS } from '../lib/theme';
-import { displayName } from '../lib/identity';
+import { isAdminRole, isStaffRole } from '../lib/permissions';
 import { StudentProfilePage } from './/students';
 import { MiniBarChart } from '../components/charts';
-import { ProgressRing } from '../components/ui';
 import { AttendanceOverview } from '../types';
 import { UserManagementPanel } from './userManagement';
-import { RedeemLinkingCodeModal } from './linkingCodes';
+import { ChangeRequestsPanel, ChildSelector, EmptyState, LinkChildModal } from './parentDashboard';
 
 export function EditProfileModal({ profile, onClose, onSave }) {
   const [name, setName] = React.useState(profile.name || '');
@@ -147,377 +145,10 @@ export function ChangePasswordModal({ supabaseClient, onClose, required = false 
   );
 }
 
-export function CreateParentLoginModal({ student, onClose, onCreate }) {
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState('');
-  const [done, setDone] = React.useState(false);
-  const [generatedPassword, setGeneratedPassword] = React.useState('');
-  const phone = student.guardian_whatsapp || '';
-  const digits = phone.replace(/\D/g, '');
-
-  async function submit() {
-    if (!digits) {
-      setError('Add a WhatsApp number for this student first, via Edit → Guardian Information.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      // onCreate returns the one-time password the DB generated, or 'LINKED_TO_EXISTING'
-      const result = await onCreate({ phone, studentIds: [student.id], name: `${displayName(student)}'s guardian` });
-      
-      if (result === 'LINKED_TO_EXISTING') {
-        setGeneratedPassword('');
-        setDone(true);
-        setError(''); // Clear any errors
-      } else {
-        setGeneratedPassword(result || '');
-        setDone(true);
-      }
-    } catch (e) {
-      const msg = e.message || 'Could not create that login.';
-      if (msg.includes('already exists')) {
-        setError('A parent account with this phone number already exists. Go to Profile → Parent Logins to link more students to it.');
-      } else {
-        setError(msg);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal title="Create Parent Login" onClose={onClose}>
-      {done ? (
-        <div>
-          {generatedPassword ? (
-            <>
-              <p className="text-sm text-[var(--ack-text)] mb-2">Login created. Share these with the parent:</p>
-              <div className="bg-[var(--ack-surface-2)] rounded-xl p-3 text-xs space-y-1 mb-3">
-                <p>
-                  Login ID (WhatsApp number): <span className="font-bold">{phone}</span>
-                </p>
-                <p>
-                  One-time password: <span className="font-bold">{generatedPassword}</span>
-                </p>
-              </div>
-              <p className="text-xs text-[var(--ack-muted)]">
-                This password is random and shown only once. The parent must change it on first sign-in — the app will ask them automatically.
-                You can generate a new one from the Parent Logins panel anytime.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-green-600 mb-2">✓ Student linked to existing parent account successfully!</p>
-              <p className="text-xs text-[var(--ack-muted)]">
-                A parent account with this phone number already existed. {displayName(student)} has been linked to it.
-              </p>
-            </>
-          )}
-        </div>
-      ) : (
-        <>
-          <p className="text-xs text-[var(--ack-muted)] mb-3">
-            Creates a read-only login for {displayName(student)}'s parent, using their WhatsApp number as the login ID. A random one-time
-            password is generated and shown once — the parent must change it after their first sign-in.
-          </p>
-          <div className="bg-[var(--ack-surface-2)] rounded-xl p-3 text-xs mb-3">
-            <p className="text-[var(--ack-muted)]">WhatsApp number on file</p>
-            <p className="font-bold" style={{ color: 'var(--ack-heading)' }}>
-              {phone || '— not set —'}
-            </p>
-          </div>
-          {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
-          <PrimaryButton onClick={submit} disabled={busy} className="w-full">
-            {busy ? 'Creating…' : 'Create Login'}
-          </PrimaryButton>
-        </>
-      )}
-    </Modal>
-  );
-}
-
-export function ResetParentPasswordDialog({ parentProfile, onClose, onReset }) {
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState('');
-  const [done, setDone] = React.useState(false);
-  const [newPassword, setNewPassword] = React.useState('');
-
-  async function confirm() {
-    setBusy(true);
-    setError('');
-    try {
-      setNewPassword((await onReset(parentProfile.id)) || '');
-      setDone(true);
-    } catch (e) {
-      setError(e.message || 'Could not reset that password.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal title="Reset Parent Password" onClose={onClose}>
-      {done ? (
-        <div>
-          <p className="text-sm text-[var(--ack-text)] mb-2">Password reset. Share this new one-time password with the parent:</p>
-          <div className="bg-[var(--ack-surface-2)] rounded-xl p-3 text-xs mb-3">
-            <p>
-              New password: <span className="font-bold">{newPassword || '—'}</span>
-            </p>
-          </div>
-          <p className="text-xs text-[var(--ack-muted)]">
-            It's random and shown only once. The app will ask the parent to change it at their next sign-in.
-          </p>
-        </div>
-      ) : (
-        <>
-          <p className="text-xs text-[var(--ack-muted)] mb-3">
-            This generates a new random one-time password for <span className="font-semibold">{parentProfile.name}</span>. It will be shown
-            once, right here — share it with the parent.
-          </p>
-          {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
-          <PrimaryButton onClick={confirm} disabled={busy} className="w-full" style={{ background: WARNING }}>
-            {busy ? 'Resetting…' : 'Reset Password'}
-          </PrimaryButton>
-        </>
-      )}
-    </Modal>
-  );
-}
-
-export function ParentAccountsPanel({
-  students,
-  profiles,
-  parentLinks,
-  onCreate,
-  onLinkStudent,
-  onUnlinkStudent,
-  onResetPassword,
-  onClose,
-}) {
-  const [selectedIds, setSelectedIds] = React.useState([]);
-  const [email, setEmail] = React.useState('');
-  const [password, setPassword] = React.useState('');
-  const [error, setError] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
-  const [resetTarget, setResetTarget] = React.useState(null);
-  const { showToast, ToastComponent } = useToast();
-  const parentProfiles = profiles.filter((p) => p.role === 'parent');
-
-  function studentName(id) {
-    return displayName(students.find((s) => s.id === id)) || 'Unknown';
-  }
-
-  function linkedStudentIds(parentId) {
-    return parentLinks.filter((l) => l.parent_id === parentId).map((l) => l.student_id);
-  }
-
-  function toggleSelected(id) {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }
-
-  async function submit() {
-    if (selectedIds.length === 0) {
-      setError('Select at least one student to link.');
-      return;
-    }
-    if (!email || !password) {
-      setError('Email and password are required.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const names = selectedIds.map(studentName).join(', ');
-      await onCreate({ email: email.trim(), password, studentIds: selectedIds, name: `${names}'s guardian` });
-      showToast('Parent account created successfully');
-      setEmail('');
-      setPassword('');
-      setSelectedIds([]);
-    } catch (e) {
-      setError(e.message || 'Could not create that account.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal title="Parent Logins" onClose={onClose} wide>
-      {ToastComponent}
-      <p className="text-xs text-[var(--ack-muted)] mb-3">
-        Create a login for a parent and link it to one or more of their children. Parents can only view their own children, read-only. Share
-        the password with them directly — they can change it after logging in. To create a login by WhatsApp number instead, use the "Create
-        Parent Login" button on the student's own profile.
-      </p>
-      <Field label="Students (select one or more)">
-        {students.length === 0 ? (
-          <p className="text-xs text-[var(--ack-muted)]">No students yet — add students first.</p>
-        ) : (
-          <div className="space-y-1.5 max-h-44 overflow-y-auto">
-            {students.map((s) => (
-              <label
-                key={s.id}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2 cursor-pointer"
-                style={{ background: selectedIds.includes(s.id) ? `${ROYAL}14` : 'var(--ack-surface-2)' }}
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(s.id)}
-                  onChange={() => toggleSelected(s.id)}
-                  className="accent-[#1F5EFF]"
-                />
-                <span className="text-sm font-medium" style={{ color: 'var(--ack-heading)' }}>
-                  {displayName(s)}
-                </span>
-                <span className="text-[11px] text-[var(--ack-muted)] ml-auto">{s.admission_id}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </Field>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Parent's email">
-          <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label="Temporary password">
-          <input className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-      </div>
-      {error && <p className="text-xs text-red-600 mb-2">{error}</p>}
-      <PrimaryButton onClick={submit} disabled={busy} className="w-full mb-4">
-        {busy ? 'Creating…' : 'Create parent login'}
-      </PrimaryButton>
-      <div className="space-y-2">
-        {parentProfiles.map((p) => (
-          <ParentRow
-            key={p.id}
-            parent={p}
-            students={students}
-            linkedIds={linkedStudentIds(p.id)}
-            onLink={(studentId) => {
-              onLinkStudent(p.id, studentId);
-              showToast('Student linked successfully');
-            }}
-            onUnlink={(studentId) => onUnlinkStudent(p.id, studentId)}
-            onReset={() => setResetTarget(p)}
-          />
-        ))}
-        {parentProfiles.length === 0 && <p className="text-xs text-[var(--ack-muted)] text-center py-4">No parent logins created yet.</p>}
-      </div>
-      {resetTarget && (
-        <ResetParentPasswordDialog parentProfile={resetTarget} onClose={() => setResetTarget(null)} onReset={onResetPassword} />
-      )}
-    </Modal>
-  );
-}
-
-function ParentRow({ parent, students, linkedIds, onLink, onUnlink, onReset }) {
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState('');
-  const [pendingStudent, setPendingStudent] = React.useState('');
-  const available = students.filter((s) => !linkedIds.includes(s.id));
-
-  async function add() {
-    if (!pendingStudent) return;
-    setBusy(true);
-    setError('');
-    try {
-      await onLink(pendingStudent);
-      setPendingStudent('');
-    } catch (e) {
-      setError(e.message || 'Could not link that student.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(studentId) {
-    setBusy(true);
-    setError('');
-    try {
-      await onUnlink(studentId);
-    } catch (e) {
-      setError(e.message || 'Could not unlink that student.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="bg-[var(--ack-surface-2)] rounded-xl p-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold truncate" style={{ color: 'var(--ack-heading)' }}>
-            {parent.name}
-          </p>
-          {linkedIds.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 mt-1.5">
-              {linkedIds.map((sid) => (
-                <span
-                  key={sid}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                  style={{ background: `${ROYAL}14`, color: ROYAL }}
-                >
-                  {studentNameFor(sid, students)}
-                  <button onClick={() => remove(sid)} disabled={busy} title="Unlink student" className="hover:opacity-70">
-                    <X size={10} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[11px] text-[var(--ack-muted)] mt-1">No students linked</p>
-          )}
-        </div>
-        <button
-          onClick={onReset}
-          className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg shrink-0"
-          style={{ background: `${WARNING}14`, color: WARNING }}
-        >
-          Reset Password
-        </button>
-      </div>
-      {available.length > 0 && (
-        <div className="flex gap-2 mt-2.5">
-          <select className={`${inputCls} !py-2 !text-xs`} value={pendingStudent} onChange={(e) => setPendingStudent(e.target.value)}>
-            <option value="">Add another child…</option>
-            {available.map((s) => (
-              <option key={s.id} value={s.id}>
-                {displayName(s)} ({s.admission_id})
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={add}
-            disabled={busy || !pendingStudent}
-            className="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold text-white"
-            style={{ background: ROYAL }}
-          >
-            Link
-          </button>
-        </div>
-      )}
-      {error && <p className="text-[11px] text-red-600 mt-1.5">{error}</p>}
-    </div>
-  );
-}
-
-function studentNameFor(id, students) {
-  const s = students.find((x) => x.id === id);
-  return s ? displayName(s) : 'Unknown';
-}
-
 export function ProfileView({
   profile,
   user,
-  students,
   profiles,
-  parentLinks,
   userPermissions,
   onSignOut,
   onUpdateProfile,
@@ -536,10 +167,8 @@ export function ProfileView({
   const [showEditModal, setShowEditModal] = React.useState(false);
   const [showUserManagement, setShowUserManagement] = React.useState(false);
 
-  // Debug: Log profile role
-  React.useEffect(() => {
-    console.log('ProfileView - Current profile role:', profile.role);
-  }, [profile.role]);
+  const canManageUsers = isStaffRole(profile.role);
+  const canOpenAdminPanel = isAdminRole(profile.role);
 
   function roleLabel(role: string): string {
     if (role === 'captain') return 'Club Captain';
@@ -550,10 +179,7 @@ export function ProfileView({
     return 'Coach';
   }
 
-  const myPermissions = React.useMemo(
-    () => userPermissions.find((p: any) => p.user_id === user.id) || null,
-    [userPermissions, user.id]
-  );
+  const myPermissions = React.useMemo(() => userPermissions.find((p) => p.user_id === user.id) || null, [userPermissions, user.id]);
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6">
@@ -585,25 +211,22 @@ export function ProfileView({
             </span>
           )}
         </div>
-        <span 
-          className="mt-3 text-[11px] font-bold px-3 py-1 rounded-full" 
-          style={{ 
-            background: profile.role === 'super_admin' ? '#fbbf2420' : profile.role === 'admin' ? '#3b82f620' : `${ROYAL}1A`, 
-            color: profile.role === 'super_admin' ? '#fbbf24' : profile.role === 'admin' ? '#3b82f6' : ROYAL 
+        <span
+          className="mt-3 text-[11px] font-bold px-3 py-1 rounded-full"
+          style={{
+            background: profile.role === 'super_admin' ? '#fbbf2420' : profile.role === 'admin' ? '#3b82f620' : `${ROYAL}1A`,
+            color: profile.role === 'super_admin' ? '#b45309' : profile.role === 'admin' ? '#3b82f6' : ROYAL,
           }}
         >
-          {profile.role === 'super_admin' ? 'Super Admin' : 
-           profile.role === 'admin' ? 'Admin' :
-           profile.role === 'captain' ? 'Captain' : 
-           profile.role === 'senior_player' ? 'Senior Player' : 
-           profile.role === 'parent' ? 'Parent' :
-           'Coach'}
+          {roleLabel(profile.role)}
         </span>
       </Card>
 
       {profile.role === 'senior_player' && (
         <Card className="p-4 mb-4">
-          <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: ROYAL }}>Your Permissions</p>
+          <p className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: ROYAL }}>
+            Your Permissions
+          </p>
           <div className="space-y-2">
             {[
               { key: 'can_mark_attendance', label: 'Mark Attendance' },
@@ -612,13 +235,17 @@ export function ProfileView({
               { key: 'can_register_tournaments', label: 'Manage Tournaments' },
               { key: 'can_promote_belts', label: 'Promote Belts' },
             ].map(({ key, label }) => {
-              const allowed = (myPermissions as any)?.[key] ?? false;
+              const allowed = Boolean(myPermissions?.[key]);
               return (
                 <div key={key} className="flex items-center justify-between">
                   <span className="text-sm text-[var(--ack-text)]">{label}</span>
                   <span
                     className="text-[11px] font-bold px-2 py-0.5 rounded-full"
-                    style={allowed ? { background: '#D1FAE5', color: '#065F46' } : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
+                    style={
+                      allowed
+                        ? { background: '#D1FAE5', color: '#065F46' }
+                        : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
+                    }
                   >
                     {allowed ? 'Allowed' : 'View only'}
                   </span>
@@ -660,32 +287,28 @@ export function ProfileView({
           <KeyRound size={16} color="var(--ack-heading)" />
           Account Security
         </button>
-        <button
-          onClick={() => setShowUserManagement(true)}
-          className="w-full flex items-center gap-2 px-4 py-3.5 text-sm text-[var(--ack-text)]"
-        >
-          <Shield size={16} color="var(--ack-heading)" />
-          User Management
-        </button>
-        {(profile.role === 'admin' || profile.role === 'super_admin') && (
+        {canManageUsers && (
           <button
-            onClick={() => {
-              console.log('Admin Settings clicked, role:', profile.role);
-              push('admin-panel');
-            }}
+            onClick={() => setShowUserManagement(true)}
+            className="w-full flex items-center gap-2 px-4 py-3.5 text-sm text-[var(--ack-text)]"
+          >
+            <Shield size={16} color="var(--ack-heading)" />
+            User Management
+          </button>
+        )}
+        {canOpenAdminPanel && (
+          <button
+            onClick={() => push('admin-panel')}
             className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]"
           >
             <span className="flex items-center gap-2">
-              <Shield size={16} style={{ color: profile.role === 'super_admin' ? '#fbbf24' : '#3b82f6' }} />
+              <Shield size={16} style={{ color: profile.role === 'super_admin' ? '#d97706' : '#3b82f6' }} />
               Admin Settings
             </span>
             <ChevronRight size={16} color="var(--ack-muted)" />
           </button>
         )}
-        <button
-          onClick={onOpenHistory}
-          className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]"
-        >
+        <button onClick={onOpenHistory} className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]">
           <span className="flex items-center gap-2">
             <BookOpen size={16} color="var(--ack-heading)" />
             History
@@ -713,7 +336,7 @@ export function ProfileView({
           }}
         />
       )}
-      {showUserManagement && (
+      {showUserManagement && canManageUsers && (
         <UserManagementPanel
           profiles={profiles}
           userPermissions={userPermissions}
@@ -741,13 +364,15 @@ export function ParentView({
   supabaseClient,
   onSignOut,
   onRedeemLinkingCode,
+  onSubmitChildInfoChange,
+  onGetMyChangeRequests,
 }) {
   const [selectedId, setSelectedId] = React.useState('');
   const [mode, setMode] = React.useState<'child' | 'overview'>('child');
   const [overview, setOverview] = React.useState<AttendanceOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = React.useState(false);
   const [overviewError, setOverviewError] = React.useState('');
-  const [showRedeemCode, setShowRedeemCode] = React.useState(false);
+  const [showLinkModal, setShowLinkModal] = React.useState(false);
 
   const linked = React.useMemo(
     () =>
@@ -758,7 +383,7 @@ export function ParentView({
     [parentLinks, students, profile.id]
   );
 
-  const activeStudent = linked.find((s) => s.id === selectedId) ?? linked[0];
+  const activeStudent = linked.find((s) => s.id === selectedId) ?? linked[0] ?? null;
 
   const loadOverview = React.useCallback(async () => {
     setOverviewLoading(true);
@@ -768,7 +393,7 @@ export function ParentView({
       if (error) throw error;
       setOverview((data as AttendanceOverview) || null);
     } catch (e) {
-      setOverviewError(e.message || 'Could not load the attendance overview.');
+      setOverviewError(e instanceof Error ? e.message : 'Could not load the attendance overview.');
     } finally {
       setOverviewLoading(false);
     }
@@ -794,24 +419,27 @@ export function ParentView({
       <div
         className="flex items-center justify-between gap-3 px-4 py-3 sticky top-0 z-30"
         style={{
-          background: 'linear-gradient(90deg,#0B1F3A 0%,#0B2A5B 100%)',
-          boxShadow: '0 8px 28px rgba(11,31,58,.3)',
+          background: 'var(--ack-card)',
+          boxShadow: '0 1px 3px rgba(36,84,119,0.06)',
+          borderBottom: '1px solid var(--ack-border)',
         }}
       >
         <div className="flex items-center gap-2 min-w-0">
           <img src="/logos/crest.png" alt="Ananda College crest" className="w-6 h-6 object-contain shrink-0" draggable={false} />
-          <span className="text-white font-bold text-sm truncate">Welcome, {profile.name}</span>
+          <span className="font-bold text-sm truncate" style={{ color: 'var(--ack-heading)' }}>
+            Welcome, {profile.name}
+          </span>
         </div>
-        <button onClick={onSignOut} className="shrink-0">
-          <LogOut size={18} color="#fff" />
+        <button onClick={onSignOut} className="shrink-0" aria-label="Sign out">
+          <LogOut size={18} color="var(--ack-muted)" />
         </button>
       </div>
 
       {linked.length === 0 ? (
-        <p className="p-6 text-sm text-gray-400">No children are linked to this account. Please contact a coach.</p>
+        <EmptyState onLinkChild={() => setShowLinkModal(true)} />
       ) : (
         <>
-          <div className="flex gap-2 p-4 pb-0">
+          <div className="flex gap-2 p-4 pb-0 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
             {(
               [
                 { key: 'child', label: 'My Children' },
@@ -833,50 +461,38 @@ export function ParentView({
 
           {mode === 'child' ? (
             <>
-              {linked.length > 1 && (
-                <div className="flex gap-2 p-4 pb-0 overflow-x-auto">
-                  {linked.map((s) => (
-                    <button
-                      key={s.id}
-                      onClick={() => setSelectedId(s.id)}
-                      className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition"
-                      style={
-                        activeStudent?.id === s.id
-                          ? { background: `${ROYAL}1A`, color: ROYAL }
-                          : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
-                      }
-                    >
-                      {displayName(s)}
-                    </button>
-                  ))}
-                </div>
-              )}
-              
-              {onRedeemLinkingCode && (
-                <div className="p-4 pt-3">
-                  <button
-                    onClick={() => setShowRedeemCode(true)}
-                    className="w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border"
-                    style={{ borderColor: ROYAL, color: ROYAL, background: 'var(--ack-bg)' }}
-                  >
-                    <Plus size={14} /> Link New Child
-                  </button>
-                </div>
-              )}
-              
-              {activeStudent ? (
-                <StudentProfilePage
-                  student={activeStudent}
-                  attendance={attendance}
-                  achievements={achievements}
-                  tournaments={tournaments}
-                  tournamentSeries={tournamentSeries}
-                  tournamentEvents={tournamentEvents}
-                  eventRegistrations={eventRegistrations}
-                  readOnly
+              <div className="px-4 sm:px-6 pt-4 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
+                <ChildSelector
+                  children={linked}
+                  selectedChild={activeStudent}
+                  onSelectChild={(child) => setSelectedId(child.id)}
+                  onLinkAnother={onRedeemLinkingCode ? () => setShowLinkModal(true) : undefined}
                 />
+              </div>
+
+              {activeStudent ? (
+                <>
+                  <StudentProfilePage
+                    student={activeStudent}
+                    attendance={attendance}
+                    achievements={achievements}
+                    tournaments={tournaments}
+                    tournamentSeries={tournamentSeries}
+                    tournamentEvents={tournamentEvents}
+                    eventRegistrations={eventRegistrations}
+                    readOnly
+                    isLinkedParentChild
+                  />
+                  {onSubmitChildInfoChange && onGetMyChangeRequests && (
+                    <ChangeRequestsPanel
+                      student={activeStudent}
+                      onSubmitChange={onSubmitChildInfoChange}
+                      onGetMyRequests={onGetMyChangeRequests}
+                    />
+                  )}
+                </>
               ) : (
-                <p className="p-6 text-sm text-gray-400">Could not load this child's details.</p>
+                <p className="p-6 text-sm text-[var(--ack-muted)]">Could not load this child&apos;s details.</p>
               )}
             </>
           ) : (
@@ -975,19 +591,13 @@ export function ParentView({
           )}
         </>
       )}
-      
-      {showRedeemCode && onRedeemLinkingCode && (
-        <RedeemLinkingCodeModal
-          parentId={profile.id}
-          onClose={() => setShowRedeemCode(false)}
-          onRedeem={onRedeemLinkingCode}
-        />
+
+      {showLinkModal && onRedeemLinkingCode && (
+        <LinkChildModal onClose={() => setShowLinkModal(false)} onRedeem={(code) => onRedeemLinkingCode(code, profile.id)} />
       )}
     </div>
   );
 }
-
-
 
 // ─── Club History ────────────────────────────────────────────────────────────
 
@@ -1003,7 +613,10 @@ function YearFormModal({ existing = undefined, onClose, onSave }) {
 
   async function submit() {
     setError('');
-    if (!year || year < 1900 || year > 2100) { setError('Enter a valid year.'); return; }
+    if (!year || year < 1900 || year > 2100) {
+      setError('Enter a valid year.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave({
@@ -1025,14 +638,7 @@ function YearFormModal({ existing = undefined, onClose, onSave }) {
   return (
     <Modal title={existing ? 'Edit Year' : 'Add Year'} onClose={onClose}>
       <Field label="Year">
-        <input
-          type="number"
-          className={inputCls}
-          value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
-          min={1900}
-          max={2100}
-        />
+        <input type="number" className={inputCls} value={year} onChange={(e) => setYear(Number(e.target.value))} min={1900} max={2100} />
       </Field>
       <Field label="Captain">
         <input className={inputCls} value={captain} onChange={(e) => setCaptain(e.target.value)} placeholder="Full name" />
@@ -1064,7 +670,10 @@ function EntryFormModal({ historyId, section, existing = undefined, onClose, onS
 
   async function submit() {
     setError('');
-    if (!title.trim()) { setError('Title is required.'); return; }
+    if (!title.trim()) {
+      setError('Title is required.');
+      return;
+    }
     setSaving(true);
     try {
       await onSave({
@@ -1085,7 +694,12 @@ function EntryFormModal({ historyId, section, existing = undefined, onClose, onS
   return (
     <Modal title={existing ? `Edit ${sectionLabel}` : `Add ${sectionLabel}`} onClose={onClose}>
       <Field label="Title">
-        <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`e.g. ${section === 'achievement' ? 'Gold Medal – National Championships' : 'New equipment donation'}`} />
+        <input
+          className={inputCls}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={`e.g. ${section === 'achievement' ? 'Gold Medal – National Championships' : 'New equipment donation'}`}
+        />
       </Field>
       <Field label="Description (optional)">
         <textarea
@@ -1113,7 +727,9 @@ function HistoryEntryList({ entries, section, historyId, isStaff, onAdd, onEdit,
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-wide" style={{ color: accentColor }}>{label}</p>
+        <p className="text-xs font-bold uppercase tracking-wide" style={{ color: accentColor }}>
+          {label}
+        </p>
         {isStaff && (
           <button
             onClick={onAdd}
@@ -1135,18 +751,14 @@ function HistoryEntryList({ entries, section, historyId, isStaff, onAdd, onEdit,
               style={{ background: `${accentColor}0D`, border: `1px solid ${accentColor}22` }}
             >
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>{entry.title}</p>
-                {entry.description && (
-                  <p className="text-xs text-[var(--ack-muted)] mt-0.5">{entry.description}</p>
-                )}
+                <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+                  {entry.title}
+                </p>
+                {entry.description && <p className="text-xs text-[var(--ack-muted)] mt-0.5">{entry.description}</p>}
               </div>
               {isStaff && (
                 <div className="flex gap-1 shrink-0">
-                  <button
-                    onClick={() => onEdit(entry)}
-                    className="p-1.5 rounded-lg"
-                    style={{ background: `${ROYAL}14`, color: ROYAL }}
-                  >
+                  <button onClick={() => onEdit(entry)} className="p-1.5 rounded-lg" style={{ background: `${ROYAL}14`, color: ROYAL }}>
                     <Edit3 size={12} />
                   </button>
                   <button
@@ -1166,11 +778,27 @@ function HistoryEntryList({ entries, section, historyId, isStaff, onAdd, onEdit,
   );
 }
 
-export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAddYear, onUpdateYear, onDeleteYear, onAddEntry, onUpdateEntry, onDeleteEntry }) {
+export function ClubHistoryPage({
+  clubHistory,
+  clubHistoryEntries,
+  isStaff,
+  onAddYear,
+  onUpdateYear,
+  onDeleteYear,
+  onAddEntry,
+  onUpdateEntry,
+  onDeleteEntry,
+}) {
   const [showYearForm, setShowYearForm] = React.useState(false);
   const [editingYear, setEditingYear] = React.useState(null);
   const [addEntryFor, setAddEntryFor] = React.useState<{ historyId: string; section: string } | null>(null);
-  const [editingEntry, setEditingEntry] = React.useState<any>(null);
+  const [editingEntry, setEditingEntry] = React.useState<{
+    id: string;
+    history_id: string;
+    section: string;
+    title: string;
+    description?: string | null;
+  } | null>(null);
   const [expandedYear, setExpandedYear] = React.useState<string | null>(null);
   const [confirmDeleteYear, setConfirmDeleteYear] = React.useState<string | null>(null);
 
@@ -1181,7 +809,7 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
     if (expandedYear === null && sorted.length > 0) {
       setExpandedYear(sorted[0].id);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expandedYear, sorted[0]?.id]);
 
   return (
@@ -1192,7 +820,10 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
         </h1>
         {isStaff && (
           <button
-            onClick={() => { setEditingYear(null); setShowYearForm(true); }}
+            onClick={() => {
+              setEditingYear(null);
+              setShowYearForm(true);
+            }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white"
             style={{ background: ROYAL }}
           >
@@ -1204,9 +835,11 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
       {sorted.length === 0 ? (
         <Card className="p-8 text-center">
           <BookOpen size={32} color="var(--ack-muted)" className="mx-auto mb-3" />
-          <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>No history recorded yet</p>
+          <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+            No history recorded yet
+          </p>
           <p className="text-xs text-[var(--ack-muted)] mt-1">
-            {isStaff ? 'Tap "Add Year" to start building the club\'s history.' : 'The coaching staff haven\'t added any history yet.'}
+            {isStaff ? 'Tap "Add Year" to start building the club\'s history.' : "The coaching staff haven't added any history yet."}
           </p>
         </Card>
       ) : (
@@ -1227,7 +860,11 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
                     {isStaff && (
                       <>
                         <span
-                          onClick={(e) => { e.stopPropagation(); setEditingYear(yr); setShowYearForm(true); }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingYear(yr);
+                            setShowYearForm(true);
+                          }}
                           className="p-1.5 rounded-lg"
                           style={{ background: `${ROYAL}14`, color: ROYAL }}
                           role="button"
@@ -1235,7 +872,10 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
                           <Edit3 size={13} />
                         </span>
                         <span
-                          onClick={(e) => { e.stopPropagation(); setConfirmDeleteYear(yr.id); }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmDeleteYear(yr.id);
+                          }}
                           className="p-1.5 rounded-lg"
                           style={{ background: `${DANGER}14`, color: DANGER }}
                           role="button"
@@ -1304,7 +944,10 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
       {showYearForm && (
         <YearFormModal
           existing={editingYear}
-          onClose={() => { setShowYearForm(false); setEditingYear(null); }}
+          onClose={() => {
+            setShowYearForm(false);
+            setEditingYear(null);
+          }}
           onSave={editingYear ? onUpdateYear : onAddYear}
         />
       )}
@@ -1331,7 +974,10 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
           historyId={addEntryFor.historyId}
           section={addEntryFor.section}
           onClose={() => setAddEntryFor(null)}
-          onSave={async (entry) => { await onAddEntry(entry); setAddEntryFor(null); }}
+          onSave={async (entry) => {
+            await onAddEntry(entry);
+            setAddEntryFor(null);
+          }}
         />
       )}
 
@@ -1342,7 +988,10 @@ export function ClubHistoryPage({ clubHistory, clubHistoryEntries, isStaff, onAd
           section={editingEntry.section}
           existing={editingEntry}
           onClose={() => setEditingEntry(null)}
-          onSave={async (entry) => { await onUpdateEntry(entry); setEditingEntry(null); }}
+          onSave={async (entry) => {
+            await onUpdateEntry(entry);
+            setEditingEntry(null);
+          }}
         />
       )}
     </div>

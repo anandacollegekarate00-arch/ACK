@@ -5,9 +5,12 @@
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 
-const files = ['public/index.html', 'public/index-premium.html'];
-const bundles = { 'public/index.html': 'public/app.bundle.js', 'public/index-premium.html': 'public/index-premium.bundle.js' };
-const css = fs.readFileSync('public/app.css', 'utf8');
+const files = ['legacy/single-file-apps/index.html', 'legacy/single-file-apps/index-premium.html'];
+const bundles = {
+  'legacy/single-file-apps/index.html': 'legacy/single-file-apps/app.bundle.js',
+  'legacy/single-file-apps/index-premium.html': 'legacy/single-file-apps/index-premium.bundle.js',
+};
+const css = fs.readFileSync('legacy/single-file-apps/app.css', 'utf8');
 
 let failures = 0;
 
@@ -18,7 +21,7 @@ for (const file of files) {
   const dom = new JSDOM(html, {
     runScripts: 'outside-only',
     pretendToBeVisual: true,
-    url: 'http://localhost:3000/' + file.replace('public/', ''),
+    url: 'http://localhost:3000/' + file.replace('legacy/single-file-apps/', ''),
     beforeParse(window) {
       window.fetch = globalThis.fetch;
       window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));

@@ -1,6 +1,7 @@
-﻿import React from 'react';
+import React from 'react';
 import { GlassHeader, BottomNav } from './components/nav';
 import { displayName } from './lib/identity';
+import { isReadOnlyForPermission, isStaffRole } from './lib/permissions';
 import { useAuth } from './hooks/useAuth';
 import { useClubData } from './hooks/useClubData';
 import { StudentsView, StudentProfilePage } from './features/students';
@@ -20,10 +21,7 @@ const supabaseClients = createSupabaseClients(DEFAULT_SUPABASE_URL, DEFAULT_SUPA
 export function AppRoot() {
   return (
     <ErrorBoundary>
-      <App 
-        supabaseClient={supabaseClients.client} 
-        supabaseSecondaryClient={supabaseClients.secondary} 
-      />
+      <App supabaseClient={supabaseClients.client} />
     </ErrorBoundary>
   );
 }
@@ -55,7 +53,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { err
           <button
             onClick={() => window.location.reload()}
             className="px-4 py-2 rounded-xl text-sm font-semibold text-white"
-            style={{ background: 'var(--ack-primary, #1F5EFF)' }}
+            style={{ background: 'var(--ack-primary, #245477)' }}
           >
             Reload the app
           </button>
@@ -66,21 +64,31 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { err
   }
 }
 
-export function App({ supabaseClient, supabaseSecondaryClient }) {
-  const { session, profile, profileError, loading: authLoading, signIn, signOut, signUp, signInWithOAuth, resetPassword, updatePassword, refreshProfile } = useAuth(supabaseClient);
+export function App({ supabaseClient }) {
+  const {
+    session,
+    profile,
+    profileError,
+    loading: authLoading,
+    signIn,
+    signOut,
+    signUp,
+    signInWithOAuth,
+    resetPassword,
+    updatePassword,
+    refreshProfile,
+  } = useAuth(supabaseClient);
   const isLoggedIn = !!session;
-  const data = useClubData(supabaseClient, supabaseSecondaryClient, isLoggedIn, session?.user?.id);
+  const data = useClubData(supabaseClient, isLoggedIn, session?.user?.id);
   const myPermissions = React.useMemo(() => {
     if (!profile || profile.role !== 'senior_player') return null;
-    return data.userPermissions.find((p: any) => p.user_id === session?.user?.id) ?? null;
+    return data.userPermissions.find((p) => p.user_id === session?.user?.id) ?? null;
   }, [profile, data.userPermissions, session?.user?.id]);
 
-  const isReadOnly = React.useCallback((permission: string): boolean => {
-    if (!profile) return true;
-    if (profile.role === 'coach' || profile.role === 'captain' || profile.role === 'admin' || profile.role === 'super_admin') return false;
-    if (profile.role === 'senior_player') return !(myPermissions as any)?.[permission];
-    return true;
-  }, [profile, myPermissions]);
+  const isReadOnly = React.useCallback(
+    (permission: string): boolean => isReadOnlyForPermission(profile, myPermissions, permission),
+    [profile, myPermissions]
+  );
 
   const [tab, setTab] = React.useState('dashboard');
   const [stack, setStack] = React.useState([]);
@@ -156,11 +164,18 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
     if (authView === 'signup') {
       return <SignUpScreen onSignUp={signUp} onSignInWithOAuth={signInWithOAuth} onBackToLogin={() => setAuthView('login')} />;
     }
-    return <LoginScreen onSignIn={signIn} onSignInWithOAuth={signInWithOAuth} onShowSignUp={() => setAuthView('signup')} onResetPassword={resetPassword} />;
+    return (
+      <LoginScreen
+        onSignIn={signIn}
+        onSignInWithOAuth={signInWithOAuth}
+        onShowSignUp={() => setAuthView('signup')}
+        onResetPassword={resetPassword}
+      />
+    );
   }
 
   if (!profile) {
-    return <NoProfileScreen email={session?.user?.email ?? ''} onSignOut={signOut} />;
+    return <NoProfileScreen email={session?.user?.email ?? ''} error={profileError} onSignOut={signOut} />;
   }
 
   if (profile.role === 'parent') {
@@ -179,6 +194,8 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
           supabaseClient={supabaseClient}
           onSignOut={signOut}
           onRedeemLinkingCode={data.redeemLinkingCode}
+          onSubmitChildInfoChange={data.submitChildInfoChange}
+          onGetMyChangeRequests={data.getMyChangeRequests}
         />
         {forcePwChange && <ChangePasswordModal supabaseClient={supabaseClient} required onClose={() => setForcePwChange(false)} />}
       </div>
@@ -186,6 +203,11 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
   }
 
   const top = stack[stack.length - 1] || null;
+  const staffUser = isStaffRole(profile.role);
+  const studentsReadOnly = isReadOnly('can_manage_students');
+  const achievementsReadOnly = isReadOnly('can_add_achievements');
+  const tournamentsReadOnly = isReadOnly('can_register_tournaments');
+  const canPromoteBelts = !isReadOnly('can_promote_belts');
   let content, headerTitle;
 
   if (top === 'notifications') {
@@ -205,11 +227,13 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         toggleAccountStatus={data.toggleAccountStatus}
         changeUserRole={data.changeUserRole}
         getActivityHistory={data.getActivityHistory}
-        generateLinkingCode={data.generateLinkingCode}
         revokeLinkingCode={data.revokeLinkingCode}
         manualLinkParentStudent={data.manualLinkParentStudent}
         removeParentStudentLink={data.removeParentStudentLink}
         getActiveLinkingCodes={data.getActiveLinkingCodes}
+        getAllChangeRequests={data.getAllChangeRequests}
+        approveChangeRequest={data.approveChangeRequest}
+        rejectChangeRequest={data.rejectChangeRequest}
       />
     );
     headerTitle = 'Admin Panel';
@@ -218,7 +242,7 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
       <ClubHistoryPage
         clubHistory={data.clubHistory}
         clubHistoryEntries={data.clubHistoryEntries}
-        isStaff={profile.role === 'coach' || profile.role === 'captain'}
+        isStaff={staffUser}
         onAddYear={data.addClubYear}
         onUpdateYear={data.updateClubYear}
         onDeleteYear={data.deleteClubYear}
@@ -229,10 +253,12 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
     );
     headerTitle = 'Club History';
   } else if (top === 'manageSessions') {
-    content = (
+    content = staffUser ? (
       <div className="p-4 sm:p-6 max-w-2xl mx-auto">
         <ManageSessionsModal sessions={data.sessions} onAdd={data.addSession} onDelete={data.deleteSession} onClose={goBack} />
       </div>
+    ) : (
+      <p className="p-6 text-sm text-[var(--ack-muted)]">Only staff can manage practice sessions.</p>
     );
     headerTitle = 'Practice Sessions';
   } else if (top && top.startsWith('student:')) {
@@ -248,17 +274,19 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         eventRegistrations={data.eventRegistrations}
         profiles={data.profiles}
         parentLinks={data.parentLinks}
-        onUpdate={isReadOnly('can_manage_students') ? undefined : data.updateStudent}
-        onMarkLeft={isReadOnly('can_manage_students') ? undefined : data.markStudentLeft}
-        onReinstate={isReadOnly('can_manage_students') ? undefined : data.reinstateStudent}
-        onDelete={isReadOnly('can_manage_students') ? undefined : data.deleteStudent}
-        onAddAchievement={isReadOnly('can_add_achievements') ? undefined : data.addAchievement}
-        onUpdateAchievement={isReadOnly('can_add_achievements') ? undefined : data.updateAchievement}
-        onDeleteAchievement={isReadOnly('can_add_achievements') ? undefined : data.deleteAchievement}
-        onGenerateLinkingCode={data.generateLinkingCode}
-        onManualLinkParentStudent={data.manualLinkParentStudent}
-        onRevokeLinkingCode={data.revokeLinkingCode}
-        onGetActiveLinkingCodes={data.getActiveLinkingCodes}
+        readOnly={studentsReadOnly}
+        canPromoteBelts={canPromoteBelts}
+        onUpdate={studentsReadOnly ? undefined : data.updateStudent}
+        onMarkLeft={studentsReadOnly ? undefined : data.markStudentLeft}
+        onReinstate={studentsReadOnly ? undefined : data.reinstateStudent}
+        onDelete={studentsReadOnly ? undefined : data.deleteStudent}
+        onAddAchievement={achievementsReadOnly ? undefined : data.addAchievement}
+        onUpdateAchievement={achievementsReadOnly ? undefined : data.updateAchievement}
+        onDeleteAchievement={achievementsReadOnly ? undefined : data.deleteAchievement}
+        onGenerateLinkingCode={staffUser ? data.generateLinkingCode : undefined}
+        onManualLinkParentStudent={staffUser ? data.manualLinkParentStudent : undefined}
+        onRevokeLinkingCode={staffUser ? data.revokeLinkingCode : undefined}
+        onGetActiveLinkingCodes={staffUser ? data.getActiveLinkingCodes : undefined}
         openTournament={openTournament}
       />
     ) : (
@@ -276,18 +304,24 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         events={data.tournamentEvents}
         registrations={data.eventRegistrations}
         achievements={data.achievements}
-        onAddEvent={data.addEvent}
-        onDeleteEvent={data.deleteEvent}
-        onRegister={data.registerForEvent}
-        onUnregister={data.unregisterFromEvent}
-        onSaveResult={(a) => (a.id ? data.updateAchievement(a) : data.addAchievement(a))}
-        onDeleteAchievement={isReadOnly('can_add_achievements') ? undefined : data.deleteAchievement}
-        onSaveTournament={data.updateTournament}
-        onDeleteTournament={async (id) => {
-          await data.deleteTournament(id);
-          goBack();
-        }}
-        onCreateSeries={data.addSeries}
+        readOnly={tournamentsReadOnly}
+        achievementsReadOnly={achievementsReadOnly}
+        onAddEvent={tournamentsReadOnly ? undefined : data.addEvent}
+        onDeleteEvent={tournamentsReadOnly ? undefined : data.deleteEvent}
+        onRegister={tournamentsReadOnly ? undefined : data.registerForEvent}
+        onUnregister={tournamentsReadOnly ? undefined : data.unregisterFromEvent}
+        onSaveResult={achievementsReadOnly ? undefined : (a) => (a.id ? data.updateAchievement(a) : data.addAchievement(a))}
+        onDeleteAchievement={achievementsReadOnly ? undefined : data.deleteAchievement}
+        onSaveTournament={tournamentsReadOnly ? undefined : data.updateTournament}
+        onDeleteTournament={
+          tournamentsReadOnly
+            ? undefined
+            : async (id) => {
+                await data.deleteTournament(id);
+                goBack();
+              }
+        }
+        onCreateSeries={tournamentsReadOnly ? undefined : data.addSeries}
         openStudent={openStudent}
         openSeries={openSeries}
       />
@@ -304,9 +338,10 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         events={data.tournamentEvents}
         registrations={data.eventRegistrations}
         achievements={data.achievements}
+        readOnly={tournamentsReadOnly}
         openTournament={openTournament}
-        onUpdateTournament={data.updateTournament}
-        onDeleteTournament={data.deleteTournament}
+        onUpdateTournament={tournamentsReadOnly ? undefined : data.updateTournament}
+        onDeleteTournament={tournamentsReadOnly ? undefined : data.deleteTournament}
       />
     ) : (
       <p className="p-6 text-sm text-gray-400">Series not found.</p>
@@ -320,6 +355,9 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         attendance={data.attendance}
         achievements={data.achievements}
         sessions={data.sessions}
+        canManageStudents={!studentsReadOnly}
+        canRegisterTournaments={!tournamentsReadOnly}
+        canManageSessions={staffUser}
         goToTab={goToTab}
         push={push}
       />
@@ -330,12 +368,12 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
       <StudentsView
         students={data.students}
         attendance={data.attendance}
-        onAddStudent={isReadOnly('can_manage_students') ? undefined : data.addStudent}
+        onAddStudent={studentsReadOnly ? undefined : data.addStudent}
         openStudent={openStudent}
-        autoOpenAdd={!!pendingAction.addStudent}
+        autoOpenAdd={!studentsReadOnly && !!pendingAction.addStudent}
         onConsumeAutoOpen={consumePendingAction}
-        onImportStudents={isReadOnly('can_manage_students') ? undefined : data.addStudentsBatch}
-        readOnly={isReadOnly('can_manage_students')}
+        onImportStudents={studentsReadOnly ? undefined : data.addStudentsBatch}
+        readOnly={studentsReadOnly}
       />
     );
     headerTitle = 'Students';
@@ -359,9 +397,10 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
         tournaments={data.tournaments}
         tournamentSeries={data.tournamentSeries}
         achievements={data.achievements}
-        onAddTournament={data.addTournament}
-        onCreateSeries={data.addSeries}
-        autoOpenAdd={!!pendingAction.newTournament}
+        readOnly={tournamentsReadOnly}
+        onAddTournament={tournamentsReadOnly ? undefined : data.addTournament}
+        onCreateSeries={tournamentsReadOnly ? undefined : data.addSeries}
+        autoOpenAdd={!tournamentsReadOnly && !!pendingAction.newTournament}
         onConsumeAutoOpen={consumePendingAction}
         openTournament={openTournament}
         openSeries={openSeries}
@@ -385,9 +424,7 @@ export function App({ supabaseClient, supabaseSecondaryClient }) {
       <ProfileView
         profile={profile}
         user={session.user}
-        students={data.students}
         profiles={data.profiles}
-        parentLinks={data.parentLinks}
         userPermissions={data.userPermissions}
         supabaseClient={supabaseClient}
         onSignOut={signOut}

@@ -1,9 +1,11 @@
 import React from 'react';
 import { Copy, Key, Clock, CheckCircle, XCircle, Shield, RefreshCw } from '../icons';
-import { Modal, PrimaryButton, Card } from '../components/ui';
+import { Modal, PrimaryButton } from '../components/ui';
 import { useToast } from '../components/Toast';
+import { formatLinkingCode } from '../lib/changeRequests';
 import { ROYAL, SUCCESS, WARNING, DANGER } from '../lib/theme';
 import { displayName } from '../lib/identity';
+import { LinkingCodeRow } from '../types';
 
 // ============================================================================
 // ADMIN: Generate Linking Code Modal
@@ -44,7 +46,7 @@ To link your account:
 4. Enter this code
 
 This code expires in 24 hours.`;
-    
+
     navigator.clipboard.writeText(instructions);
     showToast('Instructions copied to clipboard');
   }
@@ -58,9 +60,7 @@ This code expires in 24 hours.`;
             <p className="text-sm font-semibold mb-2" style={{ color: 'var(--ack-heading)' }}>
               {displayName(student)}
             </p>
-            <p className="text-xs text-[var(--ack-muted)]">
-              Admission ID: {student.admission_id}
-            </p>
+            <p className="text-xs text-[var(--ack-muted)]">Admission ID: {student.admission_id}</p>
           </div>
 
           <div className="flex items-start gap-3 p-3 rounded-xl mb-4" style={{ background: `${ROYAL}0A` }}>
@@ -76,9 +76,7 @@ This code expires in 24 hours.`;
             </div>
           </div>
 
-          {error && (
-            <p className="text-xs text-red-600 mb-3 p-2 rounded-lg bg-red-50">{error}</p>
-          )}
+          {error && <p className="text-xs text-red-600 mb-3 p-2 rounded-lg bg-red-50">{error}</p>}
 
           <PrimaryButton onClick={generate} disabled={busy} className="w-full">
             {busy ? 'Generating…' : 'Generate Linking Code'}
@@ -91,16 +89,13 @@ This code expires in 24 hours.`;
               <CheckCircle size={24} color={SUCCESS} />
               <span className="text-sm font-semibold text-green-700">Code Generated</span>
             </div>
-            
-            <div 
+
+            <div
               className="inline-flex items-center gap-3 px-6 py-4 rounded-xl mb-3"
               style={{ background: `${ROYAL}14`, border: `2px solid ${ROYAL}` }}
             >
               <Key size={20} color={ROYAL} />
-              <span 
-                className="text-2xl font-bold tracking-wider font-mono"
-                style={{ color: ROYAL }}
-              >
+              <span className="text-2xl font-bold tracking-wider font-mono" style={{ color: ROYAL }}>
                 {generatedCode}
               </span>
             </div>
@@ -120,7 +115,7 @@ This code expires in 24 hours.`;
               <Copy size={14} />
               Copy Code
             </button>
-            
+
             <button
               onClick={copyInstructions}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition border"
@@ -134,8 +129,7 @@ This code expires in 24 hours.`;
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
             <p className="text-xs text-amber-800 font-semibold mb-1">⚠️ Important</p>
             <p className="text-xs text-amber-700">
-              This code is shown only once. Share it with the parent immediately via WhatsApp or SMS.
-              The code cannot be recovered later.
+              This code is shown only once. Share it with the parent immediately via WhatsApp or SMS. The code cannot be recovered later.
             </p>
           </div>
         </>
@@ -148,27 +142,19 @@ This code expires in 24 hours.`;
 // ADMIN: Manual Link Parent-Student Modal
 // ============================================================================
 
-export function ManualLinkParentStudentModal({ 
-  student, 
-  profiles, 
-  parentLinks,
-  onClose, 
-  onLink 
-}) {
+export function ManualLinkParentStudentModal({ student, profiles, parentLinks, onClose, onLink }) {
   const [selectedParentId, setSelectedParentId] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [success, setSuccess] = React.useState(false);
   const { showToast, ToastComponent } = useToast();
 
-  const parentProfiles = profiles.filter(p => p.role === 'parent');
-  
+  const parentProfiles = profiles.filter((p) => p.role === 'parent');
+
   // Filter out parents already linked to this student
-  const linkedParentIds = parentLinks
-    .filter(l => l.student_id === student.id)
-    .map(l => l.parent_id);
-  
-  const availableParents = parentProfiles.filter(p => !linkedParentIds.includes(p.id));
+  const linkedParentIds = parentLinks.filter((l) => l.student_id === student.id).map((l) => l.parent_id);
+
+  const availableParents = parentProfiles.filter((p) => !linkedParentIds.includes(p.id));
 
   async function link() {
     if (!selectedParentId) {
@@ -202,9 +188,7 @@ export function ManualLinkParentStudentModal({
           <p className="text-sm font-semibold mb-2" style={{ color: 'var(--ack-heading)' }}>
             Link Created Successfully
           </p>
-          <p className="text-xs text-[var(--ack-muted)]">
-            The parent account can now view {displayName(student)}'s records.
-          </p>
+          <p className="text-xs text-[var(--ack-muted)]">The parent account can now view {displayName(student)}'s records.</p>
         </div>
       ) : (
         <>
@@ -212,19 +196,14 @@ export function ManualLinkParentStudentModal({
             <p className="text-sm font-semibold mb-2" style={{ color: 'var(--ack-heading)' }}>
               {displayName(student)}
             </p>
-            <p className="text-xs text-[var(--ack-muted)]">
-              Admission ID: {student.admission_id}
-            </p>
+            <p className="text-xs text-[var(--ack-muted)]">Admission ID: {student.admission_id}</p>
           </div>
 
           {availableParents.length === 0 ? (
             <div className="text-center py-6">
-              <p className="text-sm text-[var(--ack-muted)] mb-2">
-                No available parent accounts to link
-              </p>
+              <p className="text-sm text-[var(--ack-muted)] mb-2">No available parent accounts to link</p>
               <p className="text-xs text-[var(--ack-muted)]">
-                All existing parent accounts are already linked to this student,
-                or no parent accounts exist yet.
+                All existing parent accounts are already linked to this student, or no parent accounts exist yet.
               </p>
             </div>
           ) : (
@@ -237,10 +216,10 @@ export function ManualLinkParentStudentModal({
                   className="w-full px-3 py-2 rounded-xl border text-sm"
                   style={{ borderColor: 'var(--ack-border)', background: 'var(--ack-bg)' }}
                   value={selectedParentId}
-                  onChange={e => setSelectedParentId(e.target.value)}
+                  onChange={(e) => setSelectedParentId(e.target.value)}
                 >
                   <option value="">Choose a parent…</option>
-                  {availableParents.map(p => (
+                  {availableParents.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name || p.id.substring(0, 8)} ({p.email || 'No email'})
                     </option>
@@ -251,15 +230,12 @@ export function ManualLinkParentStudentModal({
               <div className="flex items-start gap-3 p-3 rounded-xl mb-4" style={{ background: `${WARNING}0A` }}>
                 <Shield size={16} color={WARNING} className="shrink-0 mt-0.5" />
                 <p className="text-xs text-[var(--ack-text)]">
-                  This creates an immediate link without a code. Use this for exceptional cases
-                  or when the parent is physically present. Standard process is to generate a
-                  linking code for the parent to redeem.
+                  This creates an immediate link without a code. Use this for exceptional cases or when the parent is physically present.
+                  Standard process is to generate a linking code for the parent to redeem.
                 </p>
               </div>
 
-              {error && (
-                <p className="text-xs text-red-600 mb-3 p-2 rounded-lg bg-red-50">{error}</p>
-              )}
+              {error && <p className="text-xs text-red-600 mb-3 p-2 rounded-lg bg-red-50">{error}</p>}
 
               <PrimaryButton onClick={link} disabled={busy || !selectedParentId} className="w-full">
                 {busy ? 'Linking…' : 'Link Parent to Student'}
@@ -276,34 +252,29 @@ export function ManualLinkParentStudentModal({
 // ADMIN: View Active Codes Modal
 // ============================================================================
 
-export function ViewActiveLinkingCodesModal({ 
-  student, 
-  onClose, 
-  onRevoke,
-  onGetCodes 
-}) {
+export function ViewActiveLinkingCodesModal({ student, onClose, onRevoke, onGetCodes }) {
   const [codes, setCodes] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
   const [revoking, setRevoking] = React.useState<string | null>(null);
   const { showToast, ToastComponent } = useToast();
 
-  React.useEffect(() => {
-    loadCodes();
-  }, []);
-
-  async function loadCodes() {
+  const loadCodes = React.useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const data = await onGetCodes(student.id);
       setCodes(data);
     } catch (e) {
-      setError(e.message || 'Could not load linking codes');
+      setError(e instanceof Error ? e.message : 'Could not load linking codes');
     } finally {
       setLoading(false);
     }
-  }
+  }, [onGetCodes, student.id]);
+
+  React.useEffect(() => {
+    loadCodes();
+  }, [loadCodes]);
 
   async function revoke(codeId: string) {
     setRevoking(codeId);
@@ -325,9 +296,7 @@ export function ViewActiveLinkingCodesModal({
         <p className="text-sm font-semibold mb-2" style={{ color: 'var(--ack-heading)' }}>
           {displayName(student)}
         </p>
-        <p className="text-xs text-[var(--ack-muted)]">
-          Showing all unredeemed, non-revoked codes
-        </p>
+        <p className="text-xs text-[var(--ack-muted)]">Showing all unredeemed, non-revoked codes</p>
       </div>
 
       {loading ? (
@@ -353,7 +322,7 @@ export function ViewActiveLinkingCodesModal({
         </div>
       ) : (
         <div className="space-y-2">
-          {codes.map((code: any) => {
+          {codes.map((code: LinkingCodeRow) => {
             const isExpired = code.is_expired;
             return (
               <div
@@ -363,21 +332,14 @@ export function ViewActiveLinkingCodesModal({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    {isExpired ? (
-                      <XCircle size={14} color={DANGER} />
-                    ) : (
-                      <Clock size={14} color={WARNING} />
-                    )}
+                    {isExpired ? <XCircle size={14} color={DANGER} /> : <Clock size={14} color={WARNING} />}
                     <span className="text-xs font-semibold" style={{ color: isExpired ? DANGER : WARNING }}>
                       {isExpired ? 'Expired' : 'Active'}
                     </span>
                   </div>
+                  <p className="text-[11px] text-[var(--ack-muted)]">Created by {code.created_by_name}</p>
                   <p className="text-[11px] text-[var(--ack-muted)]">
-                    Created by {code.created_by_name}
-                  </p>
-                  <p className="text-[11px] text-[var(--ack-muted)]">
-                    {new Date(code.created_at).toLocaleDateString()} • 
-                    Expires {new Date(code.expires_at).toLocaleString()}
+                    {new Date(code.created_at).toLocaleDateString()} • Expires {new Date(code.expires_at).toLocaleString()}
                   </p>
                 </div>
                 {!isExpired && (
@@ -403,15 +365,11 @@ export function ViewActiveLinkingCodesModal({
 // PARENT: Redeem Linking Code Modal
 // ============================================================================
 
-export function RedeemLinkingCodeModal({ 
-  parentId, 
-  onClose, 
-  onRedeem 
-}) {
+export function RedeemLinkingCodeModal({ parentId, onClose, onRedeem }) {
   const [code, setCode] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [result, setResult] = React.useState<any>(null);
+  const [result, setResult] = React.useState<{ link_created?: boolean; was_already_linked?: boolean } | null>(null);
   const { showToast, ToastComponent } = useToast();
 
   async function redeem() {
@@ -437,13 +395,6 @@ export function RedeemLinkingCodeModal({
     }
   }
 
-  function formatCode(value: string) {
-    // Auto-format as XXXX-XXXX
-    const clean = value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (clean.length <= 4) return clean;
-    return clean.slice(0, 4) + '-' + clean.slice(4, 8);
-  }
-
   return (
     <Modal title="Link New Child" onClose={onClose}>
       {ToastComponent}
@@ -454,7 +405,7 @@ export function RedeemLinkingCodeModal({
             {result.link_created ? 'Child Linked Successfully!' : 'Already Linked'}
           </p>
           <p className="text-xs text-[var(--ack-muted)]">
-            {result.link_created 
+            {result.link_created
               ? 'You can now view their attendance records and achievements.'
               : 'This child was already linked to your account.'}
           </p>
@@ -466,8 +417,7 @@ export function RedeemLinkingCodeModal({
             <div className="text-xs text-[var(--ack-text)]">
               <p className="font-semibold mb-1">About Linking Codes</p>
               <p className="text-[var(--ack-muted)]">
-                Your coach will provide an 8-character code (format: XXXX-XXXX) to link
-                your child's account. Codes expire after 24 hours.
+                Your coach will provide an 8-character code (format: XXXX-XXXX) to link your child's account. Codes expire after 24 hours.
               </p>
             </div>
           </div>
@@ -479,14 +429,14 @@ export function RedeemLinkingCodeModal({
             <input
               type="text"
               className="w-full px-4 py-3 rounded-xl border text-center text-lg font-mono font-bold tracking-wider"
-              style={{ 
-                borderColor: error ? DANGER : 'var(--ack-border)', 
+              style={{
+                borderColor: error ? DANGER : 'var(--ack-border)',
                 background: 'var(--ack-bg)',
-                color: 'var(--ack-heading)'
+                color: 'var(--ack-heading)',
               }}
               placeholder="XXXX-XXXX"
               value={code}
-              onChange={e => setCode(formatCode(e.target.value))}
+              onChange={(e) => setCode(formatLinkingCode(e.target.value))}
               maxLength={9}
               autoCapitalize="characters"
             />
@@ -505,8 +455,8 @@ export function RedeemLinkingCodeModal({
 
           <div className="mt-4 p-3 rounded-xl" style={{ background: 'var(--ack-surface-2)' }}>
             <p className="text-xs text-[var(--ack-muted)]">
-              <span className="font-semibold">Need help?</span> Contact your coach if you don't have
-              a linking code or if your code has expired.
+              <span className="font-semibold">Need help?</span> Contact your coach if you don't have a linking code or if your code has
+              expired.
             </p>
           </div>
         </>

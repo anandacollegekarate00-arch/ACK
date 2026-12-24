@@ -37,7 +37,7 @@ export function monthlySeries(studentId: string, attendance: AttendanceRecord[])
     byMonth[m] = byMonth[m] || { present: 0, late: 0, total: 0 };
     byMonth[m].total += 1;
     if (r.status === 'present') byMonth[m].present += 1;
-    if (r.status === 'late')    byMonth[m].late    += 1;
+    if (r.status === 'late') byMonth[m].late += 1;
   });
   return Object.entries(byMonth)
     .sort((a, b) => a[0].localeCompare(b[0]))

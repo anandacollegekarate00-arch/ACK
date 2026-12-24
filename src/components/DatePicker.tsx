@@ -10,7 +10,7 @@ interface DatePickerProps {
   label?: string;
 }
 
-export function DatePicker({ value, onChange, label }: DatePickerProps) {
+export function DatePicker({ value, onChange, label: _label }: DatePickerProps) {
   const [showCalendar, setShowCalendar] = React.useState(false);
 
   const displayDate = React.useMemo(() => {
@@ -67,10 +67,10 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
   const calendarDays = React.useMemo(() => {
     // Get today's date fresh each time the calendar recalculates
     const today = todayISO();
-    
+
     const firstDay = new Date(Date.UTC(viewYear, viewMonth, 1));
     const lastDay = new Date(Date.UTC(viewYear, viewMonth + 1, 0));
-    
+
     // Get the day of week (0 = Sunday, 6 = Saturday)
     const startDayOfWeek = firstDay.getUTCDay();
     const daysInMonth = lastDay.getUTCDate();
@@ -176,7 +176,7 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
           >
             <ChevronLeft size={16} color="var(--ack-heading)" />
           </button>
-          
+
           <span className="text-sm font-bold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
             {monthName}
           </span>
@@ -202,11 +202,7 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
         {/* Weekday headers */}
         <div className="grid grid-cols-7 gap-1 mb-2">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-            <div
-              key={day}
-              className="text-center text-[10px] font-bold py-1"
-              style={{ color: 'var(--ack-muted)' }}
-            >
+            <div key={day} className="text-center text-[10px] font-bold py-1" style={{ color: 'var(--ack-muted)' }}>
               {day}
             </div>
           ))}
@@ -223,17 +219,11 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
                 background: day.isSelected
                   ? ROYAL
                   : day.isToday
-                  ? `${ROYAL}18`
-                  : day.isCurrentMonth
-                  ? 'var(--ack-surface-2)'
-                  : 'transparent',
-                color: day.isSelected
-                  ? '#fff'
-                  : day.isToday
-                  ? ROYAL
-                  : day.isCurrentMonth
-                  ? 'var(--ack-heading)'
-                  : 'var(--ack-muted)',
+                    ? `${ROYAL}18`
+                    : day.isCurrentMonth
+                      ? 'var(--ack-surface-2)'
+                      : 'transparent',
+                color: day.isSelected ? '#fff' : day.isToday ? ROYAL : day.isCurrentMonth ? 'var(--ack-heading)' : 'var(--ack-muted)',
                 opacity: day.isCurrentMonth ? 1 : 0.4,
               }}
             >

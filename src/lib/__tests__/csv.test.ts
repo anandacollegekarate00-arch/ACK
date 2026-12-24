@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { parseCSV, normHeaderToken, normalizeISODate, normalizeBelt, normalizeGrade, csvToStudents } from '../csv';
 
 describe('parseCSV', () => {
@@ -158,6 +158,6 @@ describe('normalizeGrade', () => {
 
   it('returns null for empty input', () => {
     expect(normalizeGrade('')).toBeNull();
-    expect(normalizeGrade(null as any)).toBeNull();
+    expect(normalizeGrade(null as unknown as string)).toBeNull();
   });
 });

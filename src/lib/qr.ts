@@ -1,6 +1,7 @@
 export const QR_SIZE = 25;
 export const QR_DATA_CW = 28;
 export const QR_EC_CW = 16;
+export const QR_MAX_BYTES = QR_DATA_CW - 3;
 
 export function qrBuildGF() {
   const EXP = new Array(512).fill(0);
@@ -51,10 +52,8 @@ export function qrRsEncode(data, nsym) {
 
 export function qrEncodeBytes(text) {
   const dataBytes = Array.from(new TextEncoder().encode(text));
-  if (dataBytes.length > QR_DATA_CW - 3) {
-    // Defensive truncation — admission IDs are always well under this,
-    // this just guarantees we never produce a corrupt/unscannable code.
-    dataBytes.length = QR_DATA_CW - 3;
+  if (dataBytes.length > QR_MAX_BYTES) {
+    throw new Error(`QR data exceeds this format's capacity of ${QR_MAX_BYTES} UTF-8 bytes.`);
   }
   const bits = [];
   const push = (val, n) => {
@@ -276,7 +275,7 @@ export function qrPenaltyScore(mat) {
 
 export const QR_ECC_M_INDICATOR = 0b00;
 
-/** Returns a 25x25 matrix (array of arrays of 0/1) encoding `text`. */
+/** Returns a 25x25 matrix encoding `text`; throws rather than truncating over-capacity values. */
 export function generateQrMatrix(text) {
   const dataCws = qrEncodeBytes(text);
   const ecCws = qrRsEncode(dataCws, QR_EC_CW);

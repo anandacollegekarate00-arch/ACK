@@ -89,10 +89,13 @@ export function normalizeGrade(v: string): string | null {
   // Strip common prefixes: "class", "grade", "std", "standard"
   const stripped = s.replace(/^(class|grade|std|standard)\s*/i, '').trim();
   // Remove surrounding brackets/parens
-  const clean = stripped.replace(/^[([]\s*/, '').replace(/\s*[)\]]$/, '').trim();
+  const clean = stripped
+    .replace(/^[([]\s*/, '')
+    .replace(/\s*[)\]]$/, '')
+    .trim();
   // Extract leading number (before any dash, slash, letter, space)
   const m = clean.match(/^(\d+)/);
-  return m ? m[1] : (s || null);
+  return m ? m[1] : s || null;
 }
 
 export function normalizeISODate(v) {
@@ -110,11 +113,7 @@ export function normalizeISODate(v) {
     if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
       const candidate = new Date(y, mo - 1, d); // local, no timezone shift
       // If the date wraps (e.g. Feb 30 → Mar 2), the day/month won't match back
-      if (
-        candidate.getFullYear() === y &&
-        candidate.getMonth() === mo - 1 &&
-        candidate.getDate() === d
-      ) {
+      if (candidate.getFullYear() === y && candidate.getMonth() === mo - 1 && candidate.getDate() === d) {
         return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
     }
@@ -123,7 +122,9 @@ export function normalizeISODate(v) {
   const parsed = new Date(s);
   if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 1900 && parsed.getFullYear() <= 2100) {
     // Guard against V8 silent wrapping on free-form strings
-    const py = parsed.getFullYear(), pmo = parsed.getMonth() + 1, pd = parsed.getDate();
+    const py = parsed.getFullYear(),
+      pmo = parsed.getMonth() + 1,
+      pd = parsed.getDate();
     const roundTrip = new Date(py, pmo - 1, pd);
     if (roundTrip.getFullYear() === py && roundTrip.getMonth() === pmo - 1 && roundTrip.getDate() === pd) {
       return `${py}-${String(pmo).padStart(2, '0')}-${String(pd).padStart(2, '0')}`;
@@ -135,15 +136,15 @@ export function normalizeISODate(v) {
 // Maps kyu number to canonical belt label (new belt system).
 const KYU_TO_BELT: Record<number, string> = {
   10: 'White (10th Kyu)',
-  9:  'Yellow (9th Kyu)',
-  8:  'Orange (8th Kyu)',
-  7:  'Green (7th Kyu)',
-  6:  'Purple (6th Kyu)',
-  5:  'Blue 1 (5th Kyu)',
-  4:  'Blue 2 (4th Kyu)',
-  3:  'Brown 1 (3rd Kyu)',
-  2:  'Brown 2 (2nd Kyu)',
-  1:  'Brown 3 (1st Kyu)',
+  9: 'Yellow (9th Kyu)',
+  8: 'Orange (8th Kyu)',
+  7: 'Green (7th Kyu)',
+  6: 'Purple (6th Kyu)',
+  5: 'Blue 1 (5th Kyu)',
+  4: 'Blue 2 (4th Kyu)',
+  3: 'Brown 1 (3rd Kyu)',
+  2: 'Brown 2 (2nd Kyu)',
+  1: 'Brown 3 (1st Kyu)',
 };
 
 export function normalizeBelt(v) {
@@ -173,9 +174,7 @@ export function normalizeBelt(v) {
   let word = s.split(/\s+/)[0].toLowerCase();
   if (word === 'grey') word = 'yellow';
   return (
-    BELTS.find((b) => b.toLowerCase().replace(/[^a-z0-9]/g, '') === n) ||
-    BELTS.find((b) => b.toLowerCase().split(' ')[0] === word) ||
-    null
+    BELTS.find((b) => b.toLowerCase().replace(/[^a-z0-9]/g, '') === n) || BELTS.find((b) => b.toLowerCase().split(' ')[0] === word) || null
   );
 }
 

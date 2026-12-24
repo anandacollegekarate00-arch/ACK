@@ -1,4 +1,5 @@
 # ACK Application Engineering Audit Report
+
 **Date:** 2024-05-20  
 **Auditor:** Senior Software Architect & Principal Full-Stack Engineer  
 **Scope:** Complete performance, security, database, and code quality audit
@@ -33,6 +34,7 @@ The application has granular permission controls for senior players (`can_mark_a
 However, the RLS policies only check for `is_staff()` (coach OR captain). A senior player can bypass the UI and call Supabase directly to perform restricted actions.
 
 **Current RLS Policy (Attendance):**
+
 ```sql
 CREATE POLICY "Staff can manage attendance"
   ON attendance FOR ALL
@@ -41,12 +43,14 @@ CREATE POLICY "Staff can manage attendance"
 
 **Missing Check:** No validation of `user_permissions.can_mark_attendance` for senior_player role.
 
-**Impact:**  
+**Impact:**
+
 - **Security risk:** Unauthorized data modifications
 - **Data integrity risk:** Untrusted users can bypass permission controls
 - **Compliance risk:** Audit trail shows actions by users without proper authorization
 
 **Recommended Fix:**
+
 ```sql
 -- New helper function
 CREATE OR REPLACE FUNCTION has_permission(perm_name TEXT)
@@ -88,19 +92,22 @@ CREATE POLICY "Authorized users can manage attendance"
 The `profiles.role` CHECK constraint only allows `('coach', 'captain', 'parent')`, but the application code creates `senior_player` accounts via `createStaffAccount()` in `useClubData.ts` lines 553-591.
 
 **Current Schema:**
+
 ```sql
 role TEXT NOT NULL DEFAULT 'parent' CHECK (role IN ('coach', 'captain', 'parent'))
 ```
 
-**Impact:**  
+**Impact:**
+
 - Senior player account creation **WILL FAIL** at the database level
 - Existing senior player accounts (if any) violate the constraint
 - Application will show runtime errors when attempting staff management operations
 
 **Recommended Fix:**
+
 ```sql
 ALTER TABLE profiles DROP CONSTRAINT IF EXISTS profiles_role_check;
-ALTER TABLE profiles ADD CONSTRAINT profiles_role_check 
+ALTER TABLE profiles ADD CONSTRAINT profiles_role_check
   CHECK (role IN ('coach', 'captain', 'senior_player', 'parent'));
 ```
 
@@ -120,16 +127,18 @@ The application uses **TWO different systems** for parent-student relationships:
 
 The legacy `student_id` column allows linking to non-existent students, and deleting a student does NOT cascade to profiles.
 
-**Impact:**  
+**Impact:**
+
 - **Orphaned references:** Parent profile points to deleted student
 - **Data inconsistency:** Some parents use `student_id`, others use `parent_students`
 - **Query confusion:** RLS helper `is_parent_of()` only checks `student_id`, not junction table
 
 **Recommended Fix (Migration):**
+
 ```sql
 -- Step 1: Migrate legacy links to junction table
 INSERT INTO parent_students (parent_id, student_id)
-SELECT id, student_id FROM profiles 
+SELECT id, student_id FROM profiles
 WHERE role = 'parent' AND student_id IS NOT NULL
 ON CONFLICT DO NOTHING;
 
@@ -163,6 +172,7 @@ $$;
 The `AppRoot` component calls `createSupabaseClients()` inside a `useEffect` on every mount, creating new Supabase client instances.
 
 **Current Code:**
+
 ```typescript
 React.useEffect(() => {
   try {
@@ -173,12 +183,14 @@ React.useEffect(() => {
 }, []);
 ```
 
-**Impact:**  
+**Impact:**
+
 - **Memory leak risk:** Old client instances not cleaned up
 - **Connection pool exhaustion:** Multiple WebSocket connections for realtime
 - **Slow initial load:** Client initialization on every refresh
 
 **Recommended Fix:**
+
 ```typescript
 // Create singleton clients outside component
 const supabaseClients = createSupabaseClients(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_KEY);
@@ -186,7 +198,7 @@ const supabaseClients = createSupabaseClients(DEFAULT_SUPABASE_URL, DEFAULT_SUPA
 export function AppRoot() {
   return (
     <ErrorBoundary>
-      <App 
+      <App
         supabaseClient={supabaseClients.client}
         supabaseSecondaryClient={supabaseClients.secondary}
       />
@@ -207,6 +219,7 @@ export function AppRoot() {
 While basic indexes exist, several common query patterns are missing optimal indexes:
 
 **Missing Indexes:**
+
 1. **Attendance filtered by date + session:**  
    Query: `SELECT * FROM attendance WHERE date = ? AND session_id = ?`  
    Missing: Composite index on `(date, session_id)`
@@ -220,21 +233,22 @@ While basic indexes exist, several common query patterns are missing optimal ind
    Missing: Index on `parent_id`
 
 **Recommended Indexes:**
+
 ```sql
 -- Composite index for date-session attendance queries
-CREATE INDEX IF NOT EXISTS idx_attendance_date_session 
-  ON attendance(date, session_id) 
+CREATE INDEX IF NOT EXISTS idx_attendance_date_session
+  ON attendance(date, session_id)
   WHERE session_id IS NOT NULL;
 
 -- Partial index for active students (most common filter)
-CREATE INDEX IF NOT EXISTS idx_students_active 
-  ON students(id) 
+CREATE INDEX IF NOT EXISTS idx_students_active
+  ON students(id)
   WHERE left_at IS NULL;
 
 -- Parent-student junction table indexes
-CREATE INDEX IF NOT EXISTS idx_parent_students_parent_id 
+CREATE INDEX IF NOT EXISTS idx_parent_students_parent_id
   ON parent_students(parent_id);
-CREATE INDEX IF NOT EXISTS idx_parent_students_student_id 
+CREATE INDEX IF NOT EXISTS idx_parent_students_student_id
   ON parent_students(student_id);
 ```
 
@@ -252,6 +266,7 @@ CREATE INDEX IF NOT EXISTS idx_parent_students_student_id
 The `markAllAbsent()` function performs a bulk insert, but on conflict (error 23505), it falls back to **N individual insert-or-update operations** in a loop.
 
 **Current Code:**
+
 ```typescript
 // Lines 280-295: Fallback to per-row operations
 for (const rec of rows) {
@@ -262,12 +277,14 @@ for (const rec of rows) {
 }
 ```
 
-**Impact:**  
+**Impact:**
+
 - **N+1 network round-trips** when marking 50 students (50 HTTP requests)
 - **Slow operation:** 5-10 seconds instead of <1 second
 - **Race condition window:** Multiple coaches can create conflicting bulk operations
 
 **Recommended Fix (Use PostgreSQL UPSERT):**
+
 ```sql
 -- Create stored procedure for bulk upsert
 CREATE OR REPLACE FUNCTION bulk_mark_attendance(
@@ -279,7 +296,7 @@ SECURITY DEFINER
 AS $$
 BEGIN
   INSERT INTO attendance (student_id, date, session_id, status, marked_by, notes)
-  SELECT 
+  SELECT
     (record->>'student_id')::uuid,
     (record->>'date')::date,
     (record->>'session_id')::uuid,
@@ -297,9 +314,10 @@ $$;
 ```
 
 **Client-side call:**
+
 ```typescript
 await supabaseClient.rpc('bulk_mark_attendance', {
-  attendance_records: rows
+  attendance_records: rows,
 });
 ```
 
@@ -315,6 +333,7 @@ await supabaseClient.rpc('bulk_mark_attendance', {
 The cleanup function removes the channel, but if the component unmounts during an active query or subscription callback, there's no cancellation of in-flight requests.
 
 **Current Cleanup:**
+
 ```typescript
 return () => {
   cancelled = true;
@@ -325,28 +344,29 @@ return () => {
 **Issue:** The `cancelled` flag is set, but ongoing `refetchAll()` queries and `applyChange()` callbacks can still update state after unmount, causing React warnings.
 
 **Recommended Fix:**
+
 ```typescript
 React.useEffect(() => {
   if (!enabled) {
     setLoading(false);
     return;
   }
-  
+
   let cancelled = false;
   const abortController = new AbortController();
-  
+
   (async () => {
     await refetchAll(abortController.signal);
     if (!cancelled) setLoading(false);
   })();
-  
+
   const channel = supabaseClient
     .channel('club-data-changes')
     .on('postgres_changes', ..., (p) => {
       if (!cancelled) applyChange('students', p);
     })
     .subscribe();
-  
+
   return () => {
     cancelled = true;
     abortController.abort();
@@ -369,29 +389,22 @@ React.useEffect(() => {
 Client-side filters like `students.filter()` recalculate on every render, even when input data hasn't changed.
 
 **Example (attendance.tsx):**
+
 ```typescript
 // Recalculates on EVERY render
 const activeStudents = students.filter((s) => !s.left_at);
-const marked = attendance.filter(a => a.date === date && a.session_id === sessionId);
-const unmarked = activeStudents.filter(s => !marked.some(m => m.student_id === s.id));
+const marked = attendance.filter((a) => a.date === date && a.session_id === sessionId);
+const unmarked = activeStudents.filter((s) => !marked.some((m) => m.student_id === s.id));
 ```
 
 **Recommended Fix:**
+
 ```typescript
-const activeStudents = React.useMemo(
-  () => students.filter((s) => !s.left_at),
-  [students]
-);
+const activeStudents = React.useMemo(() => students.filter((s) => !s.left_at), [students]);
 
-const marked = React.useMemo(
-  () => attendance.filter(a => a.date === date && a.session_id === sessionId),
-  [attendance, date, sessionId]
-);
+const marked = React.useMemo(() => attendance.filter((a) => a.date === date && a.session_id === sessionId), [attendance, date, sessionId]);
 
-const unmarked = React.useMemo(
-  () => activeStudents.filter(s => !marked.some(m => m.student_id === s.id)),
-  [activeStudents, marked]
-);
+const unmarked = React.useMemo(() => activeStudents.filter((s) => !marked.some((m) => m.student_id === s.id)), [activeStudents, marked]);
 ```
 
 **Impact:** Reduces unnecessary recalculations (minor performance gain at current scale, significant at 500+ students).
@@ -407,12 +420,14 @@ const unmarked = React.useMemo(
 **Problem:**  
 The QR scanner auto-scan mode has a 1800ms cooldown between scans, but this is managed client-side. If the scanner component remounts, the cooldown resets.
 
-**Impact:**  
+**Impact:**
+
 - **Duplicate scans possible** if user navigates away and back quickly
 - **UI inconsistency:** Cooldown timer not visible to user
 
 **Recommended Fix:**  
 Store last scan timestamp in component state or ref:
+
 ```typescript
 const lastScanTimeRef = React.useRef<number>(0);
 
@@ -438,6 +453,7 @@ const handleScanned = async (text: string) => {
 Most CRUD operations `throw error` on failure, but there's no global error boundary or toast notification system to inform users.
 
 **Examples:**
+
 - `addStudent()` line 206: `if (error) throw error;`
 - `updateStudent()` line 217: `if (error) throw error;`
 - `markAttendance()` line 243: `throw insErr;`
@@ -446,15 +462,19 @@ Most CRUD operations `throw error` on failure, but there's no global error bound
 
 **Recommended Fix:**  
 Add a global error handler in App.tsx:
+
 ```typescript
-const handleDataError = React.useCallback((error: Error, operation: string) => {
-  console.error(`${operation} failed:`, error);
-  showToast({
-    type: 'error',
-    message: `${operation} failed: ${error.message}`,
-    duration: 5000
-  });
-}, [showToast]);
+const handleDataError = React.useCallback(
+  (error: Error, operation: string) => {
+    console.error(`${operation} failed:`, error);
+    showToast({
+      type: 'error',
+      message: `${operation} failed: ${error.message}`,
+      duration: 5000,
+    });
+  },
+  [showToast]
+);
 
 // Wrap CRUD calls:
 try {
@@ -477,13 +497,19 @@ try {
 The code calls `navigator.vibrate?.([pattern])` with optional chaining, but doesn't check for browser support before showing haptic-dependent UI feedback.
 
 **Current Code:**
+
 ```typescript
-try { navigator.vibrate?.([80, 60, 80]); } catch { /* ignore */ }
+try {
+  navigator.vibrate?.([80, 60, 80]);
+} catch {
+  /* ignore */
+}
 ```
 
 **Issue:** On browsers without vibration API (desktop), users don't get alternative feedback.
 
 **Recommended Fix:**
+
 ```typescript
 const supportsVibration = 'vibrate' in navigator;
 
@@ -504,18 +530,21 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 ## Low Priority / Nice-to-Have
 
 ### 🟢 LOW-1: Duplicate Code in Student Form Components
+
 - `StudentFormModal` and edit dialogs share 90% identical field definitions
 - Extract reusable `StudentFields` component
 - **Impact:** Code maintainability (not performance or security)
 - **Estimated Fix Time:** 1 hour
 
 ### 🟢 LOW-2: Magic Numbers in Chart Rendering
+
 - Hardcoded padding values (24, 30, etc.) in charts.tsx
 - Extract to named constants or design system
 - **Impact:** Code clarity
 - **Estimated Fix Time:** 30 minutes
 
 ### 🟢 LOW-3: Console.error Logging in Production
+
 - Multiple `console.error()` calls expose internal errors to users
 - Implement proper logging service (Sentry, LogRocket)
 - **Impact:** Better debugging, production monitoring
@@ -526,12 +555,14 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 ## Performance Benchmarks
 
 ### Current Performance (50 Students)
+
 - **Initial Load:** ~800ms (database query + render)
 - **Attendance Marking (single):** ~200ms (network + UI update)
 - **Bulk Mark All Absent:** ~3-5 seconds (N+1 fallback)
 - **QR Scanner Detection:** ~100ms per scan
 
 ### Projected Performance After Optimizations (200 Students)
+
 - **Initial Load:** ~1200ms (acceptable, single-load strategy)
 - **Attendance Marking (single):** ~200ms (unchanged)
 - **Bulk Mark All Absent:** ~500ms (with RPC upsert)
@@ -542,6 +573,7 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 ## Security Assessment
 
 ### ✅ Strong Security Practices
+
 1. **RLS Policies Enabled:** All tables protected
 2. **Helper Functions Use SECURITY DEFINER:** Prevent policy bypass
 3. **No Service-Role Key Exposed:** Only anon key in client
@@ -549,6 +581,7 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 5. **OAuth Integration:** Secure Google sign-in flow
 
 ### ⚠️ Security Gaps (Addressed in Critical Issues)
+
 1. Senior player permissions not enforced server-side
 2. Client-side role checks can be bypassed
 3. Parent-student linking data integrity issues
@@ -558,23 +591,27 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 ## Recommended Implementation Priority
 
 ### Phase 1: Critical Fixes (Week 1)
+
 1. **CRITICAL-1:** Implement `has_permission()` RLS helper (2 hours)
 2. **CRITICAL-2:** Fix role CHECK constraint (15 minutes)
 3. **CRITICAL-3:** Migrate parent-student linking (1 hour)
 4. **HIGH-1:** Singleton Supabase clients (30 minutes)
 
 ### Phase 2: Performance (Week 2)
+
 1. **HIGH-2:** Add missing database indexes (20 minutes)
 2. **HIGH-3:** Bulk attendance RPC upsert (1 hour)
 3. **HIGH-4:** Realtime subscription cleanup fix (45 minutes)
 4. **MEDIUM-1:** Memoize student filters (1 hour)
 
 ### Phase 3: Polish (Week 3)
+
 1. **MEDIUM-3:** Global error handling (2 hours)
 2. **MEDIUM-4:** Vibration API fallback (1 hour)
 3. **MEDIUM-2:** QR scanner cooldown fix (30 minutes)
 
 ### Phase 4: Code Quality (Ongoing)
+
 1. **LOW-1:** Extract reusable components (1 hour)
 2. **LOW-2:** Design system constants (30 minutes)
 3. **LOW-3:** Production logging (2 hours)
@@ -586,6 +623,7 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 ## Testing Recommendations
 
 ### Before Deployment
+
 1. **Load Testing:** Test with 200 simulated students
 2. **Concurrent User Testing:** 5 coaches marking attendance simultaneously
 3. **Mobile Device Testing:** QR scanner on 3 different phones
@@ -593,6 +631,7 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 5. **Data Migration Testing:** Backup database before parent-student migration
 
 ### Automated Tests Needed
+
 1. Unit tests for `has_permission()` RLS helper
 2. Integration tests for bulk attendance marking
 3. E2E tests for QR scanner flow
@@ -605,12 +644,14 @@ function provideFeedback(pattern: 'success' | 'error' | 'duplicate') {
 The ACK application has a **solid foundation** with clean architecture and good engineering practices. The identified issues are **fixable within 15 hours** and will significantly improve security, performance, and scalability.
 
 **Key Strengths:**
+
 - Efficient single-load data strategy
 - Real-time synchronization
 - Race-safe operations
 - Clean code organization
 
 **Key Improvements:**
+
 - Server-side permission enforcement
 - Database constraint fixes
 - Bulk operation optimization

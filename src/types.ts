@@ -88,14 +88,18 @@ export interface Session {
   [key: string]: unknown;
 }
 
-export type ProfileRole = 'coach' | 'parent';
+export type ProfileRole = 'coach' | 'captain' | 'senior_player' | 'parent' | 'admin' | 'super_admin';
 
 export interface Profile {
   id: string;
+  name?: string;
   full_name?: string;
+  email?: string | null;
   role: ProfileRole;
   avatar_url?: string | null;
   phone?: string | null;
+  position?: string | null;
+  disabled_at?: string | null;
   [key: string]: unknown;
 }
 
@@ -201,4 +205,66 @@ export interface UserPermissions {
   created_at?: string;
   updated_at?: string;
   [key: string]: unknown;
+}
+
+export interface AdminUserRow {
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: ProfileRole | string;
+  disabled_at: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+}
+
+export interface AdminActivityLog {
+  id: string;
+  performed_by_id: string | null;
+  performed_by_name: string | null;
+  action_type: string;
+  target_user_id: string | null;
+  target_user_name: string | null;
+  performed_at: string;
+  description: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface LinkingCodeRow {
+  id: string;
+  student_id: string;
+  created_by_name: string;
+  created_at: string;
+  expires_at: string;
+  is_expired: boolean;
+}
+
+export type ParentChangeField =
+  | 'guardian_name'
+  | 'guardian_phone'
+  | 'guardian_whatsapp'
+  | 'guardian_email'
+  | 'guardian_address'
+  | 'name'
+  | 'full_name'
+  | 'dob'
+  | 'grade'
+  | 'birth_cert_no'
+  | 'nic';
+
+export type ChangeRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ParentChangeRequest {
+  id: string;
+  parent_id?: string;
+  parent_name?: string | null;
+  student_id: string;
+  student_name: string;
+  field_name: ParentChangeField;
+  old_value: string | null;
+  new_value: string;
+  status: ChangeRequestStatus;
+  submitted_at: string;
+  reviewed_at: string | null;
+  reviewed_by_name?: string | null;
+  reviewer_notes: string | null;
 }

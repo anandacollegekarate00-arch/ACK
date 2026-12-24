@@ -1,6 +1,6 @@
 ﻿export const NAVY = '#0B1F3A';
 export const NAVY_SOFT = '#132A4C';
-export const ROYAL = '#1F5EFF';
+export const ROYAL = '#245477';
 export const GOLD = '#D4AF37';
 export const LIGHT_GRAY = '#F6F8FC';
 export const SUCCESS = '#34C759';
@@ -25,14 +25,14 @@ export const BELTS = [
 ];
 
 export const BELT_COLOR_STYLE = {
-  White:  { bg: '#F5F5F0', fg: '#111827', border: '#E3E3DD' },
+  White: { bg: '#F5F5F0', fg: '#111827', border: '#E3E3DD' },
   Yellow: { bg: '#FFD60A', fg: '#1A1A1A', border: '#E0B800' },
-  Orange: { bg: '#FF9500', fg: '#fff',    border: '#D97C00' },
-  Green:  { bg: '#34C759', fg: '#fff',    border: '#249C42' },
-  Purple: { bg: '#8B5CF6', fg: '#fff',    border: '#6D28D9' },
-  Blue:   { bg: '#1F5EFF', fg: '#fff',    border: '#154BD9' },
-  Brown:  { bg: '#7B4B2A', fg: '#fff',    border: '#5C3717' },
-  Black:  { bg: '#161616', fg: '#D4AF37', border: '#000'    },
+  Orange: { bg: '#FF9500', fg: '#fff', border: '#D97C00' },
+  Green: { bg: '#34C759', fg: '#fff', border: '#249C42' },
+  Purple: { bg: '#8B5CF6', fg: '#fff', border: '#6D28D9' },
+  Blue: { bg: '#1F5EFF', fg: '#fff', border: '#154BD9' },
+  Brown: { bg: '#7B4B2A', fg: '#fff', border: '#5C3717' },
+  Black: { bg: '#161616', fg: '#D4AF37', border: '#000' },
 };
 
 export function beltColorKey(belt) {

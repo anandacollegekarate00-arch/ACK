@@ -259,7 +259,7 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
         <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--ack-heading)' }}>
           Monthly Attendance Rate {year !== 'all' ? `— ${year}` : '(rolling 12 months)'}
         </h2>
-        <TrendBarChart data={monthly} color="#1F5EFF" barMinWidth={52} />
+        <TrendBarChart data={monthly} color={ROYAL} barMinWidth={52} />
       </Card>
 
       <Card className="p-4 mb-4">
@@ -371,4 +371,3 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
 // recent session's absentees) — there's no table for them, so "unread" is
 // tracked with a last-seen timestamp: anything dated after that counts as
 // unread on the bell badge, and visiting the screen marks everything seen.
-

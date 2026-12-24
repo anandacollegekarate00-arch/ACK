@@ -1,13 +1,52 @@
-﻿import React from 'react';
-import { Search, Check, X, Clock, ArrowLeft, Download, Trash2, ChevronLeft, ChevronRight, Camera, QrCode, AlertTriangle, Zap, List } from '../icons';
-import { Avatar, BeltBadge, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, ProgressRing } from '../components/ui';
+import React from 'react';
+import {
+  Search,
+  Check,
+  X,
+  Clock,
+  ArrowLeft,
+  Download,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Camera,
+  QrCode,
+  AlertTriangle,
+  Zap,
+} from '../icons';
+import { Avatar, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, ProgressRing } from '../components/ui';
+import { useToast } from '../components/Toast';
 import { QRScannerModal } from '../components/QRScannerModal';
 import { DatePicker } from '../components/DatePicker';
 import { ROYAL, SUCCESS, DANGER, WARNING } from '../lib/theme';
-import { ymd, todayISO, ackDateParts, ACK_TZ } from '../lib/dates';
+import { todayISO, ackDateParts } from '../lib/dates';
 import { displayName } from '../lib/identity';
 import { WEEKDAY_LABELS, sessionsForDate, dayBreakdown } from '../lib/attendance';
 import { downloadCSV } from '../lib/csv';
+
+// Persist last auto-scan across scanner close/reopen so rapid remounts cannot
+// double-mark the same student within the cooldown window.
+let lastAutoScan: { code: string; at: number } = { code: '', at: 0 };
+
+function playScanTone(kind: 'marked' | 'duplicate' | 'error') {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = kind === 'marked' ? 880 : kind === 'duplicate' ? 520 : 280;
+    gain.gain.value = 0.06;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.12);
+    osc.onended = () => ctx.close().catch(() => {});
+  } catch {
+    /* audio fallback is optional */
+  }
+}
 
 // The attendance record for one student on one date (+ optional session) —
 // module-level so the views' memos stay dependency-clean.
@@ -34,61 +73,75 @@ export function AutoScanScreen({ students, attendance, sessions, date, sessionId
   const [markMode, setMarkMode] = React.useState<'present' | 'late'>('present');
   const markModeRef = React.useRef<'present' | 'late'>('present');
   // useLayoutEffect keeps the ref in sync after every render, before any paint
-  React.useLayoutEffect(() => { markModeRef.current = markMode; });
+  React.useLayoutEffect(() => {
+    markModeRef.current = markMode;
+  });
 
   // Per-session present count — recomputed live from the attendance prop
   const presentCount = React.useMemo(
-    () => attendance.filter(
-      a => a.date === date &&
-           (a.session_id || null) === (sessionId || null) &&
-           (a.status === 'present' || a.status === 'late')
-    ).length,
+    () =>
+      attendance.filter(
+        (a) => a.date === date && (a.session_id || null) === (sessionId || null) && (a.status === 'present' || a.status === 'late')
+      ).length,
     [attendance, date, sessionId]
   );
 
   const sessionLabel = React.useMemo(() => {
     if (!sessionId) return 'General';
-    const s = sessions.find(s => s.id === sessionId);
+    const s = sessions.find((s) => s.id === sessionId);
     return s ? s.name : 'Session';
   }, [sessions, sessionId]);
 
   // Ref so the rAF scan callback always reads the freshest attendance without
   // causing the QRScannerModal to remount (its effect only re-runs on prop changes).
   const attendanceRef = React.useRef(attendance);
-  React.useEffect(() => { attendanceRef.current = attendance; }, [attendance]);
+  React.useEffect(() => {
+    attendanceRef.current = attendance;
+  }, [attendance]);
 
   // Keep a stable ref to handleScanned so QRScannerModal's onDetectedRef
   // always has the latest closure without the camera effect ever re-running.
   const handleScannedRef = React.useRef<(text: string) => Promise<void>>(async () => {});
 
-  // Vibration helper (silent on unsupported devices)
-  function vibrate(pattern: number[]) {
-    try { navigator.vibrate?.(pattern); } catch { /* ignore */ }
+  // Tactile feedback with Web Audio fallback when navigator.vibrate is unavailable.
+  function provideFeedback(kind: 'marked' | 'duplicate' | 'error', pattern: number[]) {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(pattern);
+        return;
+      } catch {
+        /* fall through to audio tone */
+      }
+    }
+    playScanTone(kind);
   }
 
   // Update the ref every render so it always closes over current props/state
   handleScannedRef.current = async (text: string) => {
-    const activeStudents = students.filter(s => !s.left_at);
-    const student = activeStudents.find(
-      s => s.admission_id?.toLowerCase() === text.trim().toLowerCase()
-    );
+    const trimmed = text.trim().toLowerCase();
+    const now = Date.now();
+    if (lastAutoScan.code === trimmed && now - lastAutoScan.at < 1800) {
+      return;
+    }
+    lastAutoScan = { code: trimmed, at: now };
+
+    const activeStudents = students.filter((s) => !s.left_at);
+    const student = activeStudents.find((s) => s.admission_id?.toLowerCase() === trimmed);
 
     if (!student) {
-      try { navigator.vibrate?.([80, 60, 80]); } catch { /* ignore */ }
+      provideFeedback('error', [80, 60, 80]);
       setLastScan({ name: text, status: 'unknown', msg: 'Student not found' });
       return;
     }
 
     // Check for duplicate using the latest attendance snapshot
     const existing = attendanceRef.current.find(
-      a => a.student_id === student.id &&
-           a.date === date &&
-           (a.session_id || null) === (sessionId || null)
+      (a) => a.student_id === student.id && a.date === date && (a.session_id || null) === (sessionId || null)
     );
 
     if (existing) {
       const statusLabel = existing.status === 'present' ? 'Present' : existing.status === 'late' ? 'Late' : 'Absent';
-      try { navigator.vibrate?.([40]); } catch { /* ignore */ }
+      provideFeedback('duplicate', [40]);
       setLastScan({
         name: displayName(student),
         status: 'duplicate',
@@ -107,14 +160,14 @@ export function AutoScanScreen({ students, attendance, sessions, date, sessionId
         marked_by: currentUser?.id ?? null,
         notes: null,
       });
-      try { navigator.vibrate?.([60]); } catch { /* ignore */ }
+      provideFeedback('marked', [60]);
       setLastScan({
         name: displayName(student),
         status: 'marked',
         msg: statusToMark === 'late' ? 'Marked Late' : 'Attendance Marked Successfully',
       });
     } catch {
-      try { navigator.vibrate?.([80, 60, 80, 60, 80]); } catch { /* ignore */ }
+      provideFeedback('error', [80, 60, 80, 60, 80]);
       setLastScan({
         name: displayName(student),
         status: 'error',
@@ -132,10 +185,10 @@ export function AutoScanScreen({ students, attendance, sessions, date, sessionId
 
   // Feedback colours
   const feedbackStyle: Record<string, { bg: string; text: string; border: string }> = {
-    marked:    { bg: 'rgba(52,199,89,0.15)',  text: '#34C759', border: 'rgba(52,199,89,0.35)' },
-    duplicate: { bg: 'rgba(255,204,0,0.15)',  text: '#FFD60A', border: 'rgba(255,204,0,0.35)' },
-    unknown:   { bg: 'rgba(255,59,48,0.15)',  text: '#FF3B30', border: 'rgba(255,59,48,0.35)' },
-    error:     { bg: 'rgba(255,59,48,0.15)',  text: '#FF3B30', border: 'rgba(255,59,48,0.35)' },
+    marked: { bg: 'rgba(52,199,89,0.15)', text: '#34C759', border: 'rgba(52,199,89,0.35)' },
+    duplicate: { bg: 'rgba(255,204,0,0.15)', text: '#FFD60A', border: 'rgba(255,204,0,0.35)' },
+    unknown: { bg: 'rgba(255,59,48,0.15)', text: '#FF3B30', border: 'rgba(255,59,48,0.35)' },
+    error: { bg: 'rgba(255,59,48,0.15)', text: '#FF3B30', border: 'rgba(255,59,48,0.35)' },
   };
 
   return (
@@ -151,10 +204,8 @@ export function AutoScanScreen({ students, attendance, sessions, date, sessionId
 
       {/* HUD — z-[60] renders above the scanner's z-50 */}
       <div className="fixed inset-x-0 bottom-0 z-[60] flex flex-col gap-2 p-4 pointer-events-none">
-
         {/* Mode toggle + present counter — same row */}
         <div className="flex items-center justify-between gap-2">
-
           {/* Present / Late toggle */}
           <div
             className="flex rounded-full p-0.5 pointer-events-auto"
@@ -163,18 +214,14 @@ export function AutoScanScreen({ students, attendance, sessions, date, sessionId
             <button
               onClick={() => setMarkMode('present')}
               className="px-4 py-1.5 rounded-full text-xs font-bold transition"
-              style={markMode === 'present'
-                ? { background: SUCCESS, color: '#fff' }
-                : { color: 'rgba(255,255,255,0.5)' }}
+              style={markMode === 'present' ? { background: SUCCESS, color: '#fff' } : { color: 'rgba(255,255,255,0.5)' }}
             >
               Present
             </button>
             <button
               onClick={() => setMarkMode('late')}
               className="px-4 py-1.5 rounded-full text-xs font-bold transition"
-              style={markMode === 'late'
-                ? { background: WARNING, color: '#fff' }
-                : { color: 'rgba(255,255,255,0.5)' }}
+              style={markMode === 'late' ? { background: WARNING, color: '#fff' } : { color: 'rgba(255,255,255,0.5)' }}
             >
               Late
             </button>
@@ -193,12 +240,7 @@ export function AutoScanScreen({ students, attendance, sessions, date, sessionId
 
         {/* Scan feedback banner */}
         {lastScan && (
-          <FeedbackBanner
-            name={lastScan.name}
-            msg={lastScan.msg}
-            style={feedbackStyle[lastScan.status]}
-            onExpire={clearLastScan}
-          />
+          <FeedbackBanner name={lastScan.name} msg={lastScan.msg} style={feedbackStyle[lastScan.status]} onExpire={clearLastScan} />
         )}
       </div>
     </>
@@ -207,7 +249,10 @@ export function AutoScanScreen({ students, attendance, sessions, date, sessionId
 
 // Feedback banner that auto-dismisses after 1.5 s
 function FeedbackBanner({
-  name, msg, style, onExpire,
+  name,
+  msg,
+  style,
+  onExpire,
 }: {
   name: string;
   msg: string;
@@ -217,14 +262,11 @@ function FeedbackBanner({
   React.useEffect(() => {
     const t = setTimeout(onExpire, 1500);
     return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, msg]);
 
   return (
-    <div
-      className="rounded-2xl px-4 py-3 pointer-events-auto"
-      style={{ background: style.bg, border: `1px solid ${style.border}` }}
-    >
+    <div className="rounded-2xl px-4 py-3 pointer-events-auto" style={{ background: style.bg, border: `1px solid ${style.border}` }}>
       <p className="font-bold text-base" style={{ color: style.text, fontFamily: 'Poppins, sans-serif' }}>
         {name}
       </p>
@@ -249,12 +291,14 @@ function CompactSummary({ attendance, date, sessionId, totalStudents }) {
       <div className="flex flex-1 justify-between min-w-0">
         {[
           { label: 'Present', value: b.present, color: SUCCESS },
-          { label: 'Absent',  value: b.absent,  color: DANGER },
-          { label: 'Late',    value: b.late,     color: WARNING },
+          { label: 'Absent', value: b.absent, color: DANGER },
+          { label: 'Late', value: b.late, color: WARNING },
           { label: 'Unmarked', value: notMarked, color: 'var(--ack-muted)' },
         ].map(({ label, value, color }) => (
           <div key={label} className="flex flex-col items-center gap-0.5">
-            <span className="text-sm font-extrabold" style={{ color, fontFamily: 'Poppins, sans-serif' }}>{value}</span>
+            <span className="text-sm font-extrabold" style={{ color, fontFamily: 'Poppins, sans-serif' }}>
+              {value}
+            </span>
             <span className="text-[9px] font-medium text-[var(--ack-muted)] leading-none">{label}</span>
           </div>
         ))}
@@ -267,21 +311,19 @@ function CompactSummary({ attendance, date, sessionId, totalStudents }) {
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; bg: string; color: string }> = {
     present: { label: 'Present', bg: `${SUCCESS}1A`, color: SUCCESS },
-    absent:  { label: 'Absent',  bg: `${DANGER}1A`,  color: DANGER },
-    late:    { label: 'Late',    bg: `${WARNING}1A`,  color: WARNING },
+    absent: { label: 'Absent', bg: `${DANGER}1A`, color: DANGER },
+    late: { label: 'Late', bg: `${WARNING}1A`, color: WARNING },
   };
   const s = map[status] ?? { label: status, bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)' };
   return (
-    <span
-      className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
-      style={{ background: s.bg, color: s.color }}
-    >
+    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ background: s.bg, color: s.color }}>
       {s.label}
     </span>
   );
 }
 
 export function AttendanceView({ students, attendance, sessions, onMark, onRemoveMark, onMarkAllAbsent, currentUser, readOnly = false }) {
+  const { showToast, ToastComponent } = useToast();
   const [date, setDate] = React.useState(() => {
     // Restore last-viewed date from sessionStorage so navigating away and
     // back doesn't silently reset to today.
@@ -314,9 +356,10 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
   }, [dateSessions, date, sessions]);
 
   const activeStudents = React.useMemo(() => students.filter((s) => !s.left_at), [students]);
-  const filtered = activeStudents.filter(
-    (s) => displayName(s).toLowerCase().includes(query.toLowerCase()) || s.admission_id.toLowerCase().includes(query.toLowerCase())
-  );
+  const filtered = React.useMemo(() => {
+    const q = query.toLowerCase();
+    return activeStudents.filter((s) => displayName(s).toLowerCase().includes(q) || s.admission_id.toLowerCase().includes(q));
+  }, [activeStudents, query]);
   const existingRec = selected ? findRec(attendance, date, sessionId, selected.id) : null;
   const sessionLabel = sessionId ? dateSessions.find((s) => s.id === sessionId)?.name || 'Session' : 'General';
   const isToday = date === todayISO();
@@ -329,9 +372,23 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
     if (!selected || !pendingStatus) return;
     setBusy(true);
     try {
-      await onMark({ student_id: selected.id, date, session_id: sessionId || null, status: pendingStatus, marked_by: currentUser.id, notes: notes || null });
-      setSelected(null); setPendingStatus(null); setNotes('');
-    } finally { setBusy(false); }
+      await onMark({
+        student_id: selected.id,
+        date,
+        session_id: sessionId || null,
+        status: pendingStatus,
+        marked_by: currentUser.id,
+        notes: notes || null,
+      });
+      showToast(`Marked ${displayName(selected)} ${pendingStatus}`);
+      setSelected(null);
+      setPendingStatus(null);
+      setNotes('');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not save attendance mark.', 'error');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function removeMark() {
@@ -339,16 +396,29 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
     setBusy(true);
     try {
       await onRemoveMark(existingRec.id);
-      setConfirmRemove(false); setSelected(null); setPendingStatus(null); setNotes('');
-    } finally { setBusy(false); }
+      showToast('Attendance mark removed');
+      setConfirmRemove(false);
+      setSelected(null);
+      setPendingStatus(null);
+      setNotes('');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not remove attendance mark.', 'error');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function confirmMarkAllAbsent() {
     setBulkBusy(true);
     try {
       await onMarkAllAbsent({ date, session_id: sessionId || null, studentIds: unmarked.map((s) => s.id), marked_by: currentUser.id });
+      showToast(`Marked ${unmarked.length} student${unmarked.length === 1 ? '' : 's'} absent`);
       setConfirmBulkAbsent(false);
-    } finally { setBulkBusy(false); }
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not mark unmarked students absent.', 'error');
+    } finally {
+      setBulkBusy(false);
+    }
   }
 
   function lookupByAdmissionId(code) {
@@ -357,15 +427,25 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
 
   function submitCode() {
     const match = lookupByAdmissionId(codeInput);
-    if (!match) { setCodeError('No student found with that admission ID.'); return; }
-    setSelected(match); setShowCodeEntry(false); setCodeInput(''); setCodeError('');
+    if (!match) {
+      setCodeError('No student found with that admission ID.');
+      return;
+    }
+    setSelected(match);
+    setShowCodeEntry(false);
+    setCodeInput('');
+    setCodeError('');
   }
 
   function handleScanned(text) {
     const match = lookupByAdmissionId(text);
     setShowScanner(false);
-    if (!match) { setScanError(`No student found for "${text}".`); return; }
-    setScanError(''); setSelected(match);
+    if (!match) {
+      setScanError(`No student found for "${text}".`);
+      return;
+    }
+    setScanError('');
+    setSelected(match);
   }
 
   function shiftDate(deltaDays: number) {
@@ -377,28 +457,21 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
     setDate(`${p.y}-${p.m}-${p.day}`);
   }
 
-  // ── Format date for display — in Colombo TZ so it matches todayISO() ──
-  const displayDate = React.useMemo(() => {
-    const [y, m, d] = date.split('-').map(Number);
-    const utcDate = new Date(Date.UTC(y, m - 1, d));
-    return utcDate.toLocaleDateString('en-GB', {
-      timeZone: ACK_TZ,
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-  }, [date]);
-
   return (
     <div className="max-w-2xl lg:max-w-4xl mx-auto px-3 sm:px-5 pt-4 pb-28 sm:pb-8">
+      {ToastComponent}
 
       {/* ── Auto Scan full-screen overlay ── */}
       {showAutoScan && (
         <AutoScanScreen
-          students={students} attendance={attendance} sessions={sessions}
-          date={date} sessionId={sessionId} onMark={onMark}
-          onClose={() => setShowAutoScan(false)} currentUser={currentUser}
+          students={students}
+          attendance={attendance}
+          sessions={sessions}
+          date={date}
+          sessionId={sessionId}
+          onMark={onMark}
+          onClose={() => setShowAutoScan(false)}
+          currentUser={currentUser}
         />
       )}
 
@@ -418,17 +491,19 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
             </button>
           )}
           <button
-            onClick={() => downloadCSV(
-              `ack-attendance-${date}.csv`,
-              ['Date', 'Session', 'Admission ID', 'Student', 'Status', 'Notes', 'Marked By'],
-              [...attendance]
-                .sort((a, b) => (b.date + (b.session_id || '')).localeCompare(a.date + (a.session_id || '')))
-                .map((a) => {
-                  const st = students.find((s) => s.id === a.student_id);
-                  const sn = sessions.find((s) => s.id === a.session_id)?.name || '';
-                  return [a.date, sn, st?.admission_id ?? '', st ? displayName(st) : '', a.status, a.notes, a.marked_by];
-                })
-            )}
+            onClick={() =>
+              downloadCSV(
+                `ack-attendance-${date}.csv`,
+                ['Date', 'Session', 'Admission ID', 'Student', 'Status', 'Notes', 'Marked By'],
+                [...attendance]
+                  .sort((a, b) => (b.date + (b.session_id || '')).localeCompare(a.date + (a.session_id || '')))
+                  .map((a) => {
+                    const st = students.find((s) => s.id === a.student_id);
+                    const sn = sessions.find((s) => s.id === a.session_id)?.name || '';
+                    return [a.date, sn, st?.admission_id ?? '', st ? displayName(st) : '', a.status, a.notes, a.marked_by];
+                  })
+              )
+            }
             className="flex items-center gap-1.5 h-8 px-3 rounded-full text-[11px] font-semibold"
             style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
           >
@@ -479,9 +554,11 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
               key={s.id}
               onClick={() => setSessionId(s.id)}
               className="px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition"
-              style={sessionId === s.id
-                ? { background: ROYAL, color: '#fff' }
-                : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
+              style={
+                sessionId === s.id
+                  ? { background: ROYAL, color: '#fff' }
+                  : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
+              }
             >
               {s.name} · {s.time}
             </button>
@@ -489,25 +566,20 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
           <button
             onClick={() => setSessionId(null)}
             className="px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition"
-            style={sessionId === null
-              ? { background: ROYAL, color: '#fff' }
-              : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
+            style={
+              sessionId === null ? { background: ROYAL, color: '#fff' } : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
+            }
           >
             General
           </button>
         </div>
       )}
       {dateSessions.length === 0 && (
-        <p className="text-[11px] text-[var(--ack-muted)] mb-3">
-          No sessions scheduled — marking attendance generally for this date.
-        </p>
+        <p className="text-[11px] text-[var(--ack-muted)] mb-3">No sessions scheduled — marking attendance generally for this date.</p>
       )}
 
       {/* ── Compact attendance summary ── */}
-      <CompactSummary
-        attendance={attendance} date={date}
-        sessionId={sessionId} totalStudents={activeStudents.length}
-      />
+      <CompactSummary attendance={attendance} date={date} sessionId={sessionId} totalStudents={activeStudents.length} />
 
       {/* ── Search + manual scan row ── */}
       <div className="flex gap-2 mb-2">
@@ -536,7 +608,9 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
         </button>
       </div>
       {scanError && (
-        <p className="text-xs mb-2 px-1" style={{ color: DANGER }}>{scanError}</p>
+        <p className="text-xs mb-2 px-1" style={{ color: DANGER }}>
+          {scanError}
+        </p>
       )}
 
       {/* ── Bulk absent — directly below search bar ── */}
@@ -555,10 +629,14 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
 
       {/* Enter code modal */}
       {showCodeEntry && (
-        <Modal title="Enter Admission ID" onClose={() => { setShowCodeEntry(false); setCodeError(''); }}>
-          <p className="text-xs text-[var(--ack-muted)] mb-3">
-            Scan the student's QR code with any app, then paste the code here.
-          </p>
+        <Modal
+          title="Enter Admission ID"
+          onClose={() => {
+            setShowCodeEntry(false);
+            setCodeError('');
+          }}
+        >
+          <p className="text-xs text-[var(--ack-muted)] mb-3">Scan the student's QR code with any app, then paste the code here.</p>
           <Field label="Admission ID">
             <input
               className={inputCls}
@@ -569,8 +647,14 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
               onKeyDown={(e) => e.key === 'Enter' && submitCode()}
             />
           </Field>
-          {codeError && <p className="text-xs mb-3" style={{ color: DANGER }}>{codeError}</p>}
-          <PrimaryButton onClick={submitCode} className="w-full">Find Student</PrimaryButton>
+          {codeError && (
+            <p className="text-xs mb-3" style={{ color: DANGER }}>
+              {codeError}
+            </p>
+          )}
+          <PrimaryButton onClick={submitCode} className="w-full">
+            Find Student
+          </PrimaryButton>
         </Modal>
       )}
 
@@ -582,7 +666,11 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
             return (
               <button
                 key={s.id}
-                onClick={() => { setSelected(s); setPendingStatus(rec?.status ?? null); setNotes(rec?.notes ?? ''); }}
+                onClick={() => {
+                  setSelected(s);
+                  setPendingStatus(rec?.status ?? null);
+                  setNotes(rec?.notes ?? '');
+                }}
                 className="w-full text-left"
               >
                 <div
@@ -594,32 +682,34 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
                     <p className="font-semibold text-[13px] leading-tight truncate" style={{ color: 'var(--ack-heading)' }}>
                       {displayName(s)}
                     </p>
-                    <p className="text-[10px] text-[var(--ack-muted)] mt-0.5">{s.admission_id} · {s.belt?.split(' ')[0]}</p>
+                    <p className="text-[10px] text-[var(--ack-muted)] mt-0.5">
+                      {s.admission_id} · {s.belt?.split(' ')[0]}
+                    </p>
                   </div>
-                  {rec
-                    ? <StatusBadge status={rec.status} />
-                    : <span className="text-[10px] font-medium text-[var(--ack-muted)] whitespace-nowrap">Not marked</span>
-                  }
+                  {rec ? (
+                    <StatusBadge status={rec.status} />
+                  ) : (
+                    <span className="text-[10px] font-medium text-[var(--ack-muted)] whitespace-nowrap">Not marked</span>
+                  )}
                 </div>
               </button>
             );
           })}
-          {filtered.length === 0 && (
-            <p className="text-sm text-[var(--ack-muted)] py-10 text-center">No students found.</p>
-          )}
+          {filtered.length === 0 && <p className="text-sm text-[var(--ack-muted)] py-10 text-center">No students found.</p>}
         </div>
       )}
 
       {/* ── Mark attendance panel ── */}
       {selected && !readOnly && (
-        <div
-          className="rounded-2xl mt-2"
-          style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-glass-border)' }}
-        >
+        <div className="rounded-2xl mt-2" style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-glass-border)' }}>
           {/* Back + student info */}
           <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-[var(--ack-border)]">
             <button
-              onClick={() => { setSelected(null); setPendingStatus(null); setNotes(''); }}
+              onClick={() => {
+                setSelected(null);
+                setPendingStatus(null);
+                setNotes('');
+              }}
               className="text-[var(--ack-muted)] active:scale-90 transition shrink-0"
             >
               <ArrowLeft size={18} color={ROYAL} />
@@ -629,7 +719,9 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
               <p className="font-bold text-sm truncate" style={{ color: 'var(--ack-heading)' }}>
                 {displayName(selected)}
               </p>
-              <p className="text-[10px] text-[var(--ack-muted)]">{selected.admission_id} · {sessionLabel} · {date}</p>
+              <p className="text-[10px] text-[var(--ack-muted)]">
+                {selected.admission_id} · {sessionLabel} · {date}
+              </p>
             </div>
             {existingRec && <StatusBadge status={existingRec.status} />}
           </div>
@@ -637,20 +729,18 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
           <div className="p-4">
             {/* Status buttons */}
             <div className="grid grid-cols-3 gap-2 mb-3">
-              {([
-                { key: 'present', label: 'Present', icon: <Check size={16} />, color: SUCCESS },
-                { key: 'absent',  label: 'Absent',  icon: <X    size={16} />, color: DANGER },
-                { key: 'late',    label: 'Late',     icon: <Clock size={16} />, color: WARNING },
-              ] as const).map(({ key, label, icon, color }) => (
+              {(
+                [
+                  { key: 'present', label: 'Present', icon: <Check size={16} />, color: SUCCESS },
+                  { key: 'absent', label: 'Absent', icon: <X size={16} />, color: DANGER },
+                  { key: 'late', label: 'Late', icon: <Clock size={16} />, color: WARNING },
+                ] as const
+              ).map(({ key, label, icon, color }) => (
                 <button
                   key={key}
                   onClick={() => setPendingStatus(key)}
                   className="py-3 rounded-xl flex flex-col items-center gap-1 font-semibold text-xs transition"
-                  style={
-                    pendingStatus === key
-                      ? { background: color, color: '#fff' }
-                      : { background: `${color}18`, color }
-                  }
+                  style={pendingStatus === key ? { background: color, color: '#fff' } : { background: `${color}18`, color }}
                 >
                   {icon}
                   {label}
@@ -706,8 +796,6 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
   );
 }
 
-
-
 export function ManageSessionsModal({ sessions, onAdd, onDelete, onClose }) {
   const [title, setTitle] = React.useState('');
   const [time, setTime] = React.useState('06:30');
@@ -717,7 +805,7 @@ export function ManageSessionsModal({ sessions, onAdd, onDelete, onClose }) {
   const [confirmDeleteId, setConfirmDeleteId] = React.useState(null);
 
   React.useEffect(() => {
-    if (confirmDeleteId && !sessions.find((s: any) => s.id === confirmDeleteId)) {
+    if (confirmDeleteId && !sessions.find((s) => s.id === confirmDeleteId)) {
       setConfirmDeleteId(null);
     }
   }, [sessions, confirmDeleteId]);
@@ -735,8 +823,8 @@ export function ManageSessionsModal({ sessions, onAdd, onDelete, onClose }) {
       setTitle('');
       setTime('06:30');
       setDays([]);
-    } catch (e: any) {
-      setSessionError(e.message || 'Could not add session. Please try again.');
+    } catch (e: unknown) {
+      setSessionError(e instanceof Error ? e.message : 'Could not add session. Please try again.');
     } finally {
       setSessionBusy(false);
     }

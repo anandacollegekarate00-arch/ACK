@@ -61,7 +61,7 @@ async function bundleApp(htmlPath, outfile) {
 
 async function buildTailwind() {
   const input = 'tailwind-input.css';
-  const output = 'public/app.css';
+  const output = 'legacy/single-file-apps/app.css';
   fs.writeFileSync(input, '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n');
   // --config tailwind.config.cjs keeps CLI detection deterministic.
   execFileSync(
@@ -124,9 +124,9 @@ function classTokensFrom(htmlPath) {
 }
 
 async function verifyCssCoverage() {
-  const css = fs.readFileSync('public/app.css', 'utf8');
-  const files = ['public/index.html'];
-  if (fs.existsSync('public/index-premium.html')) files.push('public/index-premium.html');
+  const css = fs.readFileSync('legacy/single-file-apps/app.css', 'utf8');
+  const files = ['legacy/single-file-apps/index.html'];
+  if (fs.existsSync('legacy/single-file-apps/index-premium.html')) files.push('legacy/single-file-apps/index-premium.html');
   const all = new Set();
   const custom = new Set();
   // Hand-written in the inline <style> blocks (Tailwind can't emit these)
@@ -147,12 +147,15 @@ async function verifyCssCoverage() {
 }
 
 // ----- main -----
-const targets = ['public/index.html', 'public/index-premium.html'];
+const targets = ['legacy/single-file-apps/index.html', 'legacy/single-file-apps/index-premium.html'];
 
 // Bundle each file separately (their app-source may drift apart over time).
 for (const f of targets) {
   if (!fs.existsSync(f)) continue;
-  const outfile = f === 'public/index.html' ? 'public/app.bundle.js' : 'public/index-premium.bundle.js';
+  const outfile =
+    f === 'legacy/single-file-apps/index.html'
+      ? 'legacy/single-file-apps/app.bundle.js'
+      : 'legacy/single-file-apps/index-premium.bundle.js';
   await bundleApp(f, outfile);
 }
 
