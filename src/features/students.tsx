@@ -42,7 +42,6 @@ import { statsFor, monthlySeries } from '../lib/attendance';
 import { downloadCSV, parseCSV, csvToStudents } from '../lib/csv';
 import { STUDENT_CARDS_ENABLED } from '../lib/featureFlags';
 import { canDownloadStudentCard } from '../lib/permissions';
-import { getStudentCardIssue, MAX_STUDENT_CARD_BATCH_SIZE } from '../lib/studentCardLimits';
 import { useToast } from '../components/Toast';
 import { AddAchievementModal } from './/achievements';
 import { GenerateLinkingCodeModal, ManualLinkParentStudentModal, ViewActiveLinkingCodesModal } from './/linkingCodes';
@@ -50,9 +49,6 @@ import { GenerateLinkingCodeModal, ManualLinkParentStudentModal, ViewActiveLinki
 // Cross-references used by the profile page — module-level so the memo that
 // consumes them stays dependency-clean.
 const LazyStudentCardPanel = React.lazy(() => import('./studentCards').then((module) => ({ default: module.StudentCardPanel })));
-const LazyStudentCardsBatchPanel = React.lazy(() =>
-  import('./studentCards').then((module) => ({ default: module.StudentCardsBatchPanel }))
-);
 
 function tournamentFor(a, tournaments) {
   return tournaments.find((t) => t.id === a.tournament_id);
@@ -394,8 +390,6 @@ export function StudentsView({
   const [selectedGrade, setSelectedGrade] = React.useState(null);
   const [showAdd, setShowAdd] = React.useState(false);
   const [showImport, setShowImport] = React.useState(false);
-  const [selectedCardStudentIds, setSelectedCardStudentIds] = React.useState<string[]>([]);
-  const [cardSelectionNotice, setCardSelectionNotice] = React.useState('');
 
   React.useEffect(() => {
     if (autoOpenAdd) {
@@ -409,39 +403,6 @@ export function StudentsView({
     setSelectedBelt(null);
     setSelectedGrade(null);
     setQuery('');
-  }
-
-  function cardIssueFor(student) {
-    return getStudentCardIssue({
-      studentId: student.id,
-      fullName: student.full_name?.trim() || student.name?.trim() || '',
-      grade: student.grade,
-      admissionId: student.admission_id || '',
-    });
-  }
-
-  function toggleCardStudent(studentId: string, selected: boolean) {
-    setCardSelectionNotice('');
-    if (!selected) {
-      setSelectedCardStudentIds((current) => current.filter((id) => id !== studentId));
-      return;
-    }
-    const target = activeStudents.find((student) => student.id === studentId);
-    if (!target) return;
-    const issue = cardIssueFor(target);
-    if (issue) {
-      setCardSelectionNotice(`${displayName(target)}: ${issue}`);
-      return;
-    }
-    setSelectedCardStudentIds((current) => {
-      const validCurrent = current.filter((id) => activeStudents.some((s) => s.id === id));
-      if (validCurrent.includes(studentId)) return validCurrent;
-      if (validCurrent.length >= MAX_STUDENT_CARD_BATCH_SIZE) {
-        setCardSelectionNotice(`Select no more than ${MAX_STUDENT_CARD_BATCH_SIZE} students per batch.`);
-        return validCurrent;
-      }
-      return [...validCurrent, studentId];
-    });
   }
 
   // gradeKey extracts the leading numeric part so "12m6" groups with "12"
@@ -464,15 +425,6 @@ export function StudentsView({
   const activeStudents = React.useMemo(() => students.filter((s) => !s.left_at), [students]);
   const formerStudents = React.useMemo(() => students.filter((s) => s.left_at), [students]);
 
-  // Prune stale IDs if selected students are deleted or marked as former members.
-  React.useEffect(() => {
-    setSelectedCardStudentIds((current) => {
-      const activeIds = new Set(activeStudents.map((s) => s.id));
-      const next = current.filter((id) => activeIds.has(id));
-      return next.length === current.length ? current : next;
-    });
-  }, [activeStudents]);
-
   const filtered = React.useMemo(() => {
     const pool = filterBy === 'Former members' ? formerStudents : activeStudents;
     const q = query.toLowerCase();
@@ -484,27 +436,6 @@ export function StudentsView({
       return displayName(s).toLowerCase().includes(q) || s.admission_id.toLowerCase().includes(q);
     });
   }, [activeStudents, filterBy, formerStudents, gradeKey, query, selectedBelt, selectedGrade]);
-  const visibleActiveStudents = React.useMemo(() => filtered.filter((student) => !student.left_at), [filtered]);
-  const eligibleVisibleStudents = React.useMemo(
-    () =>
-      visibleActiveStudents.filter(
-        (student) =>
-          !getStudentCardIssue({
-            studentId: student.id,
-            fullName: student.full_name?.trim() || student.name?.trim() || '',
-            grade: student.grade,
-            admissionId: student.admission_id || '',
-          })
-      ),
-    [visibleActiveStudents]
-  );
-  const selectedCardStudents = React.useMemo(
-    () => activeStudents.filter((student) => selectedCardStudentIds.includes(student.id)),
-    [activeStudents, selectedCardStudentIds]
-  );
-  const canBatchCards = STUDENT_CARDS_ENABLED && !readOnly;
-  const allVisibleSelected =
-    eligibleVisibleStudents.length > 0 && eligibleVisibleStudents.every((student) => selectedCardStudentIds.includes(student.id));
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6 relative">
@@ -678,78 +609,11 @@ export function StudentsView({
         </div>
       )}
 
-      {canBatchCards && (
-        <section className="mb-4" aria-label="Student card batch tools">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--ack-text)]">
-              {selectedCardStudents.length}/{MAX_STUDENT_CARD_BATCH_SIZE} selected
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setCardSelectionNotice('');
-                setSelectedCardStudentIds(eligibleVisibleStudents.map((student) => student.id));
-              }}
-              disabled={
-                eligibleVisibleStudents.length === 0 || eligibleVisibleStudents.length > MAX_STUDENT_CARD_BATCH_SIZE || allVisibleSelected
-              }
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--ack-border)] text-[var(--ack-text)] disabled:opacity-50"
-            >
-              {`Select only visible (${eligibleVisibleStudents.length})`}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCardStudentIds([]);
-                setCardSelectionNotice('');
-              }}
-              disabled={selectedCardStudents.length === 0}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--ack-border)] text-[var(--ack-text)] disabled:opacity-50"
-            >
-              Clear selection
-            </button>
-            {eligibleVisibleStudents.length > MAX_STUDENT_CARD_BATCH_SIZE && (
-              <span className="text-xs text-[var(--ack-muted)]">Select up to {MAX_STUDENT_CARD_BATCH_SIZE} students individually.</span>
-            )}
-          </div>
-          {cardSelectionNotice && (
-            <p role="alert" className="text-xs text-amber-700 mt-2">
-              {cardSelectionNotice}
-            </p>
-          )}
-          {selectedCardStudents.length > 0 && (
-            <React.Suspense fallback={<p className="text-xs text-[var(--ack-muted)] mt-3">Loading card tools…</p>}>
-              <LazyStudentCardsBatchPanel students={selectedCardStudents} />
-            </React.Suspense>
-          )}
-        </section>
-      )}
-
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
         {filtered.map((s) => {
           const st = statsFor(s.id, attendance);
           return (
             <Card key={s.id} className="p-4 flex flex-col">
-              {canBatchCards &&
-                !s.left_at &&
-                (() => {
-                  const issue = cardIssueFor(s);
-                  return (
-                    <label
-                      className={`flex items-center gap-2 mb-3 text-xs ${issue ? 'text-amber-700' : 'text-[var(--ack-muted)]'}`}
-                      title={issue || undefined}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedCardStudentIds.includes(s.id)}
-                        disabled={!!issue}
-                        onChange={(event) => toggleCardStudent(s.id, event.target.checked)}
-                        aria-label={`Select ${displayName(s)} for an ID-card batch`}
-                      />
-                      {issue ? issue : 'Select for ID-card batch'}
-                    </label>
-                  );
-                })()}
               <div className="flex items-center gap-3 mb-2">
                 <Avatar name={displayName(s)} size={48} />
                 <div className="flex-1 min-w-0">
