@@ -33,6 +33,15 @@ import { downloadCSV } from '../lib/csv';
 import { todayISO } from '../lib/dates';
 import { displayName } from '../lib/identity';
 
+function errMsg(e: unknown, fallback: string): string {
+  if (e instanceof Error && e.message) return e.message;
+  if (e && typeof e === 'object' && 'message' in e && typeof (e as { message?: unknown }).message === 'string') {
+    const msg = (e as { message: string }).message;
+    if (msg) return msg;
+  }
+  return fallback;
+}
+
 const STATUS_META = {
   upcoming: { label: 'Upcoming', bg: `${ROYAL}18`, fg: ROYAL },
   today: { label: 'Today', bg: `${SUCCESS}1F`, fg: '#15803D' },
@@ -216,7 +225,7 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
       if (existing) data.id = existing.id;
       await onSave(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save achievement.');
+      setError(errMsg(e, 'Could not save achievement.'));
     } finally {
       setSaving(false);
     }
@@ -369,7 +378,7 @@ export function TournamentFormModal({ series, existing = undefined, onClose, onS
       onClose();
       return saved;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      setError(errMsg(e, 'Something went wrong.'));
     } finally {
       setSaving(false);
     }
@@ -504,7 +513,7 @@ export function TournamentEventFormModal({ onClose, onSave }) {
       });
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not add event.');
+      setError(errMsg(e, 'Could not add event.'));
     } finally {
       setSaving(false);
     }
@@ -619,7 +628,7 @@ export function ResultEntryModal({ student, event, tournament, existing, onClose
       });
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save result.');
+      setError(errMsg(e, 'Could not save result.'));
     } finally {
       setSaving(false);
     }
@@ -862,7 +871,7 @@ export function EventRosterCard({
       setSearchQuery('');
       onNotify?.(`Added ${displayName(student)} to ${event.name}`);
     } catch (e) {
-      onNotify?.(e instanceof Error ? e.message : 'Could not add student to event.', 'error');
+      onNotify?.(errMsg(e, 'Could not add student to event.'), 'error');
     }
   }
 
@@ -871,7 +880,7 @@ export function EventRosterCard({
       await onUnregister(registrationId);
       onNotify?.(`Removed ${displayName(student)} from ${event.name}`);
     } catch (e) {
-      onNotify?.(e instanceof Error ? e.message : 'Could not remove student.', 'error');
+      onNotify?.(errMsg(e, 'Could not remove student.'), 'error');
     }
   }
 
@@ -897,7 +906,7 @@ export function EventRosterCard({
       });
       onNotify?.(`${displayName(student)} → ${placement}`);
     } catch (e) {
-      onNotify?.(e instanceof Error ? e.message : 'Could not save result.', 'error');
+      onNotify?.(errMsg(e, 'Could not save result.'), 'error');
     } finally {
       setBusyStudentId(null);
     }
@@ -1079,7 +1088,7 @@ export function EventRosterCard({
               await onDeleteEvent(event.id);
               onNotify?.(`Deleted "${event.name}"`);
             } catch (e) {
-              onNotify?.(e instanceof Error ? e.message : 'Could not delete event.', 'error');
+              onNotify?.(errMsg(e, 'Could not delete event.'), 'error');
             } finally {
               setConfirmDeleteEvent(false);
             }
@@ -1359,7 +1368,7 @@ export function TournamentDetailPage({
               await onDeleteTournament(tournament.id);
               showToast('Tournament deleted');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not delete tournament.', 'error');
+              showToast(errMsg(e, 'Could not delete tournament.'), 'error');
             } finally {
               setConfirmDelete(false);
             }
@@ -1517,7 +1526,7 @@ export function SeriesDetailPage({
               await onDeleteTournament(deletingTournament.id);
               showToast('Tournament deleted');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not delete tournament.', 'error');
+              showToast(errMsg(e, 'Could not delete tournament.'), 'error');
             } finally {
               setDeletingTournament(null);
             }
@@ -2152,7 +2161,7 @@ export function AchievementsView({
               await onDeleteTournament(deletingTournament.id);
               showToast('Tournament deleted');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not delete tournament.', 'error');
+              showToast(errMsg(e, 'Could not delete tournament.'), 'error');
             } finally {
               setDeletingTournament(null);
             }
@@ -2198,7 +2207,7 @@ export function AchievementsView({
               await onDeleteAchievement(deletingAchievement.id);
               showToast('Achievement deleted');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not delete achievement.', 'error');
+              showToast(errMsg(e, 'Could not delete achievement.'), 'error');
             } finally {
               setDeletingAchievement(null);
             }

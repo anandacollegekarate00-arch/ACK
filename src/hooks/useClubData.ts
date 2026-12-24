@@ -378,7 +378,12 @@ export function useClubData(supabaseClient, enabled, userId) {
   const addEvent = React.useCallback(
     async (e) => {
       const { data, error } = await supabaseClient.from('tournament_events').insert(e).select().single();
-      if (error) throw error;
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied adding event. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
       await refetch('tournament_events');
       return data;
     },
@@ -386,8 +391,13 @@ export function useClubData(supabaseClient, enabled, userId) {
   );
   const deleteEvent = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('tournament_events').delete().eq('id', id);
+      const { data, error } = await supabaseClient.from('tournament_events').delete().eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error(
+          'Could not delete event. You may not have database permission — if you are an admin, apply migration 0023 in Supabase SQL Editor.'
+        );
+      }
       await Promise.all([refetch('tournament_events'), refetch('event_registrations'), refetch('achievements')]);
     },
     [refetch, supabaseClient]
@@ -396,15 +406,25 @@ export function useClubData(supabaseClient, enabled, userId) {
   const registerForEvent = React.useCallback(
     async (reg) => {
       const { error } = await supabaseClient.from('event_registrations').insert(reg);
-      if (error && error.code !== '23505') throw error; // ignore duplicate-registration conflicts
+      if (error && error.code !== '23505') {
+        if (error.code === '42501') {
+          throw new Error('Permission denied registering student. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
       await refetch('event_registrations');
     },
     [refetch, supabaseClient]
   );
   const unregisterFromEvent = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('event_registrations').delete().eq('id', id);
+      const { data, error } = await supabaseClient.from('event_registrations').delete().eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error(
+          'Could not remove student from event. You may not have database permission — if you are an admin, apply migration 0023 in Supabase SQL Editor.'
+        );
+      }
       await refetch('event_registrations');
     },
     [refetch, supabaseClient]
