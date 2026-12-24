@@ -392,7 +392,7 @@ function drawFront(context: CanvasRenderingContext2D, card: StudentCardRecord, l
   context.fillText('ANANDA COLLEGE', 210, 66);
   context.fillStyle = COLORS.gold;
   context.font = '600 22px Inter, sans-serif';
-  context.fillText('KARATE ASSOCIATION', 212, 112);
+  context.fillText('KARATE', 212, 112);
   context.fillStyle = COLORS.subtitle;
   context.font = '600 14px Inter, sans-serif';
   context.fillText('STUDENT IDENTITY CARD', 212, 148);
