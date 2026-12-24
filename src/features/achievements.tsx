@@ -20,20 +20,7 @@ import {
 import { DonutChart, TrendBarChart } from '../components/charts';
 import { Avatar, BeltBadge, LevelBadge, Card, StatCard, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
 import { useToast } from '../components/Toast';
-import {
-  NAVY,
-  ROYAL,
-  GOLD,
-  ACK_MAROON,
-  ACK_MAROON_DEEP,
-  ACK_GOLD_DEEP,
-  SUCCESS,
-  DANGER,
-  LEVELS,
-  PLACEMENT_STYLE,
-  PLACEMENTS,
-  EVENT_PRESETS,
-} from '../lib/theme';
+import { NAVY, ROYAL, GOLD, SUCCESS, DANGER, LEVELS, PLACEMENT_STYLE, PLACEMENTS, EVENT_PRESETS } from '../lib/theme';
 import {
   rosterForEvent,
   tournamentAnalytics,
@@ -103,7 +90,7 @@ function ClubMedalBanner({ totals, tournamentCount, upcomingCount, onNewTourname
   return (
     <div
       className="rounded-2xl p-5 mb-4 text-white shadow-sm overflow-hidden relative"
-      style={{ background: `linear-gradient(135deg, ${ACK_MAROON} 0%, ${ACK_MAROON_DEEP} 100%)` }}
+      style={{ background: `linear-gradient(135deg, ${NAVY} 0%, ${ROYAL} 100%)` }}
     >
       <div
         className="absolute top-0 right-0 w-40 h-40 rounded-full opacity-10 pointer-events-none"
@@ -137,7 +124,7 @@ function ClubMedalBanner({ totals, tournamentCount, upcomingCount, onNewTourname
                 <button
                   onClick={onNewTournament}
                   className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow-sm"
-                  style={{ background: GOLD, color: ACK_MAROON_DEEP }}
+                  style={{ background: GOLD, color: NAVY }}
                 >
                   <Plus size={14} /> New Tournament
                 </button>
@@ -284,7 +271,7 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
               className="px-2.5 py-1 rounded-full text-[11px] font-bold border transition"
               style={
                 placement === p
-                  ? { background: ACK_MAROON, color: '#fff', borderColor: ACK_MAROON }
+                  ? { background: ROYAL, color: '#fff', borderColor: ROYAL }
                   : { borderColor: 'var(--ack-border)', color: 'var(--ack-muted)', background: 'var(--ack-surface-2)' }
               }
             >
@@ -320,7 +307,7 @@ export function AddAchievementModal({ students, tournaments, onClose, onSave, lo
         </div>
       </details>
       {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
-      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: GOLD }}>
         {saving ? 'Saving…' : existing ? 'Save Changes' : 'Save Achievement'}
       </PrimaryButton>
     </Modal>
@@ -352,7 +339,11 @@ export function TournamentFormModal({ series, existing = undefined, onClose, onS
     let finalSeriesId = seriesId || null;
     setSaving(true);
     try {
-      if (useNewSeries && !onCreateSeries) return;
+      if (useNewSeries && !onCreateSeries) {
+        setError('Creating a new series is not available here.');
+        setSaving(false);
+        return;
+      }
       if (useNewSeries) {
         if (!newSeriesName.trim()) {
           setError('Give the series a name (e.g. "Senior School Championship").');
@@ -467,7 +458,7 @@ export function TournamentFormModal({ series, existing = undefined, onClose, onS
         />
       </Field>
       {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
-      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ROYAL }}>
         {saving ? 'Saving…' : existing ? 'Save Changes' : 'Create Tournament'}
       </PrimaryButton>
     </Modal>
@@ -531,7 +522,7 @@ export function TournamentEventFormModal({ onClose, onSave }) {
               className="flex-1 py-2 rounded-xl text-xs font-semibold capitalize border"
               style={
                 category === c
-                  ? { background: ACK_MAROON, color: '#fff', borderColor: ACK_MAROON }
+                  ? { background: ROYAL, color: '#fff', borderColor: ROYAL }
                   : { borderColor: 'var(--ack-border)', color: 'var(--ack-muted)' }
               }
             >
@@ -595,7 +586,7 @@ export function TournamentEventFormModal({ onClose, onSave }) {
         </div>
       </Field>
       {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
-      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ROYAL }}>
         {saving ? 'Adding…' : 'Add Event'}
       </PrimaryButton>
     </Modal>
@@ -657,7 +648,7 @@ export function ResultEntryModal({ student, event, tournament, existing, onClose
         <textarea rows={2} className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {error && <p className="text-xs text-red-600 mb-3 font-medium">{error}</p>}
-      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: ACK_MAROON }}>
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full" style={{ background: GOLD }}>
         {saving ? 'Saving…' : 'Save Result'}
       </PrimaryButton>
       {existing && onDelete && (
@@ -732,7 +723,7 @@ export function TournamentSummaryModal({ tournament, thisSeries, stats, events, 
     <Modal title="Tournament Results Summary" onClose={onClose} wide>
       {ToastComponent}
       <div className="print-area rounded-2xl overflow-hidden border border-[var(--ack-border)] mb-4">
-        <div className="p-5 text-white" style={{ background: `linear-gradient(135deg, ${ACK_MAROON} 0%, ${ACK_MAROON_DEEP} 100%)` }}>
+        <div className="p-5 text-white" style={{ background: `linear-gradient(135deg, ${NAVY} 0%, ${ROYAL} 100%)` }}>
           <p className="text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: GOLD }}>
             Ananda College Karate
           </p>
@@ -763,7 +754,7 @@ export function TournamentSummaryModal({ tournament, thisSeries, stats, events, 
           {eventGroups.map(({ event, results, registeredCount }) => (
             <div key={event.id}>
               <div className="flex items-center justify-between border-b border-[var(--ack-border)] pb-1 mb-2">
-                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ACK_MAROON }}>
+                <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ROYAL }}>
                   {event.name}
                 </p>
                 <p className="text-[10px] text-[var(--ack-muted)]">
@@ -813,7 +804,7 @@ export function TournamentSummaryModal({ tournament, thisSeries, stats, events, 
         <PrimaryButton
           onClick={() => window.print()}
           className="flex-1 flex items-center justify-center gap-1.5"
-          style={{ background: ACK_MAROON }}
+          style={{ background: ROYAL }}
         >
           <FileText size={14} /> Print / Save PDF
         </PrimaryButton>
@@ -1169,7 +1160,7 @@ export function TournamentDetailPage({
       {ToastComponent}
       <div
         className="rounded-2xl p-5 mb-4 text-white shadow-sm"
-        style={{ background: `linear-gradient(135deg, ${ACK_MAROON} 0%, ${ACK_MAROON_DEEP} 100%)` }}
+        style={{ background: `linear-gradient(135deg, ${NAVY} 0%, ${ROYAL} 100%)` }}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -1220,7 +1211,7 @@ export function TournamentDetailPage({
           <button
             onClick={() => setShowSummary(true)}
             className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-            style={{ background: GOLD, color: ACK_MAROON_DEEP }}
+            style={{ background: GOLD, color: NAVY }}
           >
             <FileText size={13} /> Summary Card
           </button>
@@ -1234,12 +1225,12 @@ export function TournamentDetailPage({
       </div>
 
       <p className="font-bold text-sm mb-2 flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
-        <PieChartIcon size={15} color={ACK_MAROON} /> Tournament Analytics
+        <PieChartIcon size={15} color={ROYAL} /> Tournament Analytics
       </p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         <StatCard icon={Users} label="Participants" value={stats.participants} tint={ROYAL} />
-        <StatCard icon={Trophy} label="Results Logged" value={stats.results} tint={ACK_MAROON} />
-        <StatCard icon={Medal} label="Medals" value={stats.medals.Gold + stats.medals.Silver + stats.medals.Bronze} tint={ACK_GOLD_DEEP} />
+        <StatCard icon={Trophy} label="Results Logged" value={stats.results} tint={GOLD} />
+        <StatCard icon={Medal} label="Medals" value={stats.medals.Gold + stats.medals.Silver + stats.medals.Bronze} tint="#D4AF37" />
         <StatCard icon={Calendar} label="Events" value={stats.events} tint={NAVY} />
       </div>
 
@@ -1301,11 +1292,7 @@ export function TournamentDetailPage({
           Events & Roster
         </p>
         {!readOnly && onAddEvent && (
-          <button
-            onClick={() => setShowAddEvent(true)}
-            className="text-xs font-semibold flex items-center gap-1"
-            style={{ color: ACK_MAROON }}
-          >
+          <button onClick={() => setShowAddEvent(true)} className="text-xs font-semibold flex items-center gap-1" style={{ color: ROYAL }}>
             <Plus size={13} /> Add Event
           </button>
         )}
@@ -1368,8 +1355,14 @@ export function TournamentDetailPage({
           message="This removes the tournament, its events, and its roster. Results already recorded on student profiles stay, but lose their tournament/event link."
           onCancel={() => setConfirmDelete(false)}
           onConfirm={async () => {
-            await onDeleteTournament(tournament.id);
-            setConfirmDelete(false);
+            try {
+              await onDeleteTournament(tournament.id);
+              showToast('Tournament deleted');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not delete tournament.', 'error');
+            } finally {
+              setConfirmDelete(false);
+            }
           }}
         />
       )}
@@ -1388,6 +1381,7 @@ export function SeriesDetailPage({
   onUpdateTournament,
   onDeleteTournament,
 }) {
+  const { showToast, ToastComponent } = useToast();
   const [editingTournament, setEditingTournament] = React.useState(null);
   const [deletingTournament, setDeletingTournament] = React.useState(null);
 
@@ -1417,6 +1411,7 @@ export function SeriesDetailPage({
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6">
+      {ToastComponent}
       <h1
         className="text-xl font-extrabold mb-1 flex items-center gap-2"
         style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
@@ -1428,10 +1423,10 @@ export function SeriesDetailPage({
       </p>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <StatCard icon={Trophy} label="Total Gold" value={totalGold} tint={ACK_GOLD_DEEP} />
+        <StatCard icon={Trophy} label="Total Gold" value={totalGold} tint={GOLD} />
         <StatCard icon={Medal} label="Total Silver" value={totalSilver} tint="#9CA3AF" />
         <StatCard icon={Award} label="Total Bronze" value={totalBronze} tint="#CD7F32" />
-        <StatCard icon={TrendingUp} label="Best Year" value={bestYear ? yearLabel(bestYear.tournament) : '—'} tint={ACK_MAROON} />
+        <StatCard icon={TrendingUp} label="Best Year" value={bestYear ? yearLabel(bestYear.tournament) : '—'} tint={ROYAL} />
       </div>
 
       <Card className="p-4 mb-4">
@@ -1518,8 +1513,14 @@ export function SeriesDetailPage({
           confirmLabel="Delete Tournament"
           onCancel={() => setDeletingTournament(null)}
           onConfirm={async () => {
-            await onDeleteTournament(deletingTournament.id);
-            setDeletingTournament(null);
+            try {
+              await onDeleteTournament(deletingTournament.id);
+              showToast('Tournament deleted');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not delete tournament.', 'error');
+            } finally {
+              setDeletingTournament(null);
+            }
           }}
         />
       )}
@@ -1535,6 +1536,8 @@ export function AchievementsView({
   registrations = [],
   achievements = [],
   onAddTournament,
+  onUpdateTournament,
+  onDeleteTournament,
   onCreateSeries,
   onAddAchievement,
   onUpdateAchievement,
@@ -1550,6 +1553,8 @@ export function AchievementsView({
   const { showToast, ToastComponent } = useToast();
   const [subTab, setSubTab] = React.useState<'tournaments' | 'results' | 'hof'>('tournaments');
   const [showAddTournament, setShowAddTournament] = React.useState(false);
+  const [editingTournament, setEditingTournament] = React.useState(null);
+  const [deletingTournament, setDeletingTournament] = React.useState(null);
   const [showLogAchievement, setShowLogAchievement] = React.useState(false);
   const [editingAchievement, setEditingAchievement] = React.useState(null);
   const [deletingAchievement, setDeletingAchievement] = React.useState(null);
@@ -1733,7 +1738,7 @@ export function AchievementsView({
               key={tab.id}
               onClick={() => setSubTab(tab.id)}
               className="flex-1 py-2 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
-              style={active ? { background: ACK_MAROON, color: '#fff' } : { color: 'var(--ack-muted)' }}
+              style={active ? { background: ROYAL, color: '#fff' } : { color: 'var(--ack-muted)' }}
             >
               <span className="truncate">{tab.label}</span>
               <span
@@ -1760,9 +1765,9 @@ export function AchievementsView({
                   <button
                     key={series.id}
                     onClick={() => openSeries(series.id)}
-                    className="shrink-0 px-3.5 py-2.5 rounded-xl text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#5C0A14]/40 transition"
+                    className="shrink-0 px-3.5 py-2.5 rounded-xl text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
                   >
-                    <p className="text-xs font-bold" style={{ color: ACK_MAROON }}>
+                    <p className="text-xs font-bold" style={{ color: ROYAL }}>
                       {series.name}
                     </p>
                     <p className="text-[10px] text-[var(--ack-muted)] mb-1.5">
@@ -1794,7 +1799,7 @@ export function AchievementsView({
                   className="px-2.5 py-1.5 rounded-full text-[11px] font-bold capitalize"
                   style={
                     tStatus === st
-                      ? { background: ACK_MAROON, color: '#fff' }
+                      ? { background: ROYAL, color: '#fff' }
                       : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
                   }
                 >
@@ -1825,35 +1830,65 @@ export function AchievementsView({
               const evCount = eventCountByTournament.events.get(t.id) || 0;
               const pCount = eventCountByTournament.participants.get(t.id)?.size || 0;
               return (
-                <button key={t.id} onClick={() => openTournament(t.id)} className="w-full text-left">
-                  <Card className="p-4 hover:border-[#5C0A14]/30 transition">
-                    <div className="flex items-start justify-between gap-3 flex-wrap">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          {s && (
-                            <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: ACK_MAROON }}>
-                              {s.name}
-                            </span>
-                          )}
-                          <StatusBadge status={st} />
-                        </div>
-                        <p className="font-bold text-sm truncate" style={{ color: 'var(--ack-heading)' }}>
-                          {t.name}
-                        </p>
-                        <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11px] text-[var(--ack-muted)]">
-                          <LevelBadge level={t.level} />
-                          <span>{t.date || 'Date TBD'}</span>
-                          {t.location && <span>· {t.location}</span>}
-                          <span>
-                            · {evCount} event{evCount === 1 ? '' : 's'}
+                <Card key={t.id} className="p-4 hover:border-[#245477]/30 transition">
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <button onClick={() => openTournament(t.id)} className="min-w-0 flex-1 text-left">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        {s && (
+                          <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: ROYAL }}>
+                            {s.name}
                           </span>
-                          <span>· {pCount} entered</span>
-                        </div>
+                        )}
+                        <StatusBadge status={st} />
                       </div>
+                      <p className="font-bold text-sm truncate" style={{ color: 'var(--ack-heading)' }}>
+                        {t.name}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11px] text-[var(--ack-muted)]">
+                        <LevelBadge level={t.level} />
+                        <span>{t.date || 'Date TBD'}</span>
+                        {t.location && <span>· {t.location}</span>}
+                        <span>
+                          · {evCount} event{evCount === 1 ? '' : 's'}
+                        </span>
+                        <span>· {pCount} entered</span>
+                      </div>
+                    </button>
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                       <MedalPills gold={m.Gold} silver={m.Silver} bronze={m.Bronze} />
+                      {!readOnly && (onUpdateTournament || onDeleteTournament) && (
+                        <div className="flex items-center gap-1 ml-1">
+                          {onUpdateTournament && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingTournament(t);
+                              }}
+                              className="p-1.5 rounded-lg hover:bg-[var(--ack-surface-2)] transition"
+                              title="Edit tournament"
+                            >
+                              <Edit2 size={14} color={ROYAL} />
+                            </button>
+                          )}
+                          {onDeleteTournament && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeletingTournament(t);
+                              }}
+                              className="p-1.5 rounded-lg hover:bg-[var(--ack-surface-2)] transition"
+                              title="Delete tournament"
+                            >
+                              <Trash2 size={14} color={DANGER} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  </Card>
-                </button>
+                  </div>
+                </Card>
               );
             })}
             {filteredTournaments.length === 0 && (
@@ -1923,7 +1958,7 @@ export function AchievementsView({
             <button
               onClick={exportAllResultsCsv}
               className="px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--ack-border)] bg-[var(--ack-card)] flex items-center gap-1.5"
-              style={{ color: ACK_MAROON }}
+              style={{ color: ROYAL }}
             >
               <Download size={13} /> CSV
             </button>
@@ -2075,7 +2110,7 @@ export function AchievementsView({
             <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--ack-heading)' }}>
               Medals by Competition Level
             </h2>
-            <TrendBarChart data={medalsByLevel} color={ACK_MAROON} suffix="" maxValue={maxLevelMedals} barMinWidth={56} />
+            <TrendBarChart data={medalsByLevel} color={ROYAL} suffix="" maxValue={maxLevelMedals} barMinWidth={56} />
           </Card>
         </>
       )}
@@ -2088,6 +2123,39 @@ export function AchievementsView({
           onSave={async (t) => {
             const created = await onAddTournament(t);
             if (created?.id) openTournament(created.id);
+          }}
+        />
+      )}
+
+      {editingTournament && (
+        <TournamentFormModal
+          series={tournamentSeries}
+          existing={editingTournament}
+          onCreateSeries={onCreateSeries}
+          onClose={() => setEditingTournament(null)}
+          onSave={async (t) => {
+            await onUpdateTournament(t);
+            setEditingTournament(null);
+            showToast('Tournament updated!');
+          }}
+        />
+      )}
+
+      {deletingTournament && (
+        <ConfirmDialog
+          title="Delete this tournament?"
+          message={`Remove "${deletingTournament.name}" along with its events, registrations, and linked results? This cannot be undone.`}
+          confirmLabel="Delete Tournament"
+          onCancel={() => setDeletingTournament(null)}
+          onConfirm={async () => {
+            try {
+              await onDeleteTournament(deletingTournament.id);
+              showToast('Tournament deleted');
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Could not delete tournament.', 'error');
+            } finally {
+              setDeletingTournament(null);
+            }
           }}
         />
       )}

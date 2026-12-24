@@ -413,6 +413,8 @@ export function App({ supabaseClient }) {
         readOnly={tournamentsReadOnly}
         achievementsReadOnly={achievementsReadOnly}
         onAddTournament={tournamentsReadOnly ? undefined : data.addTournament}
+        onUpdateTournament={tournamentsReadOnly ? undefined : data.updateTournament}
+        onDeleteTournament={tournamentsReadOnly ? undefined : data.deleteTournament}
         onCreateSeries={tournamentsReadOnly ? undefined : data.addSeries}
         onAddAchievement={achievementsReadOnly ? undefined : data.addAchievement}
         onUpdateAchievement={achievementsReadOnly ? undefined : data.updateAchievement}

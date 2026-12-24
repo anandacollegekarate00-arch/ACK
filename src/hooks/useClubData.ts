@@ -339,16 +339,27 @@ export function useClubData(supabaseClient, enabled, userId) {
   const updateTournament = React.useCallback(
     async (t) => {
       const { id, ...rest } = t;
-      const { error } = await supabaseClient.from('tournaments').update(rest).eq('id', id);
+      const { data, error } = await supabaseClient.from('tournaments').update(rest).eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error(
+          'Could not update tournament. You may not have database permission — if you are an admin, apply migration 0023 in Supabase SQL Editor.'
+        );
+      }
       await refetch('tournaments');
+      return data[0];
     },
     [refetch, supabaseClient]
   );
   const deleteTournament = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('tournaments').delete().eq('id', id);
+      const { data, error } = await supabaseClient.from('tournaments').delete().eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error(
+          'Could not delete tournament. You may not have database permission — if you are an admin, apply migration 0023 in Supabase SQL Editor.'
+        );
+      }
       await Promise.all([refetch('tournaments'), refetch('tournament_events'), refetch('event_registrations'), refetch('achievements')]);
     },
     [refetch, supabaseClient]
