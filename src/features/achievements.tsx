@@ -32,15 +32,7 @@ import {
 import { downloadCSV } from '../lib/csv';
 import { todayISO } from '../lib/dates';
 import { displayName } from '../lib/identity';
-
-function errMsg(e: unknown, fallback: string): string {
-  if (e instanceof Error && e.message) return e.message;
-  if (e && typeof e === 'object' && 'message' in e && typeof (e as { message?: unknown }).message === 'string') {
-    const msg = (e as { message: string }).message;
-    if (msg) return msg;
-  }
-  return fallback;
-}
+import { getErrorMessage as errMsg } from '../lib/errors';
 
 const STATUS_META = {
   upcoming: { label: 'Upcoming', bg: `${ROYAL}18`, fg: ROYAL },

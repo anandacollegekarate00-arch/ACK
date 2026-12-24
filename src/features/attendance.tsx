@@ -21,6 +21,7 @@ import { DatePicker } from '../components/DatePicker';
 import { ROYAL, SUCCESS, DANGER, WARNING } from '../lib/theme';
 import { todayISO, ackDateParts } from '../lib/dates';
 import { displayName } from '../lib/identity';
+import { getErrorMessage } from '../lib/errors';
 import { WEEKDAY_LABELS, sessionsForDate, dayBreakdown } from '../lib/attendance';
 import { downloadCSV } from '../lib/csv';
 
@@ -385,7 +386,7 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
       setPendingStatus(null);
       setNotes('');
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save attendance mark.', 'error');
+      showToast(getErrorMessage(e, 'Could not save attendance mark.'), 'error');
     } finally {
       setBusy(false);
     }
@@ -402,7 +403,7 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
       setPendingStatus(null);
       setNotes('');
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not remove attendance mark.', 'error');
+      showToast(getErrorMessage(e, 'Could not remove attendance mark.'), 'error');
     } finally {
       setBusy(false);
     }
@@ -415,7 +416,7 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
       showToast(`Marked ${unmarked.length} student${unmarked.length === 1 ? '' : 's'} absent`);
       setConfirmBulkAbsent(false);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not mark unmarked students absent.', 'error');
+      showToast(getErrorMessage(e, 'Could not mark unmarked students absent.'), 'error');
     } finally {
       setBulkBusy(false);
     }
@@ -824,7 +825,7 @@ export function ManageSessionsModal({ sessions, onAdd, onDelete, onClose }) {
       setTime('06:30');
       setDays([]);
     } catch (e: unknown) {
-      setSessionError(e instanceof Error ? e.message : 'Could not add session. Please try again.');
+      setSessionError(getErrorMessage(e, 'Could not add session. Please try again.'));
     } finally {
       setSessionBusy(false);
     }

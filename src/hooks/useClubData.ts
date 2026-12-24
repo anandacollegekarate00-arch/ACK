@@ -201,9 +201,18 @@ export function useClubData(supabaseClient, enabled, userId) {
   const updateStudent = React.useCallback(
     async (student) => {
       const { id, ...rest } = student;
-      const { error } = await supabaseClient.from('students').update(rest).eq('id', id);
-      if (error) throw error;
+      const { data, error } = await supabaseClient.from('students').update(rest).eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied updating student. Check your account role or apply migration 0023.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not update student. You may not have database permission.');
+      }
       await refetch('students');
+      return data[0];
     },
     [refetch, supabaseClient]
   );
@@ -213,8 +222,11 @@ export function useClubData(supabaseClient, enabled, userId) {
   const markStudentLeft = React.useCallback(
     async (id) => {
       // Keep parent links intact so parents can still view historical records
-      const { error } = await supabaseClient.from('students').update({ left_at: new Date().toISOString() }).eq('id', id);
+      const { data, error } = await supabaseClient.from('students').update({ left_at: new Date().toISOString() }).eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Could not update student status. You may not have database permission.');
+      }
       await refetch('students');
     },
     [refetch, supabaseClient]
@@ -223,25 +235,39 @@ export function useClubData(supabaseClient, enabled, userId) {
   // Bring a former member back into the active roster.
   const reinstateStudent = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('students').update({ left_at: null }).eq('id', id);
+      const { data, error } = await supabaseClient.from('students').update({ left_at: null }).eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Could not reinstate student. You may not have database permission.');
+      }
       await refetch('students');
     },
     [refetch, supabaseClient]
   );
 
-  // Permanent erase of a former member: the student and all of their
-  // attendance, achievements and registrations are gone for good.
+  // Permanent erase of a former member: delete the student row first (FKs
+  // use ON DELETE CASCADE) and verify a row was actually removed so we never
+  // wipe child history if RLS blocks deleting the student.
   const deleteStudent = React.useCallback(
     async (id) => {
-      await supabaseClient.from('parent_students').delete().eq('student_id', id);
-      await supabaseClient.from('attendance').delete().eq('student_id', id);
-      await supabaseClient.from('achievements').delete().eq('student_id', id);
-      await supabaseClient.from('event_registrations').delete().eq('student_id', id);
-      const { error } = await supabaseClient.from('students').delete().eq('id', id);
-      if (error) throw error;
+      const { data, error } = await supabaseClient.from('students').delete().eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied deleting student. Check your account role or apply migration 0023.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not delete student. You may not have database permission.');
+      }
       setStudents((prev) => prev.filter((s) => s.id !== id));
-      await Promise.all([refetch('profiles'), refetch('parent_students')]);
+      await Promise.all([
+        refetch('profiles'),
+        refetch('parent_students'),
+        refetch('attendance'),
+        refetch('achievements'),
+        refetch('event_registrations'),
+      ]);
     },
     [refetch, supabaseClient]
   );
@@ -271,8 +297,11 @@ export function useClubData(supabaseClient, enabled, userId) {
 
   const deleteAttendance = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('attendance').delete().eq('id', id);
+      const { data, error } = await supabaseClient.from('attendance').delete().eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Could not remove attendance mark. You may not have database permission.');
+      }
       await refetch('attendance');
     },
     [refetch, supabaseClient]
@@ -304,7 +333,12 @@ export function useClubData(supabaseClient, enabled, userId) {
   const addAchievement = React.useCallback(
     async (a) => {
       const { error } = await supabaseClient.from('achievements').insert(a);
-      if (error) throw error;
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied adding achievement. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
       await refetch('achievements');
     },
     [refetch, supabaseClient]
@@ -312,16 +346,32 @@ export function useClubData(supabaseClient, enabled, userId) {
   const updateAchievement = React.useCallback(
     async (a) => {
       const { id, ...rest } = a;
-      const { error } = await supabaseClient.from('achievements').update(rest).eq('id', id);
-      if (error) throw error;
+      const { data, error } = await supabaseClient.from('achievements').update(rest).eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied updating achievement. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not update achievement. You may not have database permission.');
+      }
       await refetch('achievements');
     },
     [refetch, supabaseClient]
   );
   const deleteAchievement = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('achievements').delete().eq('id', id);
-      if (error) throw error;
+      const { data, error } = await supabaseClient.from('achievements').delete().eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied deleting achievement. If you are an admin, apply migration 0023 in Supabase SQL Editor.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not delete achievement. You may not have database permission.');
+      }
       await refetch('achievements');
     },
     [refetch, supabaseClient]

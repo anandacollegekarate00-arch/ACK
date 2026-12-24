@@ -38,6 +38,7 @@ import {
 import { ROYAL, GOLD, SUCCESS, DANGER, WARNING, BELTS, PLACEMENT_STYLE } from '../lib/theme';
 import { todayISO } from '../lib/dates';
 import { generateAdmissionId, displayName } from '../lib/identity';
+import { getErrorMessage } from '../lib/errors';
 import { statsFor, monthlySeries } from '../lib/attendance';
 import { downloadCSV, parseCSV, csvToStudents } from '../lib/csv';
 import { STUDENT_CARDS_ENABLED } from '../lib/featureFlags';
@@ -1360,7 +1361,7 @@ export function StudentProfilePage({
               showToast('Student updated');
               setShowEdit(false);
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not update student', 'error');
+              showToast(getErrorMessage(e, 'Could not update student'), 'error');
             }
           }}
         />
@@ -1374,7 +1375,7 @@ export function StudentProfilePage({
               await onUpdate(s);
               showToast('Belt rank updated');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not update belt rank', 'error');
+              showToast(getErrorMessage(e, 'Could not update belt rank'), 'error');
             }
           }}
         />
@@ -1392,7 +1393,7 @@ export function StudentProfilePage({
               showToast('Achievement added');
               setShowAddAchievement(false);
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not add achievement', 'error');
+              showToast(getErrorMessage(e, 'Could not add achievement'), 'error');
             }
           }}
         />
@@ -1410,7 +1411,7 @@ export function StudentProfilePage({
               showToast('Achievement updated');
               setEditingAchievement(null);
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not update achievement', 'error');
+              showToast(getErrorMessage(e, 'Could not update achievement'), 'error');
             }
           }}
         />
@@ -1426,7 +1427,7 @@ export function StudentProfilePage({
               await onDeleteAchievement(deletingAchievement.id);
               showToast('Achievement removed');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not delete achievement', 'error');
+              showToast(getErrorMessage(e, 'Could not delete achievement'), 'error');
             } finally {
               setDeletingAchievement(null);
             }
@@ -1444,7 +1445,7 @@ export function StudentProfilePage({
               await onMarkLeft(student.id);
               showToast('Student marked as past member');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not update student status', 'error');
+              showToast(getErrorMessage(e, 'Could not update student status'), 'error');
             } finally {
               setConfirmMarkLeft(false);
             }
@@ -1462,7 +1463,7 @@ export function StudentProfilePage({
               await onDelete(student.id);
               showToast('Student deleted');
             } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Could not delete student', 'error');
+              showToast(getErrorMessage(e, 'Could not delete student'), 'error');
             } finally {
               setConfirmErase(false);
             }
