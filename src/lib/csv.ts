@@ -3,8 +3,10 @@ import { todayISO } from './/dates';
 
 export function downloadCSV(filename, headers, rows) {
   const esc = (v) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    let s = String(v ?? '');
+    // Neutralize CSV formula injection (=, +, -, @, tab, CR) when opened in Excel/Sheets.
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   const csv = [headers, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -101,7 +103,19 @@ export function normalizeGrade(v: string): string | null {
 export function normalizeISODate(v) {
   const s = String(v || '').trim();
   if (!s) return '';
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]),
+      mo = Number(isoMatch[2]),
+      d = Number(isoMatch[3]);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
+      const candidate = new Date(y, mo - 1, d);
+      if (candidate.getFullYear() === y && candidate.getMonth() === mo - 1 && candidate.getDate() === d) {
+        return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+      }
+    }
+    return '';
+  }
   const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
   if (m) {
     const [, dd, mm, yyRaw] = m;
@@ -181,8 +195,11 @@ export function normalizeBelt(v) {
 // Maps CSV rows to student records. Returns { valid, skipped } where skipped
 // is [{ row, name, reason }] — row numbers are 1-based file lines.
 export function csvToStudents(headers, rows, roster) {
+  const safeHeaders = Array.isArray(headers) ? headers : [];
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const safeRoster = Array.isArray(roster) ? roster : [];
   const idx = {};
-  headers.forEach((h, i) => {
+  safeHeaders.forEach((h, i) => {
     const t = normHeaderToken(h);
     if (!t || CSV_IGNORED_HEADERS.includes(t)) return;
     for (const [key, aliases] of Object.entries(CSV_HEADER_MAP)) {
@@ -192,14 +209,15 @@ export function csvToStudents(headers, rows, roster) {
       }
     }
   });
-  const rosterKeys = new Set(roster.map((s) => normHeaderToken(s.full_name || s.name)));
+  const rosterKeys = new Set(safeRoster.filter(Boolean).map((s) => normHeaderToken(s.full_name || s.name)));
   const valid = [],
     skipped = [];
   const seen = new Set();
-  rows.forEach((cells, ri) => {
+  safeRows.forEach((cells, ri) => {
+    const safeCells = Array.isArray(cells) ? cells : [];
     const get = (k) => {
       const i = idx[k];
-      return i === undefined ? '' : String(cells[i] ?? '').trim();
+      return i === undefined ? '' : String(safeCells[i] ?? '').trim();
     };
     const name = get('name') || get('full_name');
     const dob = normalizeISODate(get('dob'));

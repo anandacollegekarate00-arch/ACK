@@ -433,7 +433,7 @@ export function StudentsView({
       if (filterBy === 'Grade')
         return selectedGrade ? gradeKey(s.grade) === selectedGrade || (s.grade || '').trim() === selectedGrade : true;
       if (!q) return true;
-      return displayName(s).toLowerCase().includes(q) || s.admission_id.toLowerCase().includes(q);
+      return displayName(s).toLowerCase().includes(q) || (s.admission_id || '').toLowerCase().includes(q);
     });
   }, [activeStudents, filterBy, formerStudents, gradeKey, query, selectedBelt, selectedGrade]);
 
@@ -803,7 +803,7 @@ export function AttendanceCalendar({ studentId, attendance }) {
 
 export function StudentRecordModal({ student, attendance, achievements, tournaments = [], tournamentEvents = [], onClose }) {
   const st = statsFor(student.id, attendance);
-  const my = achievements.filter((a) => a.student_id === student.id).sort((a, b) => b.date.localeCompare(a.date));
+  const my = achievements.filter((a) => a.student_id === student.id).sort((a, b) => (b?.date || '').localeCompare(a?.date || ''));
   return (
     <Modal title="Student Record" onClose={onClose} wide>
       <div className="print-area">
@@ -842,7 +842,7 @@ export function StudentRecordModal({ student, attendance, achievements, tourname
           </p>
           <p className="text-[var(--ack-muted)]">Membership</p>
           <p className="font-semibold text-right" style={{ color: 'var(--ack-heading)' }}>
-            {student.left_at ? `Left on ${student.left_at.slice(0, 10)}` : 'Active member'}
+            {student.left_at ? `Left on ${String(student.left_at).slice(0, 10)}` : 'Active member'}
           </p>
         </div>
         <div className="rounded-xl p-3 mb-4" style={{ background: 'var(--ack-surface-2)' }}>
@@ -954,7 +954,9 @@ export function StudentProfilePage({
   const isFormer = !!student.left_at;
   const st = statsFor(student.id, attendance);
   const chartData = monthlySeries(student.id, attendance);
-  const myAchievements = achievements.filter((a) => a.student_id === student.id).sort((a, b) => b.date.localeCompare(a.date));
+  const myAchievements = achievements
+    .filter((a) => a.student_id === student.id)
+    .sort((a, b) => (b?.date || '').localeCompare(a?.date || ''));
   const medalCount = myAchievements.filter((a) => a.placement === 'Gold' || a.placement === 'Silver' || a.placement === 'Bronze').length;
   const parentProfiles = parentLinks
     .filter((l) => l.student_id === student.id)
@@ -1004,7 +1006,7 @@ export function StudentProfilePage({
               className="mt-2 text-[10px] font-bold uppercase px-2 py-1 rounded-full"
               style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
             >
-              Former member — left {student.left_at.slice(0, 10)}
+              Former member — left {String(student.left_at).slice(0, 10)}
             </span>
           )}
           <div className="mt-4">
@@ -1328,7 +1330,10 @@ export function StudentProfilePage({
                     {a.placement && (
                       <span
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                        style={{ background: PLACEMENT_STYLE[a.placement].bg, color: PLACEMENT_STYLE[a.placement].fg }}
+                        style={{
+                          background: PLACEMENT_STYLE[a.placement]?.bg || 'var(--ack-surface-2)',
+                          color: PLACEMENT_STYLE[a.placement]?.fg || 'var(--ack-muted)',
+                        }}
                       >
                         {a.placement}
                       </span>

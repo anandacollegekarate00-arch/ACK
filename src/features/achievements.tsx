@@ -489,7 +489,10 @@ export function EventRosterCard({
                 {result?.placement && (
                   <span
                     className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{ background: PLACEMENT_STYLE[result.placement].bg, color: PLACEMENT_STYLE[result.placement].fg }}
+                    style={{
+                      background: PLACEMENT_STYLE[result.placement]?.bg || 'var(--ack-surface-2)',
+                      color: PLACEMENT_STYLE[result.placement]?.fg || 'var(--ack-muted)',
+                    }}
                   >
                     {result.placement}
                   </span>

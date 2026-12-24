@@ -1,8 +1,29 @@
 import { Calendar, Clock, AlertTriangle, TrendingUp, TrendingDown, Activity } from '../icons';
 import { ROYAL, SUCCESS, DANGER, WARNING } from './theme';
-import { ymd, todayISO } from './dates';
+import { ymd, todayISO, ackDateParts } from './dates';
 import { AttendanceRecord, Session, Student, AttendanceSummary, AttendanceBreakdown, TrendDatum } from '../types';
 import React from 'react';
+
+function isValidISODate(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
+}
+
+function ackNowParts(): { y: number; m: number; d: number; hhmm: string } {
+  const now = new Date();
+  const p = ackDateParts(now);
+  const timeStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Colombo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(now);
+  return { y: Number(p.y), m: Number(p.m), d: Number(p.day), hhmm: timeStr };
+}
+
+function ackTodayDate(): Date {
+  const { y, m, d } = ackNowParts();
+  return new Date(y, m - 1, d);
+}
 
 // Attendance math shared across the app. Every rate keeps one convention:
 // "late" counts as half credit toward the headline attendance number, while
@@ -33,6 +54,7 @@ export function monthlySeries(studentId: string, attendance: AttendanceRecord[])
   const recs = attendance.filter((a) => a.student_id === studentId);
   const byMonth: Record<string, { present: number; late: number; total: number }> = {};
   recs.forEach((r) => {
+    if (!isValidISODate(r?.date)) return;
     const m = r.date.slice(0, 7);
     byMonth[m] = byMonth[m] || { present: 0, late: 0, total: 0 };
     byMonth[m].total += 1;
@@ -54,34 +76,40 @@ export function monthlySeries(studentId: string, attendance: AttendanceRecord[])
 // months, yearly = every year with data (max 6). All rates keep the "late
 // counts as half credit" convention.
 export function clubTrendSeries(attendance: AttendanceRecord[], granularity: 'weekly' | 'monthly' | 'yearly'): TrendDatum[] {
-  const now = new Date();
+  const safeAtt = Array.isArray(attendance) ? attendance.filter((a) => isValidISODate(a?.date)) : [];
+  const now = ackTodayDate();
   if (granularity === 'weekly') {
     const out: TrendDatum[] = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
+      const iso = ymd(d);
       out.push({
         label: d.toLocaleDateString('en-US', { weekday: 'short' }),
-        ...attendanceBreakdown(attendance.filter((a) => a.date === ymd(d))),
+        ...attendanceBreakdown(safeAtt.filter((a) => a.date === iso)),
       });
     }
     return out;
   }
   if (granularity === 'yearly') {
-    return [...attendanceYears(attendance)]
+    return [...attendanceYears(safeAtt)]
       .sort((a, b) => a.localeCompare(b))
       .slice(-6)
-      .map((y) => ({ label: y, ...attendanceBreakdown(attendance.filter((a) => a.date.startsWith(y))) }));
+      .map((y) => ({ label: y, ...attendanceBreakdown(safeAtt.filter((a) => a.date.startsWith(y))) }));
   }
   const byMonth: Record<string, AttendanceRecord[]> = {};
-  attendance.forEach((r) => {
+  safeAtt.forEach((r) => {
     const m = r.date.slice(0, 7);
     (byMonth[m] = byMonth[m] || []).push(r);
   });
   return Object.keys(byMonth)
     .sort()
     .slice(-6)
-    .map((m) => ({ label: MONTH_LABELS[Number(m.slice(5)) - 1], ...attendanceBreakdown(byMonth[m]) }));
+    .map((m) => {
+      const monthIdx = Number(m.slice(5)) - 1;
+      const label = MONTH_LABELS[monthIdx] || m;
+      return { label, ...attendanceBreakdown(byMonth[m]) };
+    });
 }
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -135,13 +163,14 @@ export function clubTrendInsights(
         bottom = perSession[perSession.length - 1];
       const diff = Math.round((top.rate - bottom.rate) * 10) / 10;
       if (diff >= 3)
-        out.push({ icon: Clock, tint: ROYAL, text: `${top.s.title} draws stronger turnout than ${bottom.s.title} (+${diff} pts)` });
+        out.push({ icon: Clock, tint: ROYAL, text: `${top.s.name} draws stronger turnout than ${bottom.s.name} (+${diff} pts)` });
     }
   }
 
   // 3 — Day-of-week pattern across all data.
+  const safeAtt = Array.isArray(attendance) ? attendance.filter((a) => isValidISODate(a?.date)) : [];
   const dowRates = DAY_NAMES.map((name, dow) => {
-    const b = attendanceBreakdown(attendance.filter((a) => new Date(a.date + 'T00:00:00').getDay() === dow));
+    const b = attendanceBreakdown(safeAtt.filter((a) => new Date(a.date.slice(0, 10) + 'T00:00:00').getDay() === dow));
     return { name, ...b };
   }).filter((x) => x.total > 0);
   if (dowRates.length >= 2) {
@@ -183,7 +212,8 @@ export const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'A
 // Distinct years present in the attendance data, most recent first — powers
 // the year filter on the Analytics screen.
 export function attendanceYears(attendance: AttendanceRecord[]): string[] {
-  const years = new Set(attendance.map((a) => a.date.slice(0, 4)));
+  const safeAtt = Array.isArray(attendance) ? attendance : [];
+  const years = new Set(safeAtt.filter((a) => isValidISODate(a?.date)).map((a) => a.date.slice(0, 4)));
   return Array.from(years).sort((a, b) => b.localeCompare(a)) as string[];
 }
 
@@ -202,8 +232,11 @@ export function attendanceBreakdown(attendance: AttendanceRecord[]): AttendanceB
 // inclusive [start, end] ISO date range — powers the Attendance Breakdown
 // pie chart's Day/Week/Month/Year picker. Week runs Monday–Sunday.
 export function periodRange(period: string, anchorIso: string): { start: string; end: string } | null {
-  const d = new Date(anchorIso + 'T00:00:00');
-  if (period === 'day') return { start: anchorIso, end: anchorIso };
+  if (!isValidISODate(anchorIso)) return null;
+  const iso = anchorIso.slice(0, 10);
+  const d = new Date(iso + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return null;
+  if (period === 'day') return { start: iso, end: iso };
   if (period === 'week') {
     const day = d.getDay();
     const diffToMonday = day === 0 ? -6 : 1 - day;
@@ -225,12 +258,16 @@ export function periodRange(period: string, anchorIso: string): { start: string;
 // Human-readable label for the currently selected period, shown next to the
 // date picker (e.g. "Week of 11–17 Aug 2026").
 export function formatPeriodLabel(period: string, anchorIso: string): string {
-  const d = new Date(anchorIso + 'T00:00:00');
+  if (period === 'all') return 'All Time';
+  if (!isValidISODate(anchorIso)) return 'Invalid date';
+  const d = new Date(anchorIso.slice(0, 10) + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return 'Invalid date';
   if (period === 'day') return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   if (period === 'week') {
     const range = periodRange('week', anchorIso);
-    const s = new Date(range!.start + 'T00:00:00'),
-      e = new Date(range!.end + 'T00:00:00');
+    if (!range) return 'Invalid date';
+    const s = new Date(range.start + 'T00:00:00'),
+      e = new Date(range.end + 'T00:00:00');
     const startStr = s.toLocaleDateString('en-US', { day: 'numeric', month: s.getMonth() === e.getMonth() ? undefined : 'short' });
     const endStr = e.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
     return `Week of ${startStr}–${endStr}`;
@@ -242,13 +279,21 @@ export function formatPeriodLabel(period: string, anchorIso: string): string {
 
 // One point per calendar day for the last `numDays` days (today inclusive).
 export function dailyRateSeries(attendance: AttendanceRecord[], numDays: number): TrendDatum[] {
-  const now = new Date();
+  const safeAtt = Array.isArray(attendance) ? attendance.filter((a) => isValidISODate(a?.date)) : [];
+  const byDate = new Map<string, AttendanceRecord[]>();
+  safeAtt.forEach((a) => {
+    const k = a.date.slice(0, 10);
+    const list = byDate.get(k);
+    if (list) list.push(a);
+    else byDate.set(k, [a]);
+  });
+  const now = ackTodayDate();
   const out: TrendDatum[] = [];
-  for (let i = numDays - 1; i >= 0; i--) {
+  for (let i = Math.max(0, numDays) - 1; i >= 0; i--) {
     const d = new Date(now);
     d.setDate(d.getDate() - i);
     const iso = ymd(d);
-    const b = attendanceBreakdown(attendance.filter((a) => a.date === iso));
+    const b = attendanceBreakdown(byDate.get(iso) || []);
     out.push({ label: d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }), rate: b.rate, total: b.total });
   }
   return out;
@@ -256,21 +301,38 @@ export function dailyRateSeries(attendance: AttendanceRecord[], numDays: number)
 
 // Jan-Dec rate for one specific calendar year.
 export function monthlyRateSeriesForYear(attendance: AttendanceRecord[], year: string): TrendDatum[] {
+  const safeAtt = Array.isArray(attendance) ? attendance.filter((a) => isValidISODate(a?.date)) : [];
+  const byMonth = new Map<string, AttendanceRecord[]>();
+  safeAtt.forEach((a) => {
+    if (!a.date.startsWith(year)) return;
+    const k = a.date.slice(0, 7);
+    const list = byMonth.get(k);
+    if (list) list.push(a);
+    else byMonth.set(k, [a]);
+  });
   return MONTH_LABELS.map((label, i) => {
     const prefix = `${year}-${String(i + 1).padStart(2, '0')}`;
-    const b = attendanceBreakdown(attendance.filter((a) => a.date.startsWith(prefix)));
+    const b = attendanceBreakdown(byMonth.get(prefix) || []);
     return { label, rate: b.rate, total: b.total };
   });
 }
 
 // Rolling last 12 calendar months, used when no specific year is selected.
 export function monthlyRateSeriesRolling(attendance: AttendanceRecord[]): TrendDatum[] {
-  const now = new Date();
+  const safeAtt = Array.isArray(attendance) ? attendance.filter((a) => isValidISODate(a?.date)) : [];
+  const byMonth = new Map<string, AttendanceRecord[]>();
+  safeAtt.forEach((a) => {
+    const k = a.date.slice(0, 7);
+    const list = byMonth.get(k);
+    if (list) list.push(a);
+    else byMonth.set(k, [a]);
+  });
+  const now = ackTodayDate();
   const out: TrendDatum[] = [];
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const b = attendanceBreakdown(attendance.filter((a) => a.date.startsWith(prefix)));
+    const b = attendanceBreakdown(byMonth.get(prefix) || []);
     out.push({ label: `${MONTH_LABELS[d.getMonth()]} '${String(d.getFullYear()).slice(2)}`, rate: b.rate, total: b.total });
   }
   return out;
@@ -279,9 +341,17 @@ export function monthlyRateSeriesRolling(attendance: AttendanceRecord[]): TrendD
 // One bar per year the club has any attendance data for — the all-time
 // overall trend, unaffected by the year filter (only by the session filter).
 export function yearlyRateSeries(attendance: AttendanceRecord[]): TrendDatum[] {
-  const years = [...attendanceYears(attendance)].sort((a, b) => a.localeCompare(b));
+  const safeAtt = Array.isArray(attendance) ? attendance.filter((a) => isValidISODate(a?.date)) : [];
+  const byYear = new Map<string, AttendanceRecord[]>();
+  safeAtt.forEach((a) => {
+    const k = a.date.slice(0, 4);
+    const list = byYear.get(k);
+    if (list) list.push(a);
+    else byYear.set(k, [a]);
+  });
+  const years = Array.from(byYear.keys()).sort((a, b) => a.localeCompare(b));
   return years.map((y) => {
-    const b = attendanceBreakdown(attendance.filter((a) => a.date.startsWith(y)));
+    const b = attendanceBreakdown(byYear.get(y) || []);
     return { label: y, rate: b.rate, total: b.total };
   });
 }
@@ -298,32 +368,36 @@ export function studentAbsenceStatus(
   studentId: string,
   todayIso: string
 ): { days: number; lastAttended: string | null } | null {
-  const recs = attendance.filter((a) => a.student_id === studentId);
+  if (!isValidISODate(todayIso)) return null;
+  const recs = (Array.isArray(attendance) ? attendance : []).filter((a) => a.student_id === studentId && isValidISODate(a?.date));
   if (recs.length === 0) return null;
   const attendedDates = recs
     .filter((r) => r.status === 'present' || r.status === 'late')
-    .map((r) => r.date)
+    .map((r) => r.date.slice(0, 10))
     .sort();
   const lastAttended = attendedDates.length ? attendedDates[attendedDates.length - 1] : null;
   // Never attended a single session: count the streak from their earliest
   // record so a long-absent brand-new student still surfaces.
-  const since = lastAttended || recs.map((r) => r.date).sort()[0];
-  const days = Math.round((new Date(todayIso).getTime() - new Date(since).getTime()) / 86400000);
-  return { days, lastAttended };
+  const since = lastAttended || recs.map((r) => r.date.slice(0, 10)).sort()[0];
+  const diffMs = new Date(todayIso.slice(0, 10) + 'T00:00:00').getTime() - new Date(since + 'T00:00:00').getTime();
+  const days = Math.round(diffMs / 86400000);
+  if (!Number.isFinite(days)) return null;
+  return { days: Math.max(0, days), lastAttended };
 }
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function sessionsForDate(sessions: Session[], dateISO: string): (Session & { computedStatus: string })[] {
-  const d = new Date(dateISO + 'T00:00:00');
+  if (!isValidISODate(dateISO)) return [];
+  const d = new Date(dateISO.slice(0, 10) + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return [];
   const dow = d.getDay();
-  const isToday = dateISO === todayISO();
-  const now = new Date();
-  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  return sessions
-    .filter((s) => s.days.includes(dow))
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .map((s) => ({ ...s, computedStatus: !isToday || s.time <= hhmm ? 'Completed' : 'Upcoming' }));
+  const isToday = dateISO.slice(0, 10) === todayISO();
+  const { hhmm } = ackNowParts();
+  return (Array.isArray(sessions) ? sessions : [])
+    .filter((s) => Array.isArray(s?.days) && s.days.includes(dow))
+    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
+    .map((s) => ({ ...s, computedStatus: !isToday || String(s.time || '') <= hhmm ? 'Completed' : 'Upcoming' }));
 }
 
 export function sessionsForToday(sessions: Session[]): (Session & { computedStatus: string })[] {

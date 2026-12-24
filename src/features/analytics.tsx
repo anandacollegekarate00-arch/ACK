@@ -38,7 +38,9 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
   const scoped = React.useMemo(
     () =>
       attendance.filter(
-        (a) => (year === 'all' || a.date.startsWith(year)) && (sessionId === 'all' || (a.session_id || null) === sessionId)
+        (a) =>
+          (year === 'all' || (typeof a?.date === 'string' && a.date.startsWith(year))) &&
+          (sessionId === 'all' || (a?.session_id || null) === sessionId)
       ),
     [attendance, year, sessionId]
   );
@@ -73,15 +75,34 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
   // Silver, then Bronze), attendance rate in the current filter, or number of
   // events entered. No synthetic scores, no weights.
   const topPlayers = React.useMemo(() => {
+    const medalsByStudent = new Map<string, { Gold: number; Silver: number; Bronze: number }>();
+    achievements.forEach((a) => {
+      if (!a?.student_id) return;
+      let m = medalsByStudent.get(a.student_id);
+      if (!m) {
+        m = { Gold: 0, Silver: 0, Bronze: 0 };
+        medalsByStudent.set(a.student_id, m);
+      }
+      if (a.placement === 'Gold' || a.placement === 'Silver' || a.placement === 'Bronze') {
+        m[a.placement]++;
+      }
+    });
+    const attByStudent = new Map<string, typeof scoped>();
+    scoped.forEach((a) => {
+      if (!a?.student_id) return;
+      const list = attByStudent.get(a.student_id);
+      if (list) list.push(a);
+      else attByStudent.set(a.student_id, [a]);
+    });
+    const entriesByStudent = new Map<string, number>();
+    eventRegistrations.forEach((r) => {
+      if (!r?.student_id) return;
+      entriesByStudent.set(r.student_id, (entriesByStudent.get(r.student_id) || 0) + 1);
+    });
     const rows = students.map((s) => {
-      const my = achievements.filter((a) => a.student_id === s.id);
-      const medals = {
-        Gold: my.filter((a) => a.placement === 'Gold').length,
-        Silver: my.filter((a) => a.placement === 'Silver').length,
-        Bronze: my.filter((a) => a.placement === 'Bronze').length,
-      };
-      const att = attendanceBreakdown(scoped.filter((a) => a.student_id === s.id));
-      const entries = eventRegistrations.filter((r) => r.student_id === s.id).length;
+      const medals = medalsByStudent.get(s.id) || { Gold: 0, Silver: 0, Bronze: 0 };
+      const att = attendanceBreakdown(attByStudent.get(s.id) || []);
+      const entries = entriesByStudent.get(s.id) || 0;
       return { student: s, medals, medalsTotal: medals.Gold + medals.Silver + medals.Bronze, att, entries };
     });
     const sorters = {
@@ -143,7 +164,7 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
           <option value="all">All Sessions</option>
           {sessions.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.title}
+              {s.name}
             </option>
           ))}
         </select>

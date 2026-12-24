@@ -50,13 +50,22 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { err
             Something went wrong while rendering the app.
           </p>
           <p className="text-sm text-[var(--ack-muted)] max-w-sm break-words">{String(this.state.error.message || this.state.error)}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 rounded-xl text-sm font-semibold text-white"
-            style={{ background: 'var(--ack-primary, #245477)' }}
-          >
-            Reload the app
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => this.setState({ error: null })}
+              className="px-4 py-2 rounded-xl text-sm font-semibold border border-[var(--ack-border)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              Try again
+            </button>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl text-sm font-semibold text-white"
+              style={{ background: 'var(--ack-primary, #245477)' }}
+            >
+              Reload the app
+            </button>
+          </div>
         </div>
       );
     }
@@ -139,8 +148,9 @@ export function App({ supabaseClient }) {
   const unreadCount = React.useMemo(() => {
     const seen = Number(localStorage.getItem('ack-notifications-seen') || 0);
     return notifications.filter((n) => {
+      if (!n?.date) return false;
       const t = new Date(n.date + 'T00:00:00').getTime();
-      return t > seen;
+      return Number.isFinite(t) && t > seen;
     }).length;
   }, [notifications]);
 

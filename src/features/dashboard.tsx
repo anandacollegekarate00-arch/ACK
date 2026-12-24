@@ -4,7 +4,7 @@ import { TrendCompositionChart } from '../components/charts';
 import { Card, StatCard } from '../components/ui';
 import { NAVY, ROYAL, GOLD, SUCCESS, DANGER, WARNING } from '../lib/theme';
 import { todayISO } from '../lib/dates';
-import { statsFor, clubTrendSeries, clubTrendInsights, sessionsForToday, dayBreakdown } from '../lib/attendance';
+import { clubTrendSeries, clubTrendInsights, sessionsForToday, dayBreakdown } from '../lib/attendance';
 
 export function AttendanceTrend({ attendance, sessions, students, goToAnalytics }) {
   const [granularity, setGranularity] = React.useState<'weekly' | 'monthly' | 'yearly'>('weekly');
@@ -158,12 +158,31 @@ export function Dashboard({
   // Current-member stats only — former members (left_at set) drop out of the
   // average attendance and absence alerts, but their history still counts in
   // the dated trend charts (AttendanceTrend filters on dates, not students).
-  const activeStudents = students.filter((s) => !s.left_at);
-  const todayRecs = attendance.filter((a) => a.date === todayISO());
-  const presentToday = todayRecs.filter((r) => r.status === 'present').length;
-  const avgAttendance = activeStudents.length
-    ? Math.round(activeStudents.reduce((s, st) => s + statsFor(st.id, attendance).presentPct, 0) / activeStudents.length)
-    : 0;
+  const activeStudents = React.useMemo(() => students.filter((s) => !s.left_at), [students]);
+  const today = todayISO();
+  const todayRecs = React.useMemo(() => attendance.filter((a) => a.date === today), [attendance, today]);
+  const presentToday = React.useMemo(() => todayRecs.filter((r) => r.status === 'present').length, [todayRecs]);
+  const avgAttendance = React.useMemo(() => {
+    if (!activeStudents.length) return 0;
+    const byStudent = new Map<string, { present: number; late: number; total: number }>();
+    attendance.forEach((a) => {
+      if (!a?.student_id) return;
+      let rec = byStudent.get(a.student_id);
+      if (!rec) {
+        rec = { present: 0, late: 0, total: 0 };
+        byStudent.set(a.student_id, rec);
+      }
+      rec.total += 1;
+      if (a.status === 'present') rec.present += 1;
+      else if (a.status === 'late') rec.late += 1;
+    });
+    const sum = activeStudents.reduce((s, st) => {
+      const r = byStudent.get(st.id);
+      const pct = r && r.total ? Math.round(((r.present + r.late * 0.5) / r.total) * 1000) / 10 : 0;
+      return s + pct;
+    }, 0);
+    return Math.round(sum / activeStudents.length);
+  }, [activeStudents, attendance]);
   const todaysSessions = sessionsForToday(sessions);
 
   return (
@@ -284,7 +303,7 @@ export function DaySummaryBar({ attendance, date, sessionId, totalStudents }) {
         </div>
         <div>
           <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
-            {totalStudents - b.total}
+            {Math.max(0, totalStudents - b.total)}
           </p>
           <p className="text-[10px] text-[var(--ack-muted)]">Not marked</p>
         </div>

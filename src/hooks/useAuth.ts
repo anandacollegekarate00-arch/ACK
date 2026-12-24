@@ -25,7 +25,7 @@ export function useAuth(supabaseClient) {
   // Called after OAuth sign-in where no profile was pre-created.
   const ensureProfile = React.useCallback(
     async (userId: string, userName?: string, userEmail?: string) => {
-      const { data: existing } = await supabaseClient.from('profiles').select('id').eq('id', userId).single();
+      const { data: existing } = await supabaseClient.from('profiles').select('id').eq('id', userId).maybeSingle();
 
       if (existing) return; // Already has a profile — nothing to do
 
@@ -37,7 +37,7 @@ export function useAuth(supabaseClient) {
         name: userName || userEmail?.split('@')[0] || 'User',
       });
 
-      if (error) {
+      if (error && error.code !== '23505') {
         console.error('Auto-profile creation failed:', error);
       }
     },
@@ -46,8 +46,10 @@ export function useAuth(supabaseClient) {
 
   React.useEffect(() => {
     let cancelled = false;
+    let initialDone = false;
     supabaseClient.auth.getSession().then(async ({ data }) => {
       if (cancelled) return;
+      initialDone = true;
       setSession(data.session ?? null);
       if (data.session) {
         await ensureProfile(
@@ -55,11 +57,14 @@ export function useAuth(supabaseClient) {
           data.session.user.user_metadata?.name || data.session.user.user_metadata?.full_name,
           data.session.user.email
         );
+        if (cancelled) return;
         await loadProfile(data.session.user.id);
       }
-      setLoading(false);
+      if (!cancelled) setLoading(false);
     });
-    const { data: sub } = supabaseClient.auth.onAuthStateChange(async (_event, newSession) => {
+    const { data: sub } = supabaseClient.auth.onAuthStateChange(async (event, newSession) => {
+      if (cancelled) return;
+      if (event === 'INITIAL_SESSION' && initialDone) return;
       setSession(newSession);
       if (newSession) {
         await ensureProfile(
@@ -67,6 +72,7 @@ export function useAuth(supabaseClient) {
           newSession.user.user_metadata?.name || newSession.user.user_metadata?.full_name,
           newSession.user.email
         );
+        if (cancelled) return;
         await loadProfile(newSession.user.id);
       } else {
         setProfile(null);
@@ -108,7 +114,7 @@ export function useAuth(supabaseClient) {
         name: name.trim(),
       });
 
-      if (profileError) {
+      if (profileError && profileError.code !== '23505') {
         console.error('Profile creation failed:', profileError);
         return profileError;
       }

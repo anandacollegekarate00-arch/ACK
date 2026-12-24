@@ -13,7 +13,7 @@ export function computeNotifications(students, attendance, achievements) {
     return displayName(students.find((s) => s.id === id)) || 'A student';
   }
   [...achievements]
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => (b?.date || '').localeCompare(a?.date || ''))
     .slice(0, 8)
     .forEach((a) => {
       items.push({
@@ -22,10 +22,12 @@ export function computeNotifications(students, attendance, achievements) {
         icon: Trophy,
         tint: GOLD,
         text: `${studentName(a.student_id)} logged ${a.title}${a.placement ? ' — ' + a.placement : ''}`,
-        date: a.date,
+        date: a.date || '',
       });
     });
-  const recentDate = attendance.length ? [...attendance].sort((a, b) => b.date.localeCompare(a.date))[0].date : null;
+  const recentDate = attendance.length
+    ? [...attendance].sort((a, b) => (b?.date || '').localeCompare(a?.date || ''))[0]?.date || null
+    : null;
   if (recentDate) {
     attendance
       .filter((a) => a.date === recentDate && a.status === 'absent' && activeIds.has(a.student_id))
@@ -40,7 +42,7 @@ export function computeNotifications(students, attendance, achievements) {
         });
       });
   }
-  items.sort((a, b) => b.date.localeCompare(a.date));
+  items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return items;
 }
 
@@ -53,7 +55,7 @@ export function NotificationsView({ students, attendance, achievements }) {
     localStorage.setItem('ack-notifications-seen', String(Date.now()));
   }, []);
 
-  const items = computeNotifications(students, attendance, achievements);
+  const items = React.useMemo(() => computeNotifications(students, attendance, achievements), [students, attendance, achievements]);
   const filtered = filter === 'All' ? items : items.filter((i) => i.type === filter);
 
   return (

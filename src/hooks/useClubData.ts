@@ -118,7 +118,8 @@ export function useClubData(supabaseClient, enabled, userId) {
         if (!ownerId || ownerId !== userId) return;
       }
       const setter = setters[table];
-      if (!setter || !row) return;
+      if (!setter) return;
+      if (eventType !== 'DELETE' && !row) return;
       setter((prev) => {
         switch (eventType) {
           case 'INSERT':
@@ -126,7 +127,7 @@ export function useClubData(supabaseClient, enabled, userId) {
           case 'UPDATE':
             return prev.map((r) => (r.id === row.id ? row : r));
           case 'DELETE':
-            return prev.filter((r) => r.id !== (oldRow && oldRow.id));
+            return oldRow?.id ? prev.filter((r) => r.id !== oldRow.id) : prev;
           default:
             return prev;
         }

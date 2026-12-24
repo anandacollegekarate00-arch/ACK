@@ -358,7 +358,7 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
   const activeStudents = React.useMemo(() => students.filter((s) => !s.left_at), [students]);
   const filtered = React.useMemo(() => {
     const q = query.toLowerCase();
-    return activeStudents.filter((s) => displayName(s).toLowerCase().includes(q) || s.admission_id.toLowerCase().includes(q));
+    return activeStudents.filter((s) => displayName(s).toLowerCase().includes(q) || (s.admission_id || '').toLowerCase().includes(q));
   }, [activeStudents, query]);
   const existingRec = selected ? findRec(attendance, date, sessionId, selected.id) : null;
   const sessionLabel = sessionId ? dateSessions.find((s) => s.id === sessionId)?.name || 'Session' : 'General';
@@ -422,7 +422,7 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
   }
 
   function lookupByAdmissionId(code) {
-    return activeStudents.find((s) => s.admission_id.toLowerCase() === code.trim().toLowerCase()) || null;
+    return activeStudents.find((s) => (s.admission_id || '').toLowerCase() === code.trim().toLowerCase()) || null;
   }
 
   function submitCode() {

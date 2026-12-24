@@ -20,7 +20,10 @@ export function TrendCompositionChart({ data, height = 185 }) {
     padBottom = 30,
     padX = 10;
   const gridVals = [0, 25, 50, 75, 100];
-  const toY = (v) => h - padBottom - (Math.max(0, Math.min(100, v)) / 100) * (h - padTop - padBottom);
+  const toY = (v) => {
+    const num = Number.isFinite(v) ? v : 0;
+    return h - padBottom - (Math.max(0, Math.min(100, num)) / 100) * (h - padTop - padBottom);
+  };
   const bw = (w - padX * 2) / data.length;
   const xFor = (i) => padX + i * bw + bw / 2;
   const baseY = toY(0);
@@ -130,7 +133,10 @@ export function MiniBarChart({ data, labelKey, valueKey, color }) {
     pad = 24;
   if (!data || data.length === 0) return <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} />;
   const bw = (w - pad * 2) / data.length;
-  const toY = (v) => h - pad - (Math.max(0, Math.min(100, v)) / 100) * (h - pad * 2);
+  const toY = (v) => {
+    const num = Number.isFinite(v) ? v : 0;
+    return h - pad - (Math.max(0, Math.min(100, num)) / 100) * (h - pad * 2);
+  };
   return (
     <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
       {[0, 25, 50, 75, 100].map((v) => (
@@ -154,8 +160,11 @@ export function MiniBarChart({ data, labelKey, valueKey, color }) {
 // Donut chart for the Analytics screen's present/late/absent breakdown.
 // Self-contained SVG (no charting library) to match MiniAreaChart/MiniBarChart.
 export function DonutChart({ segments, size = 168, thickness = 22, centerLabel, centerSub }) {
-  const total = segments.reduce((s, x) => s + x.value, 0);
-  const r = (size - thickness) / 2;
+  const safeSegments = Array.isArray(segments)
+    ? segments.map((s) => ({ ...s, value: Number.isFinite(s?.value) ? Math.max(0, s.value) : 0 }))
+    : [];
+  const total = safeSegments.reduce((s, x) => s + x.value, 0);
+  const r = Math.max(1, (size - thickness) / 2);
   const cx = size / 2,
     cy = size / 2;
   const circumference = 2 * Math.PI * r;
@@ -164,7 +173,7 @@ export function DonutChart({ segments, size = 168, thickness = 22, centerLabel, 
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0">
       <circle cx={cx} cy={cy} r={r} fill="none" style={{ stroke: 'var(--ack-border)' }} strokeWidth={thickness} />
       {total > 0 &&
-        segments
+        safeSegments
           .filter((s) => s.value > 0)
           .map((s, i) => {
             const dash = (s.value / total) * circumference;
@@ -230,8 +239,11 @@ export function TrendBarChart({
   const padTop = 22,
     padBottom = rotate ? 52 : 26,
     padX = 16;
-  const max = Math.max(1, maxValue);
-  const toY = (v) => h - padBottom - (Math.max(0, Math.min(max, v)) / max) * (h - padTop - padBottom);
+  const max = Math.max(1, Number.isFinite(maxValue) ? maxValue : 100);
+  const toY = (v) => {
+    const num = Number.isFinite(v) ? v : 0;
+    return h - padBottom - (Math.max(0, Math.min(max, num)) / max) * (h - padTop - padBottom);
+  };
   const bw = (w - padX * 2) / data.length;
   const axisY = h - padBottom;
   return (
