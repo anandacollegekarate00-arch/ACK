@@ -39,7 +39,7 @@ import { ROYAL, GOLD, SUCCESS, DANGER, WARNING, BELTS, PLACEMENT_STYLE } from '.
 import { todayISO } from '../lib/dates';
 import { generateAdmissionId, displayName } from '../lib/identity';
 import { getErrorMessage } from '../lib/errors';
-import { statsFor, monthlySeries } from '../lib/attendance';
+import { statsFor, monthlySeries, MONTH_LABELS } from '../lib/attendance';
 import { downloadCSV, parseCSV, csvToStudents } from '../lib/csv';
 import { STUDENT_CARDS_ENABLED } from '../lib/featureFlags';
 import { canDownloadStudentCard } from '../lib/permissions';
@@ -939,6 +939,7 @@ export function StudentProfilePage({
   onRevokeLinkingCode = undefined,
   onGetActiveLinkingCodes = undefined,
   openTournament = undefined,
+  onEditDetails = undefined,
 }) {
   const { showToast, ToastComponent } = useToast();
   const [showEdit, setShowEdit] = React.useState(false);
@@ -954,7 +955,32 @@ export function StudentProfilePage({
   const [showActiveCodes, setShowActiveCodes] = React.useState(false);
   const isFormer = !!student.left_at;
   const st = statsFor(student.id, attendance);
-  const chartData = monthlySeries(student.id, attendance);
+  const chartData = React.useMemo(
+    () =>
+      monthlySeries(student.id, attendance).map((m) => ({
+        ...m,
+        month: MONTH_LABELS[Number(m.month) - 1] || m.month,
+      })),
+    [student.id, attendance]
+  );
+  const studentAttendanceInsights = React.useMemo(() => {
+    const recs = attendance
+      .filter((a) => a.student_id === student.id && typeof a?.date === 'string')
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const recent = recs.slice(0, 5);
+    const lastAttended = recs.find((r) => r.status === 'present' || r.status === 'late')?.date || null;
+    let streak = 0;
+    for (const r of recs) {
+      if (r.status === 'present' || r.status === 'late') streak += 1;
+      else break;
+    }
+    const statusLabel =
+      st.total === 0 ? 'No data yet' : st.presentPct >= 80 ? 'Excellent' : st.presentPct >= 60 ? 'Good' : 'Needs attention';
+    const statusColor = st.total === 0 ? '#6B7280' : st.presentPct >= 80 ? '#15803D' : st.presentPct >= 60 ? '#B45309' : DANGER;
+    const statusBg =
+      st.total === 0 ? 'var(--ack-surface-2)' : st.presentPct >= 80 ? `${SUCCESS}18` : st.presentPct >= 60 ? `${WARNING}18` : `${DANGER}18`;
+    return { recent, lastAttended, streak, statusLabel, statusColor, statusBg };
+  }, [attendance, student.id, st.total, st.presentPct]);
   const myAchievements = achievements
     .filter((a) => a.student_id === student.id)
     .sort((a, b) => (b?.date || '').localeCompare(a?.date || ''));
@@ -1130,9 +1156,21 @@ export function StudentProfilePage({
       )}
 
       <Card className="p-4 mb-4">
-        <p className="font-bold text-sm mb-3" style={{ color: 'var(--ack-heading)' }}>
-          Information
-        </p>
+        <div className="flex items-center justify-between mb-3 gap-2">
+          <p className="font-bold text-sm" style={{ color: 'var(--ack-heading)' }}>
+            Information
+          </p>
+          {onEditDetails && (
+            <button
+              type="button"
+              onClick={onEditDetails}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95"
+              style={{ background: `${ROYAL}14`, color: ROYAL }}
+            >
+              <Edit3 size={13} /> Edit Details
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-y-2 gap-x-3 text-xs">
           <p className="text-[var(--ack-muted)]">Full name</p>
           <p className="text-[var(--ack-text)] font-medium text-right">{student.full_name || '—'}</p>
@@ -1262,13 +1300,86 @@ export function StudentProfilePage({
       )}
 
       <Card className="p-4 mb-4">
-        <p className="font-bold text-sm mb-3" style={{ color: 'var(--ack-heading)' }}>
-          Performance Overview — Monthly Attendance
+        <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+          <div>
+            <p className="font-bold text-sm" style={{ color: 'var(--ack-heading)' }}>
+              Attendance Insights
+            </p>
+            <p className="text-[11px] text-[var(--ack-muted)]">
+              {studentAttendanceInsights.lastAttended
+                ? `Last attended ${studentAttendanceInsights.lastAttended}`
+                : 'No attendance marked yet'}
+              {studentAttendanceInsights.streak > 1 ? ` · ${studentAttendanceInsights.streak}-session streak` : ''}
+            </p>
+          </div>
+          <span
+            className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
+            style={{ background: studentAttendanceInsights.statusBg, color: studentAttendanceInsights.statusColor }}
+          >
+            {studentAttendanceInsights.statusLabel}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2 mb-3 text-center">
+          {[
+            { label: 'Present', value: st.present, color: '#15803D', bg: `${SUCCESS}14` },
+            { label: 'Late', value: st.late, color: '#B45309', bg: `${WARNING}14` },
+            { label: 'Absent', value: st.absent, color: DANGER, bg: `${DANGER}14` },
+            { label: 'Sessions', value: st.total, color: ROYAL, bg: `${ROYAL}12` },
+          ].map((tile) => (
+            <div key={tile.label} className="rounded-xl p-2" style={{ background: tile.bg }}>
+              <p className="text-base font-extrabold tabular-nums" style={{ color: tile.color, fontFamily: 'Poppins, sans-serif' }}>
+                {tile.value}
+              </p>
+              <p className="text-[10px] font-medium text-[var(--ack-muted)]">{tile.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {st.total > 0 && (
+          <div className="h-2 w-full rounded-full overflow-hidden flex bg-[var(--ack-surface-2)] mb-4">
+            {st.present > 0 && <div style={{ width: `${(st.present / st.total) * 100}%`, background: SUCCESS }} />}
+            {st.late > 0 && <div style={{ width: `${(st.late / st.total) * 100}%`, background: WARNING }} />}
+            {st.absent > 0 && <div style={{ width: `${(st.absent / st.total) * 100}%`, background: DANGER }} />}
+          </div>
+        )}
+
+        <p className="text-xs font-bold mb-2" style={{ color: 'var(--ack-heading)' }}>
+          Monthly Trend
         </p>
-        <div style={{ width: '100%', height: 160 }}>
+        <div style={{ width: '100%', height: 150 }}>
           <MiniBarChart data={chartData} labelKey="month" valueKey="rate" color={ROYAL} />
         </div>
-        {chartData.length === 0 && <p className="text-xs text-[var(--ack-muted)] text-center py-6">No attendance records yet.</p>}
+        {chartData.length === 0 && <p className="text-xs text-[var(--ack-muted)] text-center py-4">No attendance records yet.</p>}
+
+        {studentAttendanceInsights.recent.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-[var(--ack-border)]">
+            <p className="text-xs font-bold mb-2" style={{ color: 'var(--ack-heading)' }}>
+              Recent Sessions
+            </p>
+            <div className="space-y-1.5">
+              {studentAttendanceInsights.recent.map((r) => {
+                const styleMap = {
+                  present: { bg: `${SUCCESS}18`, color: '#15803D', label: 'Present' },
+                  late: { bg: `${WARNING}18`, color: '#B45309', label: 'Late' },
+                  absent: { bg: `${DANGER}18`, color: DANGER, label: 'Absent' },
+                };
+                const badge = styleMap[r.status] || { bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)', label: r.status };
+                return (
+                  <div
+                    key={r.id || r.date}
+                    className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-[var(--ack-surface-2)]"
+                  >
+                    <span className="font-medium text-[var(--ack-text)] tabular-nums">{r.date}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: badge.bg, color: badge.color }}>
+                      {badge.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </Card>
 
       <div className="mb-4">

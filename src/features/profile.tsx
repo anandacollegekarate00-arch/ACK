@@ -367,6 +367,14 @@ export function ParentView({
   const [selectedId, setSelectedId] = React.useState('');
   const [showLinkModal, setShowLinkModal] = React.useState(false);
   const [showChangeRequests, setShowChangeRequests] = React.useState(false);
+  const editSectionRef = React.useRef<HTMLDivElement>(null);
+
+  const openEditDetails = React.useCallback(() => {
+    setShowChangeRequests(true);
+    setTimeout(() => {
+      editSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }, []);
 
   const linked = React.useMemo(
     () =>
@@ -456,10 +464,11 @@ export function ParentView({
                 eventRegistrations={eventRegistrations}
                 readOnly
                 isLinkedParentChild
+                onEditDetails={onSubmitChildInfoChange && onGetMyChangeRequests ? openEditDetails : undefined}
               />
 
               {onSubmitChildInfoChange && onGetMyChangeRequests && (
-                <div className="px-4 sm:px-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto -mt-2">
+                <div ref={editSectionRef} className="px-4 sm:px-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto -mt-2 scroll-mt-20">
                   {!showChangeRequests ? (
                     <button
                       type="button"
