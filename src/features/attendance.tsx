@@ -1,19 +1,5 @@
 import React from 'react';
-import {
-  Search,
-  Check,
-  X,
-  Clock,
-  ArrowLeft,
-  Download,
-  Trash2,
-  ChevronLeft,
-  ChevronRight,
-  Camera,
-  QrCode,
-  AlertTriangle,
-  Zap,
-} from '../icons';
+import { Search, Check, X, Clock, ArrowLeft, Download, Trash2, ChevronLeft, ChevronRight, QrCode, Zap } from '../icons';
 import { Avatar, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, ProgressRing } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { QRScannerModal } from '../components/QRScannerModal';
@@ -350,6 +336,7 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
   const [codeError, setCodeError] = React.useState('');
   const [scanError, setScanError] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [quickBusyId, setQuickBusyId] = React.useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
   const [confirmBulkAbsent, setConfirmBulkAbsent] = React.useState(false);
   const [bulkBusy, setBulkBusy] = React.useState(false);
@@ -370,6 +357,33 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
     () => activeStudents.filter((s) => !findRec(attendance, date, sessionId, s.id)),
     [activeStudents, attendance, date, sessionId]
   );
+
+  async function quickMark(student, status: 'present' | 'late' | 'absent') {
+    if (readOnly) return;
+    const existing = findRec(attendance, date, sessionId, student.id);
+    if (existing?.status === status) {
+      setSelected(student);
+      setPendingStatus(existing.status);
+      setNotes(existing.notes ?? '');
+      return;
+    }
+    setQuickBusyId(student.id);
+    try {
+      await onMark({
+        student_id: student.id,
+        date,
+        session_id: sessionId || null,
+        status,
+        marked_by: currentUser.id,
+        notes: existing?.notes ?? null,
+      });
+      showToast(`${displayName(student)} → ${status}`);
+    } catch (e) {
+      showToast(getErrorMessage(e, 'Could not save attendance mark.'), 'error');
+    } finally {
+      setQuickBusyId(null);
+    }
+  }
 
   async function confirm() {
     if (!selected || !pendingStatus) return;
@@ -488,9 +502,9 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
             <button
               onClick={() => setShowAutoScan(true)}
               className="flex items-center gap-1.5 h-8 px-3 rounded-full text-[11px] font-bold text-white"
-              style={{ background: SUCCESS }}
+              style={{ background: ROYAL }}
             >
-              <Zap size={12} /> Auto Scan
+              <Zap size={12} /> Scan QR
             </button>
           )}
           <button
@@ -586,31 +600,28 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
       {/* ── Compact attendance summary ── */}
       <CompactSummary attendance={attendance} date={date} sessionId={sessionId} totalStudents={activeStudents.length} />
 
-      {/* ── Search + manual scan row ── */}
-      <div className="flex gap-2 mb-2">
+      {/* ── Search + Enter ID row ── */}
+      <div className="flex gap-2 mb-3 items-center">
         <div className="relative flex-1 min-w-0">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
           <input
             className={`${inputCls} pl-8 pr-3 h-9 text-sm`}
-            placeholder="Name or admission ID"
+            placeholder="Search name or ID…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <button
-          onClick={() => setShowScanner(true)}
-          className="h-9 px-3 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold text-white shrink-0"
-          style={{ background: ROYAL }}
-        >
-          <Camera size={13} /> Manual
-        </button>
-        <button
-          onClick={() => setShowCodeEntry(true)}
-          className="h-9 px-3 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold shrink-0"
-          style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-heading)' }}
-        >
-          <QrCode size={13} />
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => setShowCodeEntry(true)}
+            className="h-9 px-3 rounded-xl flex items-center gap-1.5 text-[11px] font-bold shrink-0 border border-[var(--ack-border)]"
+            style={{ background: 'var(--ack-card)', color: ROYAL }}
+            title="Find student by Admission ID"
+          >
+            <QrCode size={13} /> ID
+          </button>
+        )}
       </div>
       {scanError && (
         <p className="text-xs mb-2 px-1" style={{ color: DANGER }}>
@@ -618,15 +629,21 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
         </p>
       )}
 
-      {/* ── Bulk absent — directly below search bar ── */}
-      {!readOnly && unmarked.length > 0 && (
-        <button
-          onClick={() => setConfirmBulkAbsent(true)}
-          className="w-full mb-2 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"
-          style={{ borderColor: `${DANGER}50`, color: DANGER, background: `${DANGER}08` }}
-        >
-          <AlertTriangle size={13} /> Mark {unmarked.length} unmarked as absent
-        </button>
+      {/* ── Compact Bulk Absent row ── */}
+      {!readOnly && unmarked.length > 0 && !selected && (
+        <div className="flex items-center justify-between gap-2 mb-2.5 px-1">
+          <p className="text-[11px] text-[var(--ack-muted)]">
+            <span className="font-bold text-[var(--ack-heading)]">{unmarked.length}</span> unmarked · tap P / L / A to mark
+          </p>
+          <button
+            type="button"
+            onClick={() => setConfirmBulkAbsent(true)}
+            className="text-[11px] font-bold px-2.5 py-1 rounded-full border transition active:scale-95"
+            style={{ borderColor: `${DANGER}40`, color: DANGER, background: `${DANGER}0D` }}
+          >
+            Mark rest absent
+          </button>
+        </div>
       )}
 
       {/* Manual QR scanner — one-shot mode */}
@@ -663,41 +680,75 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
         </Modal>
       )}
 
-      {/* ── Student list ── */}
+      {/* ── Student list with one-tap P / L / A buttons ── */}
       {!selected && (
         <div className="space-y-1.5 mt-1">
           {filtered.map((s) => {
             const rec = findRec(attendance, date, sessionId, s.id);
+            const isRowBusy = quickBusyId === s.id;
             return (
-              <button
+              <div
                 key={s.id}
-                onClick={() => {
-                  setSelected(s);
-                  setPendingStatus(rec?.status ?? null);
-                  setNotes(rec?.notes ?? '');
-                }}
-                className="w-full text-left"
+                className="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl"
+                style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-glass-border)' }}
               >
-                <div
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-2xl transition-colors active:scale-[0.99]"
-                  style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-glass-border)' }}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (readOnly) return;
+                    setSelected(s);
+                    setPendingStatus(rec?.status ?? null);
+                    setNotes(rec?.notes ?? '');
+                  }}
+                  className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
                 >
-                  <Avatar name={displayName(s)} size={36} />
+                  <Avatar name={displayName(s)} size={34} />
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-[13px] leading-tight truncate" style={{ color: 'var(--ack-heading)' }}>
                       {displayName(s)}
                     </p>
-                    <p className="text-[10px] text-[var(--ack-muted)] mt-0.5">
+                    <p className="text-[10px] text-[var(--ack-muted)] mt-0.5 truncate">
                       {s.admission_id} · {s.belt?.split(' ')[0]}
+                      {rec?.notes ? ' · has note' : ''}
                     </p>
                   </div>
-                  {rec ? (
-                    <StatusBadge status={rec.status} />
-                  ) : (
-                    <span className="text-[10px] font-medium text-[var(--ack-muted)] whitespace-nowrap">Not marked</span>
-                  )}
-                </div>
-              </button>
+                </button>
+
+                {!readOnly ? (
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(
+                      [
+                        { status: 'present', label: 'P', color: SUCCESS, title: 'Present' },
+                        { status: 'late', label: 'L', color: WARNING, title: 'Late' },
+                        { status: 'absent', label: 'A', color: DANGER, title: 'Absent' },
+                      ] as const
+                    ).map((btn) => {
+                      const active = rec?.status === btn.status;
+                      return (
+                        <button
+                          key={btn.status}
+                          type="button"
+                          disabled={isRowBusy}
+                          title={active ? `${btn.title} (tap for notes / remove)` : `Mark ${btn.title}`}
+                          onClick={() => quickMark(s, btn.status)}
+                          className="w-8 h-8 rounded-xl text-xs font-extrabold transition active:scale-90 disabled:opacity-50 border"
+                          style={
+                            active
+                              ? { background: btn.color, color: '#fff', borderColor: btn.color }
+                              : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)', borderColor: 'transparent' }
+                          }
+                        >
+                          {btn.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : rec ? (
+                  <StatusBadge status={rec.status} />
+                ) : (
+                  <span className="text-[10px] font-medium text-[var(--ack-muted)] whitespace-nowrap">Not marked</span>
+                )}
+              </div>
             );
           })}
           {filtered.length === 0 && <p className="text-sm text-[var(--ack-muted)] py-10 text-center">No students found.</p>}
