@@ -128,32 +128,44 @@ export function TrendCompositionChart({ data, height = 185 }) {
 }
 
 export function MiniBarChart({ data, labelKey, valueKey, color }) {
-  const w = 300,
-    h = 140,
-    pad = 24;
-  if (!data || data.length === 0) return <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} />;
-  const bw = (w - pad * 2) / data.length;
-  const toY = (v) => {
-    const num = Number.isFinite(v) ? v : 0;
-    return h - pad - (Math.max(0, Math.min(100, num)) / 100) * (h - pad * 2);
-  };
+  if (!data || data.length === 0) {
+    return <div className="w-full h-full flex items-center justify-center text-xs text-[var(--ack-muted)]">No data yet</div>;
+  }
   return (
-    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
-      {[0, 25, 50, 75, 100].map((v) => (
-        <line key={v} x1={pad} x2={w - pad} y1={toY(v)} y2={toY(v)} style={{ stroke: 'var(--ack-border)' }} strokeWidth="1" />
-      ))}
-      {data.map((d, i) => {
-        const barH = h - pad * 2 - (toY(d[valueKey]) - pad);
-        return (
-          <rect key={i} x={pad + i * bw + bw * 0.2} y={toY(d[valueKey])} width={bw * 0.6} height={Math.max(0, barH)} rx="3" fill={color} />
-        );
-      })}
-      {data.map((d, i) => (
-        <text key={i} x={pad + i * bw + bw / 2} y={h - 4} fontSize="8" fill="#9CA3AF" textAnchor="middle">
-          {d[labelKey]}
-        </text>
-      ))}
-    </svg>
+    <div className="w-full h-full flex flex-col justify-end select-none">
+      <div className="relative flex-1 flex items-end gap-2 sm:gap-3 pt-5 pb-1 px-1">
+        {[0, 50, 100].map((v) => (
+          <div
+            key={v}
+            className="absolute left-0 right-0 border-t border-dashed border-[var(--ack-border)] pointer-events-none"
+            style={{ bottom: `${v}%` }}
+          />
+        ))}
+        {data.map((d, i) => {
+          const raw = Number(d[valueKey]);
+          const val = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
+          return (
+            <div key={i} className="relative flex-1 h-full flex flex-col items-center justify-end min-w-0 z-10">
+              <span className="text-[10px] font-bold tabular-nums text-[var(--ack-muted)] mb-1 leading-none">{Math.round(val)}%</span>
+              <div className="w-full max-w-[44px] flex-1 flex items-end">
+                <div
+                  className="w-full rounded-t-md transition-all duration-300"
+                  style={{ height: `${Math.max(val > 0 ? 4 : 0, val)}%`, background: color }}
+                  title={`${d[labelKey]}: ${Math.round(val)}%`}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-2 sm:gap-3 px-1 pt-1.5 border-t border-[var(--ack-border)]">
+        {data.map((d, i) => (
+          <span key={i} className="flex-1 text-center text-[10px] font-semibold text-[var(--ack-muted)] truncate">
+            {d[labelKey]}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 

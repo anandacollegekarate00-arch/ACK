@@ -368,15 +368,7 @@ export function ParentView({
 }) {
   const [selectedId, setSelectedId] = React.useState('');
   const [showLinkModal, setShowLinkModal] = React.useState(false);
-  const [showChangeRequests, setShowChangeRequests] = React.useState(false);
-  const editSectionRef = React.useRef<HTMLDivElement>(null);
-
-  const openEditDetails = React.useCallback(() => {
-    setShowChangeRequests(true);
-    setTimeout(() => {
-      editSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  }, []);
+  const [showEditDetailsModal, setShowEditDetailsModal] = React.useState(false);
 
   const linked = React.useMemo(
     () =>
@@ -508,62 +500,19 @@ export function ParentView({
                 eventRegistrations={eventRegistrations}
                 readOnly
                 isLinkedParentChild
-                onEditDetails={onSubmitChildInfoChange && onGetMyChangeRequests ? openEditDetails : undefined}
+                onEditDetails={onSubmitChildInfoChange && onGetMyChangeRequests ? () => setShowEditDetailsModal(true) : undefined}
               />
-
-              {onSubmitChildInfoChange && onGetMyChangeRequests && (
-                <div ref={editSectionRef} className="px-4 sm:px-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto -mt-2 scroll-mt-20">
-                  {!showChangeRequests ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowChangeRequests(true)}
-                      className="w-full rounded-2xl p-4 flex items-center justify-between text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition active:scale-[0.99] shadow-sm"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                          style={{ background: `${ROYAL}14` }}
-                        >
-                          <Edit3 size={17} color={ROYAL} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-                            Edit Child Details
-                          </p>
-                          <p className="text-xs text-[var(--ack-muted)]">Update phone, address, grade, or request identity changes</p>
-                        </div>
-                      </div>
-                      <ChevronRight size={17} color={ROYAL} />
-                    </button>
-                  ) : (
-                    <div>
-                      <div className="flex items-center justify-between mb-2 px-1">
-                        <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ROYAL }}>
-                          Info Update Requests
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setShowChangeRequests(false)}
-                          className="text-xs font-bold px-2.5 py-1 rounded-lg"
-                          style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
-                        >
-                          Hide
-                        </button>
-                      </div>
-                      <ChangeRequestsPanel
-                        student={activeStudent}
-                        onSubmitChange={onSubmitChildInfoChange}
-                        onGetMyRequests={onGetMyChangeRequests}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           ) : (
             <p className="p-6 text-sm text-[var(--ack-muted)]">Could not load this child&apos;s details.</p>
           )}
         </div>
+      )}
+
+      {showEditDetailsModal && activeStudent && onSubmitChildInfoChange && onGetMyChangeRequests && (
+        <Modal title="Edit Child Details" onClose={() => setShowEditDetailsModal(false)} wide>
+          <ChangeRequestsPanel student={activeStudent} onSubmitChange={onSubmitChildInfoChange} onGetMyRequests={onGetMyChangeRequests} />
+        </Modal>
       )}
 
       {showLinkModal && onRedeemLinkingCode && (
