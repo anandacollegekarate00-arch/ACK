@@ -27,8 +27,8 @@ export function Toast({ message, variant = 'success', onClose }: ToastProps) {
     <div
       role={variant === 'error' ? 'alert' : 'status'}
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
-      className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg max-w-[calc(100vw-2rem)]"
-      style={{ background: VARIANT_BG[variant], color: '#fff', minWidth: '260px' }}
+      className="fixed left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg max-w-[calc(100vw-2rem)] animate-slide-up"
+      style={{ bottom: 'calc(5rem + env(safe-area-inset-bottom))', background: VARIANT_BG[variant], color: '#fff', minWidth: '260px' }}
     >
       <Icon size={18} className="shrink-0" />
       <span className="flex-1 font-semibold text-sm leading-snug">{message}</span>

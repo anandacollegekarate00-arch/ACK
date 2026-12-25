@@ -62,7 +62,10 @@ html {
   }
 }
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--ack-focus, #245477);
   outline-offset: 2px;
 }
@@ -111,11 +114,28 @@ a:focus-visible {
 .ios-screen-in {
   animation: iosScreenIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.ack-modal-backdrop {
+  animation: fadeIn 0.18s ease-out;
+}
+.ack-modal-sheet {
+  animation: slideUpModal 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ack-dialog-in {
+  animation: scaleIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 640px) {
+  .ack-modal-sheet {
+    animation: scaleIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .ios-screen-in {
+  .ios-screen-in,
+  .ack-modal-backdrop,
+  .ack-modal-sheet,
+  .ack-dialog-in {
     animation: none;
   }
   *,
