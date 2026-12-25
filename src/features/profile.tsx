@@ -582,6 +582,57 @@ function joinCaptains(captain1: string, captain2: string): string | null {
   return joinNames([captain1, captain2]);
 }
 
+function DynamicNameListField({ label, singularLabel, values, onChange }) {
+  function updateAt(index: number, value: string) {
+    onChange(values.map((item, i) => (i === index ? value : item)));
+  }
+  function addField() {
+    onChange([...values, '']);
+  }
+  function removeAt(index: number) {
+    onChange(values.length <= 1 ? [''] : values.filter((_, i) => i !== index));
+  }
+
+  return (
+    <div className="mb-3">
+      <div className="flex items-center justify-between mb-1.5">
+        <label className="text-xs font-semibold text-[var(--ack-muted)]">{label}</label>
+        <button
+          type="button"
+          onClick={addField}
+          className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full transition active:scale-95"
+          style={{ background: `${ROYAL}14`, color: ROYAL }}
+        >
+          <Plus size={11} /> Add another
+        </button>
+      </div>
+      <div className="space-y-2">
+        {values.map((val, idx) => (
+          <div key={idx} className="flex items-center gap-2">
+            <input
+              className={inputCls}
+              value={val}
+              onChange={(e) => updateAt(idx, e.target.value)}
+              placeholder={values.length > 1 ? `${singularLabel} ${idx + 1}` : 'Full name'}
+            />
+            {values.length > 1 && (
+              <button
+                type="button"
+                onClick={() => removeAt(idx)}
+                aria-label={`Remove ${singularLabel.toLowerCase()} ${idx + 1}`}
+                className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg shrink-0 transition active:scale-95"
+                style={{ background: `${DANGER}14`, color: DANGER }}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function YearFormModal({ existing = undefined, existingYears = [], onClose, onSave }) {
   const currentYear = new Date().getFullYear();
   const [initialC1, initialC2] = React.useMemo(() => splitCaptains(existing?.captain), [existing?.captain]);
@@ -589,26 +640,18 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
     const parsed = splitNames(existing?.vice_captain);
     return parsed.length > 0 ? parsed : [''];
   }, [existing?.vice_captain]);
+  const initialAssistants = React.useMemo(() => {
+    const parsed = splitNames(existing?.assistant_coaches);
+    return parsed.length > 0 ? parsed : [''];
+  }, [existing?.assistant_coaches]);
   const [year, setYear] = React.useState(existing?.year ?? currentYear);
   const [captain1, setCaptain1] = React.useState(initialC1);
   const [captain2, setCaptain2] = React.useState(initialC2);
   const [viceCaptains, setViceCaptains] = React.useState<string[]>(initialVCs);
   const [coach, setCoach] = React.useState(existing?.coach ?? '');
-  const [assistants, setAssistants] = React.useState(existing?.assistant_coaches ?? '');
+  const [assistants, setAssistants] = React.useState<string[]>(initialAssistants);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
-
-  function updateViceCaptain(index: number, value: string) {
-    setViceCaptains((prev) => prev.map((item, i) => (i === index ? value : item)));
-  }
-
-  function addViceCaptainField() {
-    setViceCaptains((prev) => [...prev, '']);
-  }
-
-  function removeViceCaptainField(index: number) {
-    setViceCaptains((prev) => (prev.length <= 1 ? [''] : prev.filter((_, i) => i !== index)));
-  }
 
   async function submit() {
     setError('');
@@ -630,7 +673,7 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
         captain: joinCaptains(captain1, captain2),
         vice_captain: joinNames(viceCaptains),
         coach: coach.trim() || null,
-        assistant_coaches: assistants.trim() || null,
+        assistant_coaches: joinNames(assistants),
       });
       onClose();
     } catch (e) {
@@ -661,48 +704,11 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
           <input className={inputCls} value={captain2} onChange={(e) => setCaptain2(e.target.value)} placeholder="Full name" />
         </Field>
       </div>
-      <div className="mb-3">
-        <div className="flex items-center justify-between mb-1.5">
-          <label className="text-xs font-semibold text-[var(--ack-muted)]">Vice Captain(s)</label>
-          <button
-            type="button"
-            onClick={addViceCaptainField}
-            className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full transition active:scale-95"
-            style={{ background: `${ROYAL}14`, color: ROYAL }}
-          >
-            <Plus size={11} /> Add another
-          </button>
-        </div>
-        <div className="space-y-2">
-          {viceCaptains.map((vc, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              <input
-                className={inputCls}
-                value={vc}
-                onChange={(e) => updateViceCaptain(idx, e.target.value)}
-                placeholder={viceCaptains.length > 1 ? `Vice Captain ${idx + 1}` : 'Full name'}
-              />
-              {viceCaptains.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeViceCaptainField(idx)}
-                  aria-label={`Remove vice captain ${idx + 1}`}
-                  className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg shrink-0 transition active:scale-95"
-                  style={{ background: `${DANGER}14`, color: DANGER }}
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+      <DynamicNameListField label="Vice Captain(s)" singularLabel="Vice Captain" values={viceCaptains} onChange={setViceCaptains} />
       <Field label="Coach">
         <input className={inputCls} value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Full name" />
       </Field>
-      <Field label="Assistant Coaches">
-        <input className={inputCls} value={assistants} onChange={(e) => setAssistants(e.target.value)} placeholder="Name 1, Name 2, …" />
-      </Field>
+      <DynamicNameListField label="Assistant Coach(es)" singularLabel="Assistant Coach" values={assistants} onChange={setAssistants} />
       {error && (
         <p className="text-xs font-medium mb-3" style={{ color: DANGER }}>
           {error}
@@ -1175,7 +1181,10 @@ export function ClubHistoryPage({
                         { label: 'Captain 2', value: c2 },
                         { label: splitNames(yr.vice_captain).length > 1 ? 'Vice Captains' : 'Vice Captain', value: yr.vice_captain },
                         { label: 'Coach', value: yr.coach },
-                        { label: 'Assistant Coaches', value: yr.assistant_coaches },
+                        {
+                          label: splitNames(yr.assistant_coaches).length > 1 ? 'Assistant Coaches' : 'Assistant Coach',
+                          value: yr.assistant_coaches,
+                        },
                       ].map(({ label, value }) => (
                         <div key={label} className="min-w-0">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ack-muted)]">{label}</p>
