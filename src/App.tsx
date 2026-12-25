@@ -1,7 +1,7 @@
 import React from 'react';
 import { GlassHeader, BottomNav } from './components/nav';
 import { displayName } from './lib/identity';
-import { isReadOnlyForPermission, isStaffRole } from './lib/permissions';
+import { isCaptainRole, isReadOnlyForPermission, isStaffRole } from './lib/permissions';
 import { useAuth } from './hooks/useAuth';
 import { useClubData } from './hooks/useClubData';
 import { StudentsView, StudentProfilePage } from './features/students';
@@ -139,17 +139,48 @@ export function App({ supabaseClient }) {
   }, [isLoggedIn, profile, session, forcePwChange]);
 
   // Real unread badge: notifications dated after the last visit to the
-  // Notifications screen. Parents get a minimal inbox (their own kid), so
-  // this badge is computed the same way for them on their own data.
+  // Notifications screen. Staff also receive pending parent info change
+  // requests (live-refreshed via realtime subscription).
+  const [pendingRequests, setPendingRequests] = React.useState([]);
+  const isStaff = isStaffRole(profile?.role);
+  const getAllChangeRequests = data.getAllChangeRequests;
+  const refreshPendingRequests = React.useCallback(async () => {
+    if (!isLoggedIn || !isStaff) {
+      setPendingRequests([]);
+      return;
+    }
+    try {
+      const rows = await getAllChangeRequests('pending');
+      setPendingRequests(rows || []);
+    } catch {
+      // Silently ignore if RPC is unavailable
+    }
+  }, [isLoggedIn, isStaff, getAllChangeRequests]);
+
+  React.useEffect(() => {
+    refreshPendingRequests();
+    if (!isLoggedIn || !isStaff) return;
+    const channel = supabaseClient
+      .channel('parent-change-requests-bell')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parent_change_requests' }, () => {
+        refreshPendingRequests();
+      })
+      .subscribe();
+    return () => {
+      supabaseClient.removeChannel(channel);
+    };
+  }, [isLoggedIn, isStaff, supabaseClient, refreshPendingRequests]);
+
   const notifications = React.useMemo(
-    () => (isLoggedIn ? computeNotifications(data.students, data.attendance, data.achievements) : []),
-    [isLoggedIn, data.students, data.attendance, data.achievements]
+    () => (isLoggedIn ? computeNotifications(data.students, data.attendance, data.achievements, pendingRequests) : []),
+    [isLoggedIn, data.students, data.attendance, data.achievements, pendingRequests]
   );
   const unreadCount = React.useMemo(() => {
     const seen = Number(localStorage.getItem('ack-notifications-seen') || 0);
     return notifications.filter((n) => {
-      if (!n?.date) return false;
-      const t = new Date(n.date + 'T00:00:00').getTime();
+      const raw = n?.timestamp || n?.date;
+      if (!raw) return false;
+      const t = raw.includes('T') ? new Date(raw).getTime() : new Date(raw + 'T00:00:00').getTime();
       return Number.isFinite(t) && t > seen;
     }).length;
   }, [notifications]);
@@ -221,7 +252,15 @@ export function App({ supabaseClient }) {
   let content, headerTitle;
 
   if (top === 'notifications') {
-    content = <NotificationsView students={data.students} attendance={data.attendance} achievements={data.achievements} />;
+    content = (
+      <NotificationsView
+        students={data.students}
+        attendance={data.attendance}
+        achievements={data.achievements}
+        changeRequests={pendingRequests}
+        onOpenRequests={isCaptainRole(profile.role) ? () => push('admin-panel') : undefined}
+      />
+    );
     headerTitle = 'Notifications';
   } else if (top === 'admin-panel') {
     content = (

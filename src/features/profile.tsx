@@ -475,9 +475,9 @@ export function ParentView({
                         </span>
                         <div className="min-w-0">
                           <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-                            Request Info Update
+                            Edit Child Details
                           </p>
-                          <p className="text-xs text-[var(--ack-muted)]">Update phone, address, grade, or student details</p>
+                          <p className="text-xs text-[var(--ack-muted)]">Update phone, address, grade, or request identity changes</p>
                         </div>
                       </div>
                       <ChevronRight size={17} color={ROYAL} />

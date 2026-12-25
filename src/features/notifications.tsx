@@ -1,10 +1,11 @@
 import React from 'react';
-import { Trophy, Bell } from '../icons';
+import { Trophy, Bell, Edit3 } from '../icons';
 import { Card } from '../components/ui';
-import { GOLD, DANGER } from '../lib/theme';
+import { fieldLabelFor } from '../lib/changeRequests';
+import { GOLD, DANGER, ROYAL } from '../lib/theme';
 import { displayName } from '../lib/identity';
 
-export function computeNotifications(students, attendance, achievements) {
+export function computeNotifications(students, attendance, achievements, changeRequests = []) {
   const items = [];
   // Former members (left_at) don't get absence nudges — they've left the
   // club, so a stale absent mark from their last days shouldn't nag the coach.
@@ -12,6 +13,24 @@ export function computeNotifications(students, attendance, achievements) {
   function studentName(id) {
     return displayName(students.find((s) => s.id === id)) || 'A student';
   }
+
+  // Pending parent info update requests — highest priority for captains/staff.
+  (Array.isArray(changeRequests) ? changeRequests : [])
+    .filter((r) => r && r.status === 'pending')
+    .forEach((r) => {
+      const submitted = r.submitted_at || '';
+      const dateStr = submitted ? submitted.slice(0, 10) : '';
+      items.push({
+        id: `req-${r.id}`,
+        type: 'Updates',
+        icon: Edit3,
+        tint: ROYAL,
+        text: `${r.parent_name || 'A parent'} requested ${fieldLabelFor(r.field_name)} update for ${r.student_name || studentName(r.student_id)}: ${r.old_value ? `${r.old_value} → ` : ''}${r.new_value}`,
+        date: dateStr,
+        timestamp: submitted,
+      });
+    });
+
   [...achievements]
     .sort((a, b) => (b?.date || '').localeCompare(a?.date || ''))
     .slice(0, 8)
@@ -23,6 +42,7 @@ export function computeNotifications(students, attendance, achievements) {
         tint: GOLD,
         text: `${studentName(a.student_id)} logged ${a.title}${a.placement ? ' — ' + a.placement : ''}`,
         date: a.date || '',
+        timestamp: a.date || '',
       });
     });
   const recentDate = attendance.length
@@ -39,14 +59,15 @@ export function computeNotifications(students, attendance, achievements) {
           tint: DANGER,
           text: `${studentName(a.student_id)} was absent on ${a.date}`,
           date: a.date,
+          timestamp: a.date,
         });
       });
   }
-  items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  items.sort((a, b) => (b.timestamp || b.date || '').localeCompare(a.timestamp || a.date || ''));
   return items;
 }
 
-export function NotificationsView({ students, attendance, achievements }) {
+export function NotificationsView({ students, attendance, achievements, changeRequests = [], onOpenRequests = undefined }) {
   const [filter, setFilter] = React.useState('All');
 
   React.useEffect(() => {
@@ -55,7 +76,10 @@ export function NotificationsView({ students, attendance, achievements }) {
     localStorage.setItem('ack-notifications-seen', String(Date.now()));
   }, []);
 
-  const items = React.useMemo(() => computeNotifications(students, attendance, achievements), [students, attendance, achievements]);
+  const items = React.useMemo(
+    () => computeNotifications(students, attendance, achievements, changeRequests),
+    [students, attendance, achievements, changeRequests]
+  );
   const filtered = filter === 'All' ? items : items.filter((i) => i.type === filter);
 
   return (
@@ -63,37 +87,46 @@ export function NotificationsView({ students, attendance, achievements }) {
       <h1 className="text-xl font-extrabold mb-4" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
         Notifications
       </h1>
-      <div className="flex gap-2 mb-4">
-        {['All', 'Achievement', 'Attendance'].map((f) => (
+      <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
+        {['All', 'Updates', 'Achievement', 'Attendance'].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className="px-3 py-1.5 rounded-full text-xs font-semibold"
-            style={
-              filter === f
-                ? { background: 'var(--ack-heading)', color: '#fff' }
-                : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
-            }
+            className="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0"
+            style={filter === f ? { background: ROYAL, color: '#fff' } : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
           >
             {f}
           </button>
         ))}
       </div>
       <div className="space-y-2">
-        {filtered.map((n) => (
-          <Card key={n.id} className="p-3.5 flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${n.tint}1A` }}>
-              <n.icon size={16} color={n.tint} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm text-[var(--ack-text)]">{n.text}</p>
-              <p className="text-[11px] text-[var(--ack-muted)] mt-0.5">{n.date}</p>
-            </div>
-          </Card>
-        ))}
+        {filtered.map((n) => {
+          const clickable = n.type === 'Updates' && Boolean(onOpenRequests);
+          const cardBody = (
+            <Card className={`p-3.5 flex items-start gap-3 ${clickable ? 'hover:border-[#245477]/40 transition' : ''}`}>
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${n.tint}1A` }}>
+                <n.icon size={16} color={n.tint} />
+              </div>
+              <div className="flex-1 min-w-0 text-left">
+                <p className="text-sm text-[var(--ack-text)]">{n.text}</p>
+                <p className="text-[11px] text-[var(--ack-muted)] mt-0.5">
+                  {n.date}
+                  {clickable ? ' · Tap to review' : ''}
+                </p>
+              </div>
+            </Card>
+          );
+          return clickable ? (
+            <button key={n.id} type="button" onClick={onOpenRequests} className="w-full text-left">
+              {cardBody}
+            </button>
+          ) : (
+            <div key={n.id}>{cardBody}</div>
+          );
+        })}
         {filtered.length === 0 && (
           <p className="text-sm text-[var(--ack-muted)] py-10 text-center">
-            Nothing here yet — notifications appear as attendance and achievements are logged.
+            Nothing here yet — notifications appear as parent updates, attendance, and achievements are logged.
           </p>
         )}
       </div>
