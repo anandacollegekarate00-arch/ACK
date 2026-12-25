@@ -1041,7 +1041,7 @@ export function StudentProfilePage({
           </div>
           <p className="text-[11px] text-[var(--ack-muted)] mt-1">Attendance (late = half credit)</p>
         </div>
-        {!readOnly && (
+        {!readOnly ? (
           <div className="grid grid-cols-2 gap-3">
             <button
               onClick={() => setShowEdit(true)}
@@ -1089,10 +1089,22 @@ export function StudentProfilePage({
               </button>
             )}
           </div>
+        ) : (
+          isLinkedParentChild && (
+            <button
+              type="button"
+              onClick={() => setShowRecord(true)}
+              className="w-full py-2.5 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5"
+              style={{ borderColor: ROYAL, color: ROYAL }}
+            >
+              <FileText size={14} />
+              View / Print Student Record
+            </button>
+          )
         )}
       </Card>
 
-      {!readOnly && upcoming.length > 0 && (
+      {(!readOnly || isLinkedParentChild) && upcoming.length > 0 && (
         <Card className="overflow-hidden mb-4">
           <div className="px-4 py-3 border-b border-[var(--ack-border)] flex items-center gap-2">
             <Trophy size={16} color={ROYAL} />
@@ -1101,36 +1113,44 @@ export function StudentProfilePage({
             </span>
           </div>
           <div className="divide-y divide-[var(--ack-border)]">
-            {upcoming.map(({ registration, event, tournament, series }) => (
-              <button
-                key={registration.id}
-                onClick={() => openTournament && openTournament(tournament.id)}
-                className="w-full px-4 py-3 text-left"
-              >
-                {series && (
-                  <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: ROYAL }}>
-                    {series.name}
+            {upcoming.map(({ registration, event, tournament, series }) => {
+              const clickable = !readOnly && Boolean(openTournament);
+              const body = (
+                <>
+                  {series && (
+                    <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: ROYAL }}>
+                      {series.name}
+                    </p>
+                  )}
+                  <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+                    {tournament.name}
                   </p>
-                )}
-                <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
-                  {tournament.name}
-                </p>
-                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                  <span className="text-[11px] font-semibold" style={{ color: 'var(--ack-muted)' }}>
-                    {event.name}
-                  </span>
-                  {(event.dates && event.dates.length > 0 ? event.dates : [tournament.date]).filter(Boolean).map((d) => (
-                    <span
-                      key={d}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                      style={{ background: `${ROYAL}14`, color: ROYAL }}
-                    >
-                      {d}
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <span className="text-[11px] font-semibold" style={{ color: 'var(--ack-muted)' }}>
+                      {event.name}
                     </span>
-                  ))}
+                    {(event.dates && event.dates.length > 0 ? event.dates : [tournament.date]).filter(Boolean).map((d) => (
+                      <span
+                        key={d}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                        style={{ background: `${ROYAL}14`, color: ROYAL }}
+                      >
+                        {d}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              );
+              return clickable ? (
+                <button key={registration.id} onClick={() => openTournament(tournament.id)} className="w-full px-4 py-3 text-left">
+                  {body}
+                </button>
+              ) : (
+                <div key={registration.id} className="px-4 py-3">
+                  {body}
                 </div>
-              </button>
-            ))}
+              );
+            })}
           </div>
         </Card>
       )}
@@ -1143,9 +1163,10 @@ export function StudentProfilePage({
         <p className="text-xs font-bold mt-3 tracking-wider" style={{ color: 'var(--ack-heading)' }}>
           {student.admission_id}
         </p>
-        <p className="text-[11px] text-[var(--ack-muted)] mt-1 max-w-[220px]">
-          Tap "Scan" on the Attendance screen and point the camera at this code to mark {readOnly ? 'them' : 'this student'} present — or
-          use "Code" to type the admission ID manually.
+        <p className="text-[11px] text-[var(--ack-muted)] mt-1 max-w-[240px]">
+          {isLinkedParentChild
+            ? 'Show this QR code to the coach during practice to mark attendance.'
+            : `Tap "Scan" on the Attendance screen and point the camera at this code to mark ${readOnly ? 'them' : 'this student'} present — or use "Code" to type the admission ID manually.`}
         </p>
       </Card>
 
@@ -1272,16 +1293,16 @@ export function StudentProfilePage({
         </Card>
       )}
 
-      {!readOnly && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+      {(!readOnly || isLinkedParentChild) && (
+        <div className="grid grid-cols-2 gap-3 mb-4">
           <Card className="p-4">
-            <p className="text-2xl font-extrabold" style={{ color: 'var(--ack-heading)' }}>
+            <p className="text-2xl font-extrabold tabular-nums" style={{ color: 'var(--ack-heading)' }}>
               {myAchievements.length}
             </p>
             <p className="text-[11px] text-[var(--ack-muted)]">Total Achievements</p>
           </Card>
           <Card className="p-4">
-            <p className="text-2xl font-extrabold" style={{ color: GOLD }}>
+            <p className="text-2xl font-extrabold tabular-nums" style={{ color: GOLD }}>
               {medalCount}
             </p>
             <p className="text-[11px] text-[var(--ack-muted)]">Medals Won</p>
@@ -1386,7 +1407,7 @@ export function StudentProfilePage({
         <AttendanceCalendar studentId={student.id} attendance={attendance} />
       </div>
 
-      {!readOnly && (
+      {(!readOnly || isLinkedParentChild) && (
         <Card className="overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--ack-border)] flex items-center gap-2">
             <Award size={16} color={GOLD} />

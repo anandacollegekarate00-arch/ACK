@@ -1,6 +1,7 @@
 import React from 'react';
-import { Bell, Edit3, Mail, Phone, KeyRound, Moon, LogOut, Shield, Plus, Trash2, ChevronRight, BookOpen } from '../icons';
+import { Bell, Calendar, Edit3, Mail, Phone, KeyRound, Moon, LogOut, Shield, Plus, Trash2, ChevronRight, BookOpen } from '../icons';
 import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
+import { WEEKDAY_LABELS } from '../lib/attendance';
 import { ROYAL, DANGER } from '../lib/theme';
 import { isAdminRole, isStaffRole } from '../lib/permissions';
 import { StudentProfilePage } from './/students';
@@ -358,6 +359,7 @@ export function ParentView({
   tournamentSeries,
   tournamentEvents,
   eventRegistrations,
+  sessions = [],
   supabaseClient: _supabaseClient,
   onSignOut,
   onRedeemLinkingCode,
@@ -454,6 +456,48 @@ export function ParentView({
 
           {activeStudent ? (
             <>
+              {sessions.length > 0 && (
+                <div className="px-4 sm:px-6 pt-4 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
+                  <Card className="p-4">
+                    <div className="flex items-center gap-2 mb-2.5">
+                      <Calendar size={15} color={ROYAL} />
+                      <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
+                        Practice Schedule
+                      </p>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      {sessions.map((sess) => {
+                        const dayText = Array.isArray(sess.days)
+                          ? sess.days
+                              .slice()
+                              .sort((a, b) => a - b)
+                              .map((d) => WEEKDAY_LABELS[d] || d)
+                              .join(' · ')
+                          : '';
+                        return (
+                          <div
+                            key={sess.id}
+                            className="rounded-xl px-3 py-2.5 bg-[var(--ack-surface-2)] flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+                                {sess.name}
+                              </p>
+                              <p className="text-[11px] text-[var(--ack-muted)] truncate">{dayText || 'Schedule TBD'}</p>
+                            </div>
+                            <span
+                              className="text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums"
+                              style={{ background: `${ROYAL}14`, color: ROYAL }}
+                            >
+                              {sess.time}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
+                </div>
+              )}
               <StudentProfilePage
                 student={activeStudent}
                 attendance={attendance}

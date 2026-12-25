@@ -232,6 +232,7 @@ export function App({ supabaseClient }) {
           tournamentSeries={data.tournamentSeries}
           tournamentEvents={data.tournamentEvents}
           eventRegistrations={data.eventRegistrations}
+          sessions={data.sessions}
           supabaseClient={supabaseClient}
           onSignOut={signOut}
           onRedeemLinkingCode={data.redeemLinkingCode}
