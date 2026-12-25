@@ -17,6 +17,7 @@ import {
   Trophy,
   X,
   FileText,
+  Download,
 } from '../icons';
 import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, StatCard } from '../components/ui';
 import { WEEKDAY_LABELS } from '../lib/attendance';
@@ -179,6 +180,7 @@ export function ProfileView({
   push,
   supabaseClient,
   onOpenHistory,
+  onExportBackup = undefined,
 }) {
   const [notifOn, setNotifOn] = React.useState(true);
   const [showPwModal, setShowPwModal] = React.useState(false);
@@ -332,6 +334,19 @@ export function ProfileView({
           </span>
           <ChevronRight size={16} color="var(--ack-muted)" />
         </button>
+        {canOpenAdminPanel && onExportBackup && (
+          <button
+            type="button"
+            onClick={onExportBackup}
+            className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]"
+          >
+            <span className="flex items-center gap-2">
+              <Download size={16} color={ROYAL} />
+              Download Data Backup (JSON)
+            </span>
+            <ChevronRight size={16} color="var(--ack-muted)" />
+          </button>
+        )}
       </Card>
 
       <button

@@ -1,10 +1,11 @@
 import React from 'react';
-import { Trophy, Check, Clock, AlertTriangle, TrendingUp, XCircle } from '../icons';
+import { Trophy, Check, Clock, AlertTriangle, TrendingUp, XCircle, Download } from '../icons';
 import { DonutChart, TrendBarChart } from '../components/charts';
 import { Avatar, Card, StatCard } from '../components/ui';
 import { ROYAL, GOLD, SUCCESS, DANGER, WARNING } from '../lib/theme';
 import { todayISO, ymd } from '../lib/dates';
 import { displayName } from '../lib/identity';
+import { downloadCSV } from '../lib/csv';
 import {
   attendanceBreakdown,
   dailyRateSeries,
@@ -69,6 +70,37 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
   }, [sessionScoped, timeframe, currentYear]);
 
   const activeTimeframe = TIMEFRAME_OPTIONS.find((t) => t.id === timeframe) ?? TIMEFRAME_OPTIONS[1];
+
+  function handleExportCsv() {
+    const byStudent = new Map<string, typeof scoped>();
+    scoped.forEach((a) => {
+      if (!a?.student_id) return;
+      const list = byStudent.get(a.student_id);
+      if (list) list.push(a);
+      else byStudent.set(a.student_id, [a]);
+    });
+    const sessionLabel = sessionId === 'all' ? 'all-sessions' : sessions.find((s) => s.id === sessionId)?.name || 'session';
+    const safeSession = sessionLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const headers = ['Admission ID', 'Student Name', 'Grade', 'Belt', 'Status', 'Present', 'Late', 'Absent', 'Total Marks', 'Rate (%)'];
+    const rows = [...students]
+      .sort((a, b) => displayName(a).localeCompare(displayName(b)))
+      .map((s) => {
+        const b = attendanceBreakdown(byStudent.get(s.id) || []);
+        return [
+          s.admission_id || '',
+          displayName(s),
+          s.grade || '',
+          s.belt || '',
+          s.left_at ? 'Former' : 'Active',
+          b.present,
+          b.late,
+          b.absent,
+          b.total,
+          b.rate,
+        ];
+      });
+    downloadCSV(`ack-attendance-${timeframe}-${safeSession}-${today}.csv`, headers, rows);
+  }
 
   const topPlayers = React.useMemo(() => {
     const medalsByStudent = new Map<string, { Gold: number; Silver: number; Bronze: number }>();
@@ -150,20 +182,32 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
           ))}
         </div>
 
-        <select
-          value={sessionId}
-          onChange={(e) => setSessionId(e.target.value)}
-          aria-label="Filter by session"
-          className="w-full sm:w-auto sm:max-w-[240px] min-w-0 text-xs font-semibold rounded-xl px-3 py-2 border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0 truncate"
-          style={{ color: 'var(--ack-heading)' }}
-        >
-          <option value="all">All Sessions</option>
-          {sessions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+          <select
+            value={sessionId}
+            onChange={(e) => setSessionId(e.target.value)}
+            aria-label="Filter by session"
+            className="flex-1 sm:flex-none sm:max-w-[220px] min-w-0 text-xs font-semibold rounded-xl px-3 py-2 border border-[var(--ack-border)] bg-[var(--ack-card)] truncate"
+            style={{ color: 'var(--ack-heading)' }}
+          >
+            <option value="all">All Sessions</option>
+            {sessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={scoped.length === 0}
+            title="Export attendance summary as CSV"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border border-[var(--ack-border)] bg-[var(--ack-card)] transition active:scale-95 disabled:opacity-45"
+            style={{ color: ROYAL }}
+          >
+            <Download size={13} /> Export CSV
+          </button>
+        </div>
       </div>
 
       {/* Row 2: Key metrics */}

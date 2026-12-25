@@ -523,6 +523,31 @@ export function App({ supabaseClient }) {
         onToggleDarkMode={toggleDarkMode}
         push={push}
         onOpenHistory={() => push('history')}
+        onExportBackup={() => {
+          const payload = {
+            exported_at: new Date().toISOString(),
+            app: 'Ananda College Karate Management System',
+            students: data.students,
+            attendance: data.attendance,
+            sessions: data.sessions,
+            achievements: data.achievements,
+            tournaments: data.tournaments,
+            tournament_series: data.tournamentSeries,
+            tournament_events: data.tournamentEvents,
+            event_registrations: data.eventRegistrations,
+            club_history: data.clubHistory,
+            club_history_entries: data.clubHistoryEntries,
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `ack-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}
       />
     );
     headerTitle = 'My Profile';
