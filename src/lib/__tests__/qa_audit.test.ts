@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { splitNames, joinNames, splitCaptains, joinCaptains } from '../../features/profile';
+import { splitNames, joinNames, splitCaptains, joinCaptains, parseLeaderEntry, formatLeaderEntry } from '../../features/profile';
 import { attendanceBreakdown, dailyRateSeries, monthlyRateSeriesForYear, yearlyRateSeries, studentAbsenceStatus } from '../attendance';
 import { getErrorMessage } from '../errors';
 import type { AttendanceRecord } from '../../types';
@@ -33,6 +33,14 @@ describe('QA Audit — Club History leadership helpers', () => {
   it('preserves a single vice captain or assistant coach cleanly', () => {
     expect(splitNames('Sensei Aruna')).toEqual(['Sensei Aruna']);
     expect(joinNames(['Sensei Aruna', ''])).toBe('Sensei Aruna');
+  });
+
+  it('parses and formats optional contact details alongside leader names', () => {
+    expect(formatLeaderEntry({ name: 'Kavindu Perera', contact: '077 123 4567' })).toBe('Kavindu Perera (077 123 4567)');
+    expect(formatLeaderEntry({ name: 'Kavindu Perera', contact: '' })).toBe('Kavindu Perera');
+    expect(parseLeaderEntry('Kavindu Perera (077 123 4567)')).toEqual({ name: 'Kavindu Perera', contact: '077 123 4567' });
+    expect(parseLeaderEntry('Kavindu Perera')).toEqual({ name: 'Kavindu Perera', contact: '' });
+    expect(parseLeaderEntry(null)).toEqual({ name: '', contact: '' });
   });
 });
 

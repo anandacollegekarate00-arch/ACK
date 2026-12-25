@@ -582,15 +582,89 @@ export function joinCaptains(captain1: string, captain2: string): string | null 
   return joinNames([captain1, captain2]);
 }
 
-function DynamicNameListField({ label, singularLabel, values, onChange }) {
-  function updateAt(index: number, value: string) {
-    onChange(values.map((item, i) => (i === index ? value : item)));
+export interface LeaderEntry {
+  name: string;
+  contact: string;
+}
+
+export function parseLeaderEntry(raw?: string | null): LeaderEntry {
+  if (!raw || typeof raw !== 'string') return { name: '', contact: '' };
+  const trimmed = raw.trim();
+  const match = trimmed.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  if (match && match[1].trim()) {
+    return { name: match[1].trim(), contact: match[2].trim() };
+  }
+  return { name: trimmed, contact: '' };
+}
+
+export function formatLeaderEntry(entry: LeaderEntry): string {
+  const name = (entry?.name || '').trim();
+  const contact = (entry?.contact || '').trim();
+  if (!name) return '';
+  return contact ? `${name} (${contact})` : name;
+}
+
+function parseLeaderList(value?: string | null): LeaderEntry[] {
+  return splitNames(value).map(parseLeaderEntry);
+}
+
+function joinLeaderList(entries: LeaderEntry[]): string | null {
+  const parts = entries.map(formatLeaderEntry).filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+function isPhoneLike(contact: string): boolean {
+  return /^[+\d][\d\s()-]{6,}$/.test(contact.trim());
+}
+
+function LeaderDisplay({ entries }: { entries: LeaderEntry[] }) {
+  if (entries.length === 0) {
+    return <span className="text-sm text-[var(--ack-muted)] font-normal italic">—</span>;
+  }
+  return (
+    <div className="space-y-1.5 mt-0.5">
+      {entries.map((entry, idx) => (
+        <div key={idx} className="min-w-0">
+          <p className="text-sm font-semibold break-words leading-snug" style={{ color: 'var(--ack-heading)' }}>
+            {entry.name}
+          </p>
+          {entry.contact &&
+            (isPhoneLike(entry.contact) ? (
+              <a
+                href={`tel:${entry.contact.replace(/[^\d+]/g, '')}`}
+                className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline break-all"
+                style={{ color: ROYAL }}
+              >
+                <Phone size={10} /> {entry.contact}
+              </a>
+            ) : (
+              <p className="text-[11px] text-[var(--ack-muted)] break-all">{entry.contact}</p>
+            ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DynamicLeaderListField({
+  label,
+  singularLabel,
+  values,
+  onChange,
+}: {
+  label: string;
+  singularLabel: string;
+  values: LeaderEntry[];
+  onChange: (next: LeaderEntry[]) => void;
+}) {
+  function updateAt(index: number, patch: Partial<LeaderEntry>) {
+    onChange(values.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
   function addField() {
-    onChange([...values, '']);
+    onChange([...values, { name: '', contact: '' }]);
   }
   function removeAt(index: number) {
-    onChange(values.length <= 1 ? [''] : values.filter((_, i) => i !== index));
+    onChange(values.length <= 1 ? [{ name: '', contact: '' }] : values.filter((_, i) => i !== index));
   }
 
   return (
@@ -609,12 +683,20 @@ function DynamicNameListField({ label, singularLabel, values, onChange }) {
       <div className="space-y-2">
         {values.map((val, idx) => (
           <div key={idx} className="flex items-center gap-2">
-            <input
-              className={inputCls}
-              value={val}
-              onChange={(e) => updateAt(idx, e.target.value)}
-              placeholder={values.length > 1 ? `${singularLabel} ${idx + 1}` : 'Full name'}
-            />
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+              <input
+                className={inputCls}
+                value={val.name}
+                onChange={(e) => updateAt(idx, { name: e.target.value })}
+                placeholder={values.length > 1 ? `${singularLabel} ${idx + 1} name` : 'Full name'}
+              />
+              <input
+                className={inputCls}
+                value={val.contact}
+                onChange={(e) => updateAt(idx, { contact: e.target.value })}
+                placeholder="Contact (phone / email)"
+              />
+            </div>
             {values.length > 1 && (
               <button
                 type="button"
@@ -635,21 +717,24 @@ function DynamicNameListField({ label, singularLabel, values, onChange }) {
 
 function YearFormModal({ existing = undefined, existingYears = [], onClose, onSave }) {
   const currentYear = new Date().getFullYear();
-  const [initialC1, initialC2] = React.useMemo(() => splitCaptains(existing?.captain), [existing?.captain]);
+  const [initialC1, initialC2] = React.useMemo(() => {
+    const parts = parseLeaderList(existing?.captain);
+    return [parts[0] || { name: '', contact: '' }, parts[1] || { name: '', contact: '' }];
+  }, [existing?.captain]);
   const initialVCs = React.useMemo(() => {
-    const parsed = splitNames(existing?.vice_captain);
-    return parsed.length > 0 ? parsed : [''];
+    const parsed = parseLeaderList(existing?.vice_captain);
+    return parsed.length > 0 ? parsed : [{ name: '', contact: '' }];
   }, [existing?.vice_captain]);
   const initialAssistants = React.useMemo(() => {
-    const parsed = splitNames(existing?.assistant_coaches);
-    return parsed.length > 0 ? parsed : [''];
+    const parsed = parseLeaderList(existing?.assistant_coaches);
+    return parsed.length > 0 ? parsed : [{ name: '', contact: '' }];
   }, [existing?.assistant_coaches]);
   const [year, setYear] = React.useState(String(existing?.year ?? currentYear));
-  const [captain1, setCaptain1] = React.useState(initialC1);
-  const [captain2, setCaptain2] = React.useState(initialC2);
-  const [viceCaptains, setViceCaptains] = React.useState<string[]>(initialVCs);
+  const [captain1, setCaptain1] = React.useState<LeaderEntry>(initialC1);
+  const [captain2, setCaptain2] = React.useState<LeaderEntry>(initialC2);
+  const [viceCaptains, setViceCaptains] = React.useState<LeaderEntry[]>(initialVCs);
   const [coach, setCoach] = React.useState(existing?.coach ?? '');
-  const [assistants, setAssistants] = React.useState<string[]>(initialAssistants);
+  const [assistants, setAssistants] = React.useState<LeaderEntry[]>(initialAssistants);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
 
@@ -670,10 +755,10 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
       await onSave({
         ...(existing ? { id: existing.id } : {}),
         year: numYear,
-        captain: joinCaptains(captain1, captain2),
-        vice_captain: joinNames(viceCaptains),
+        captain: joinLeaderList([captain1, captain2]),
+        vice_captain: joinLeaderList(viceCaptains),
         coach: coach.trim() || null,
-        assistant_coaches: joinNames(assistants),
+        assistant_coaches: joinLeaderList(assistants),
       });
       onClose();
     } catch (e) {
@@ -688,19 +773,45 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
       <Field label="Year">
         <input type="number" className={inputCls} value={year} onChange={(e) => setYear(e.target.value)} min={1900} max={2100} autoFocus />
       </Field>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
-        <Field label="Captain 1">
-          <input className={inputCls} value={captain1} onChange={(e) => setCaptain1(e.target.value)} placeholder="Full name" />
-        </Field>
-        <Field label="Captain 2">
-          <input className={inputCls} value={captain2} onChange={(e) => setCaptain2(e.target.value)} placeholder="Full name" />
-        </Field>
+      <div className="mb-3 space-y-2">
+        <label className="block text-xs font-semibold text-[var(--ack-muted)]">Captain 1</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            className={inputCls}
+            value={captain1.name}
+            onChange={(e) => setCaptain1((p) => ({ ...p, name: e.target.value }))}
+            placeholder="Full name"
+          />
+          <input
+            className={inputCls}
+            value={captain1.contact}
+            onChange={(e) => setCaptain1((p) => ({ ...p, contact: e.target.value }))}
+            placeholder="Contact (phone / email)"
+          />
+        </div>
       </div>
-      <DynamicNameListField label="Vice Captain(s)" singularLabel="Vice Captain" values={viceCaptains} onChange={setViceCaptains} />
+      <div className="mb-3 space-y-2">
+        <label className="block text-xs font-semibold text-[var(--ack-muted)]">Captain 2</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            className={inputCls}
+            value={captain2.name}
+            onChange={(e) => setCaptain2((p) => ({ ...p, name: e.target.value }))}
+            placeholder="Full name"
+          />
+          <input
+            className={inputCls}
+            value={captain2.contact}
+            onChange={(e) => setCaptain2((p) => ({ ...p, contact: e.target.value }))}
+            placeholder="Contact (phone / email)"
+          />
+        </div>
+      </div>
+      <DynamicLeaderListField label="Vice Captain(s)" singularLabel="Vice Captain" values={viceCaptains} onChange={setViceCaptains} />
       <Field label="Coach">
         <input className={inputCls} value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Full name" />
       </Field>
-      <DynamicNameListField label="Assistant Coach(es)" singularLabel="Assistant Coach" values={assistants} onChange={setAssistants} />
+      <DynamicLeaderListField label="Assistant Coach(es)" singularLabel="Assistant Coach" values={assistants} onChange={setAssistants} />
       {error && (
         <p className="text-xs font-medium mb-3" style={{ color: DANGER }}>
           {error}
@@ -1090,8 +1201,14 @@ export function ClubHistoryPage({
           {filteredYears.map(({ yr, entries, allCount }) => {
             const isOpen = forceExpand || Boolean(expandedIds[yr.id]);
             const isLatest = yr.id === latestYearId;
-            const [c1, c2] = splitCaptains(yr.captain);
-            const captainLabel = [c1, c2].filter(Boolean).join(' & ');
+            const captains = parseLeaderList(yr.captain);
+            const viceCaptainEntries = parseLeaderList(yr.vice_captain);
+            const assistantEntries = parseLeaderList(yr.assistant_coaches);
+            const captainLabel = captains
+              .slice(0, 2)
+              .map((c) => c.name)
+              .filter(Boolean)
+              .join(' & ');
             const summaryLeaders = [captainLabel && `Capt. ${captainLabel}`, yr.coach && `Coach ${yr.coach}`].filter(Boolean).join(' · ');
             const achEntries = entries.filter((e) => e.section === 'achievement');
             const otherEntries = entries.filter((e) => e.section === 'other');
@@ -1171,20 +1288,15 @@ export function ClubHistoryPage({
                       style={{ background: 'var(--ack-surface-2)' }}
                     >
                       {[
-                        { label: 'Captain 1', value: c1 },
-                        { label: 'Captain 2', value: c2 },
-                        { label: splitNames(yr.vice_captain).length > 1 ? 'Vice Captains' : 'Vice Captain', value: yr.vice_captain },
-                        { label: 'Coach', value: yr.coach },
-                        {
-                          label: splitNames(yr.assistant_coaches).length > 1 ? 'Assistant Coaches' : 'Assistant Coach',
-                          value: yr.assistant_coaches,
-                        },
-                      ].map(({ label, value }) => (
+                        { label: 'Captain 1', entries: captains[0] ? [captains[0]] : [] },
+                        { label: 'Captain 2', entries: captains[1] ? [captains[1]] : [] },
+                        { label: viceCaptainEntries.length > 1 ? 'Vice Captains' : 'Vice Captain', entries: viceCaptainEntries },
+                        { label: 'Coach', entries: yr.coach ? [parseLeaderEntry(yr.coach)] : [] },
+                        { label: assistantEntries.length > 1 ? 'Assistant Coaches' : 'Assistant Coach', entries: assistantEntries },
+                      ].map(({ label, entries: list }) => (
                         <div key={label} className="min-w-0">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ack-muted)]">{label}</p>
-                          <p className="text-sm font-semibold mt-0.5 break-words" style={{ color: 'var(--ack-heading)' }}>
-                            {value || <span className="text-[var(--ack-muted)] font-normal italic">—</span>}
-                          </p>
+                          <LeaderDisplay entries={list} />
                         </div>
                       ))}
                     </div>
