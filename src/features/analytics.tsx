@@ -126,11 +126,11 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
   }, [students, sessionScoped, today]);
 
   return (
-    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-8 space-y-4">
+    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-8 space-y-4 overflow-x-hidden">
       {/* Row 1: Single unified filter bar */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div
-          className="inline-flex items-center gap-0.5 p-1 rounded-xl"
+          className="inline-flex items-center gap-0.5 p-1 rounded-xl w-full sm:w-auto"
           style={{ background: 'var(--ack-surface-2)' }}
           role="tablist"
           aria-label="Analytics timeframe"
@@ -142,7 +142,7 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
               role="tab"
               aria-selected={timeframe === opt.id}
               onClick={() => setTimeframe(opt.id)}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition active:scale-95"
+              className="flex-1 sm:flex-none px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition active:scale-95"
               style={timeframe === opt.id ? { background: ROYAL, color: '#fff' } : { color: 'var(--ack-muted)' }}
             >
               {opt.label}
@@ -154,7 +154,7 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
           value={sessionId}
           onChange={(e) => setSessionId(e.target.value)}
           aria-label="Filter by session"
-          className="text-xs font-semibold rounded-xl px-3 py-2 border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
+          className="w-full sm:w-auto sm:max-w-[240px] min-w-0 text-xs font-semibold rounded-xl px-3 py-2 border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0 truncate"
           style={{ color: 'var(--ack-heading)' }}
         >
           <option value="all">All Sessions</option>
@@ -175,22 +175,22 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
       </div>
 
       {/* Row 3: Trend + Breakdown side-by-side on desktop */}
-      <div className="grid lg:grid-cols-3 gap-4">
-        <Card className="p-4 sm:p-5 lg:col-span-2">
-          <div className="flex items-baseline justify-between gap-2 mb-4">
-            <h2 className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
+      <div className="grid lg:grid-cols-3 gap-4 min-w-0">
+        <Card className="p-4 sm:p-5 lg:col-span-2 min-w-0 overflow-hidden">
+          <div className="flex items-baseline justify-between gap-2 mb-4 min-w-0">
+            <h2 className="text-sm font-bold shrink-0" style={{ color: 'var(--ack-heading)' }}>
               Attendance Trend
             </h2>
-            <span className="text-[11px] font-medium text-[var(--ack-muted)]">{activeTimeframe.caption}</span>
+            <span className="text-[11px] font-medium text-[var(--ack-muted)] truncate">{activeTimeframe.caption}</span>
           </div>
           <TrendBarChart
             data={trendSeries}
             color={timeframe === 'all' ? GOLD : ROYAL}
-            barMinWidth={timeframe === '30d' ? 32 : timeframe === 'all' ? 60 : 48}
+            barMinWidth={timeframe === '30d' ? 30 : timeframe === 'all' ? 56 : 42}
           />
         </Card>
 
-        <Card className="p-4 sm:p-5 flex flex-col">
+        <Card className="p-4 sm:p-5 flex flex-col min-w-0 overflow-hidden">
           <div className="flex items-baseline justify-between gap-2 mb-4">
             <h2 className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
               Breakdown
@@ -235,8 +235,8 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
       </div>
 
       {/* Row 4: Actionable lists */}
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Card className="p-4 sm:p-5">
+      <div className="grid sm:grid-cols-2 gap-4 min-w-0">
+        <Card className="p-4 sm:p-5 min-w-0 overflow-hidden">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
               <AlertTriangle size={14} color={DANGER} /> Needs Attention
@@ -276,7 +276,7 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
           )}
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-5 min-w-0 overflow-hidden">
           <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
               <Trophy size={14} color={GOLD} /> Top Students

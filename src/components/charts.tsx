@@ -182,7 +182,7 @@ export function DonutChart({ segments, size = 168, thickness = 22, centerLabel, 
   const circumference = 2 * Math.PI * r;
   let acc = 0;
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0">
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 max-w-full h-auto">
       <circle cx={cx} cy={cy} r={r} fill="none" style={{ stroke: 'var(--ack-border)' }} strokeWidth={thickness} />
       {total > 0 &&
         safeSegments
@@ -226,14 +226,10 @@ export function DonutChart({ segments, size = 168, thickness = 22, centerLabel, 
   );
 }
 
-// Wide trend bar chart shared by the daily / monthly / yearly attendance
-// views on the Analytics screen. Scrolls horizontally once bars no longer
-// comfortably fit — keeps 30 daily bars or a decade of yearly bars readable
-// on a phone screen instead of squashing them unreadably thin. Once there
-// are more than a handful of categories the x-axis labels tilt 40° (the
-// standard fix for date-heavy bar charts) instead of colliding into each
-// other; below that count they stay flat and centered, which reads cleaner
-// for a small number of bars.
+// Responsive trend bar chart shared by the daily / monthly / yearly attendance
+// views on the Analytics screen. Uses fluid flex layout so it fills 100% of
+// its card on desktop with crisp, non-distorted labels, and scrolls cleanly
+// horizontally only on narrow viewports when many bars (e.g. 30D) are shown.
 export function TrendBarChart({
   data,
   valueKey = 'rate',
@@ -245,77 +241,64 @@ export function TrendBarChart({
   maxValue = 100,
 }) {
   if (!data || data.length === 0) return <p className="text-xs text-[var(--ack-muted)] text-center py-10">No data for this range yet.</p>;
-  const rotate = data.length > 8;
-  const w = Math.max(300, data.length * barMinWidth);
-  const h = height;
-  const padTop = 22,
-    padBottom = rotate ? 52 : 26,
-    padX = 16;
   const max = Math.max(1, Number.isFinite(maxValue) ? maxValue : 100);
-  const toY = (v) => {
-    const num = Number.isFinite(v) ? v : 0;
-    return h - padBottom - (Math.max(0, Math.min(max, num)) / max) * (h - padTop - padBottom);
-  };
-  const bw = (w - padX * 2) / data.length;
-  const axisY = h - padBottom;
+  const rotate = data.length > 10;
+  const minTrackWidth = data.length * Math.max(24, barMinWidth);
+
   return (
-    <div className="overflow-x-auto">
-      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-          <line
-            key={f}
-            x1={padX}
-            x2={w - padX}
-            y1={toY(f * max)}
-            y2={toY(f * max)}
-            style={{ stroke: 'var(--ack-border)' }}
-            strokeWidth="1"
-          />
-        ))}
-        <line x1={padX} x2={w - padX} y1={axisY} y2={axisY} stroke="#E5E9F2" strokeWidth="1" />
-        {data.map((d, i) => {
-          const noData = !d.total;
-          const x = padX + i * bw + bw * 0.22;
-          const bw2 = bw * 0.56;
-          const labelX = x + bw2 / 2;
-          const barH = axisY - padTop - (toY(d[valueKey]) - padTop);
-          return (
-            <g key={i}>
-              <rect
-                x={x}
-                y={noData ? axisY - 1 : toY(d[valueKey])}
-                width={bw2}
-                height={noData ? 1 : Math.max(1, barH)}
-                rx="4"
-                fill={color}
-                opacity={noData ? 0.15 : 1}
-              />
-              {!noData && (
-                <text x={labelX} y={toY(d[valueKey]) - 5} fontSize="9" fill="#9CA3AF" textAnchor="middle">
-                  {d[valueKey]}
-                  {suffix}
-                </text>
-              )}
-              {rotate ? (
-                <text
-                  x={labelX}
-                  y={axisY + 14}
-                  fontSize="9"
-                  fill="#9CA3AF"
-                  textAnchor="end"
-                  transform={`rotate(-40 ${labelX} ${axisY + 14})`}
-                >
-                  {d[labelKey]}
-                </text>
-              ) : (
-                <text x={labelX} y={axisY + 16} fontSize="9" fill="#9CA3AF" textAnchor="middle">
-                  {d[labelKey]}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+    <div className="w-full min-w-0 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="w-full flex flex-col select-none" style={{ minWidth: rotate ? `${minTrackWidth}px` : '100%' }}>
+        <div className="relative flex items-end gap-1.5 sm:gap-2 pt-6 pb-0.5" style={{ height: `${height}px` }}>
+          {[0, 25, 50, 75, 100].map((pct) => (
+            <div
+              key={pct}
+              className="absolute left-0 right-0 border-t border-[var(--ack-border)] pointer-events-none"
+              style={{ bottom: `${pct}%`, opacity: pct === 0 ? 1 : 0.6 }}
+            />
+          ))}
+          {data.map((d, i) => {
+            const noData = !d.total;
+            const raw = Number(d[valueKey]);
+            const val = Number.isFinite(raw) ? Math.max(0, Math.min(max, raw)) : 0;
+            const pct = (val / max) * 100;
+            return (
+              <div key={i} className="relative flex-1 min-w-[20px] h-full flex flex-col items-center justify-end z-10">
+                {!noData && (
+                  <span className="text-[9px] sm:text-[10px] font-semibold tabular-nums text-[var(--ack-muted)] mb-1 leading-none whitespace-nowrap">
+                    {d[valueKey]}
+                    {suffix}
+                  </span>
+                )}
+                <div className="w-full max-w-[44px] flex-1 flex items-end justify-center">
+                  <div
+                    className="w-full rounded-t-md transition-all duration-300"
+                    style={{
+                      height: noData ? '2px' : `${Math.max(2, pct)}%`,
+                      background: color,
+                      opacity: noData ? 0.16 : 1,
+                    }}
+                    title={noData ? `${d[labelKey]}: No records` : `${d[labelKey]}: ${d[valueKey]}${suffix}`}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex items-start gap-1.5 sm:gap-2 pt-2">
+          {data.map((d, i) => (
+            <div key={i} className="flex-1 min-w-[20px] flex justify-center">
+              <span
+                className={`text-[9px] sm:text-[10px] font-medium text-[var(--ack-muted)] whitespace-nowrap ${
+                  rotate ? 'origin-top -rotate-45 mt-1 inline-block' : 'truncate'
+                }`}
+              >
+                {d[labelKey]}
+              </span>
+            </div>
+          ))}
+        </div>
+        {rotate && <div className="h-5" />}
+      </div>
     </div>
   );
 }
