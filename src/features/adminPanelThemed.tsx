@@ -76,20 +76,21 @@ type PeopleFilter = 'all' | 'parent' | 'unlinked' | 'staff' | 'admin' | 'disable
 const ROLE_OPTIONS = [
   { value: 'parent', label: 'Parent' },
   { value: 'senior_player', label: 'Senior Player' },
-  { value: 'captain', label: 'Captain' },
+  { value: 'vice_captain', label: 'Vice Captain' },
   { value: 'coach', label: 'Coach' },
+  { value: 'captain', label: 'Captain' },
 ] as const;
 
 function roleDisplay(role: string): string {
   switch (role) {
+    case 'captain':
     case 'super_admin':
-      return 'Super Admin';
     case 'admin':
-      return 'Admin';
+      return 'Captain';
     case 'coach':
       return 'Coach';
-    case 'captain':
-      return 'Captain';
+    case 'vice_captain':
+      return 'Vice Captain';
     case 'senior_player':
       return 'Senior Player';
     case 'parent':
@@ -100,9 +101,8 @@ function roleDisplay(role: string): string {
 }
 
 function roleBadgeStyle(role: string): { bg: string; color: string } {
-  if (role === 'super_admin') return { bg: `${GOLD}22`, color: '#9A6F04' };
-  if (role === 'admin') return { bg: `${NAVY}18`, color: NAVY };
-  if (role === 'coach' || role === 'captain') return { bg: `${ROYAL}1A`, color: ROYAL };
+  if (role === 'captain' || role === 'super_admin' || role === 'admin') return { bg: `${GOLD}24`, color: '#9A6F04' };
+  if (role === 'coach' || role === 'vice_captain') return { bg: `${ROYAL}1A`, color: ROYAL };
   if (role === 'senior_player') return { bg: `${SUCCESS}18`, color: '#15803D' };
   return { bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)' };
 }
@@ -190,7 +190,6 @@ export function AdminPanelView(props: AdminPanelProps) {
     parentLinks,
     students,
     getAllUsers,
-    promoteToAdmin,
     revokeAdmin,
     toggleAccountStatus,
     changeUserRole,
@@ -325,7 +324,7 @@ export function AdminPanelView(props: AdminPanelProps) {
       const linkCount = linksByParent.get(u.user_id)?.length || 0;
       if (peopleFilter === 'parent' && u.role !== 'parent') return false;
       if (peopleFilter === 'unlinked' && !(u.role === 'parent' && !u.disabled_at && linkCount === 0)) return false;
-      if (peopleFilter === 'staff' && !['coach', 'captain', 'senior_player'].includes(u.role)) return false;
+      if (peopleFilter === 'staff' && !['coach', 'vice_captain', 'senior_player'].includes(u.role)) return false;
       if (peopleFilter === 'admin' && !isAdminRole(u.role)) return false;
       if (peopleFilter === 'disabled' && !u.disabled_at) return false;
       if (!q) return true;
@@ -386,11 +385,6 @@ export function AdminPanelView(props: AdminPanelProps) {
       onChangeRole={async (newRole) => {
         await changeUserRole(activeUser.user_id, newRole);
         showToast(`Role updated to ${roleDisplay(newRole)}`);
-        await loadUsers();
-      }}
-      onPromote={async (role) => {
-        await promoteToAdmin(activeUser.user_id, role);
-        showToast(`Promoted to ${roleDisplay(role)}`);
         await loadUsers();
       }}
       onRevoke={async () => {
@@ -491,7 +485,7 @@ export function AdminPanelView(props: AdminPanelProps) {
             className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0"
             style={{ background: isSuperAdmin ? GOLD : ROYAL, color: isSuperAdmin ? NAVY : '#fff' }}
           >
-            {isSuperAdmin ? 'Super Admin' : 'Admin'}
+            {isSuperAdmin ? 'Captain' : 'Captain'}
           </span>
         </div>
       </div>
@@ -609,7 +603,7 @@ export function AdminPanelView(props: AdminPanelProps) {
                   { id: 'parent', label: 'Parents' },
                   { id: 'unlinked', label: `Unlinked${unlinkedParentsCount > 0 ? ` (${unlinkedParentsCount})` : ''}` },
                   { id: 'staff', label: 'Staff' },
-                  ...(isSuperAdmin ? [{ id: 'admin' as const, label: 'Admins' }] : []),
+                  ...(isSuperAdmin ? [{ id: 'admin' as const, label: 'Captains' }] : []),
                   { id: 'disabled', label: 'Disabled' },
                 ] as const
               ).map((f) => {
@@ -878,7 +872,6 @@ interface AccountInspectorProps {
   studentMap: Map<string, Student>;
   linkedStudentIds: string[];
   onChangeRole: (newRole: string) => Promise<void>;
-  onPromote: (role: 'admin' | 'super_admin') => Promise<void>;
   onRevoke: () => Promise<void>;
   onToggleStatus: (disable: boolean) => Promise<void>;
   onLinkStudent: (studentId: string) => Promise<void>;
@@ -896,7 +889,6 @@ function AccountInspector({
   studentMap,
   linkedStudentIds,
   onChangeRole,
-  onPromote,
   onRevoke,
   onToggleStatus,
   onLinkStudent,
@@ -960,51 +952,53 @@ function AccountInspector({
       {/* Role Section */}
       {!isSelf && (
         <div className="mb-5">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--ack-muted)] mb-2">Role</p>
-          {!isTargetAdmin ? (
-            <div className="space-y-2">
-              <div className="flex gap-1.5 flex-wrap">
-                {ROLE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    disabled={busy || user.role === opt.value}
-                    onClick={() => run(() => onChangeRole(opt.value), 'Failed to change role')}
-                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition disabled:opacity-60"
-                    style={
-                      user.role === opt.value
-                        ? { background: ROYAL, color: '#fff', borderColor: ROYAL }
-                        : { background: 'var(--ack-surface-2)', color: 'var(--ack-heading)', borderColor: 'var(--ack-border)' }
-                    }
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              {isSuperAdmin && !user.disabled_at && (
+          <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--ack-muted)] mb-2">
+            Role (Captain &gt; Coach = Vice Captain &gt; Senior Player &gt; Parent)
+          </p>
+          <div className="flex gap-1.5 flex-wrap">
+            {ROLE_OPTIONS.map((opt) => {
+              const isCurrent =
+                user.role === opt.value || (opt.value === 'captain' && (user.role === 'admin' || user.role === 'super_admin'));
+              return (
                 <button
+                  key={opt.value}
                   type="button"
-                  disabled={busy}
-                  onClick={() => run(() => onPromote('admin'), 'Failed to promote to Admin')}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border border-[var(--ack-border)]"
-                  style={{ color: NAVY, background: 'var(--ack-card)' }}
+                  disabled={busy || isCurrent}
+                  onClick={() => {
+                    if (opt.value === 'captain') {
+                      run(() => onChangeRole('captain'), 'Failed to assign Captain role');
+                    } else if (isTargetAdmin) {
+                      setConfirmAction('revoke');
+                    } else {
+                      run(() => onChangeRole(opt.value), 'Failed to change role');
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition disabled:opacity-60"
+                  style={
+                    isCurrent
+                      ? {
+                          background: opt.value === 'captain' ? GOLD : ROYAL,
+                          color: opt.value === 'captain' ? NAVY : '#fff',
+                          borderColor: opt.value === 'captain' ? GOLD : ROYAL,
+                        }
+                      : { background: 'var(--ack-surface-2)', color: 'var(--ack-heading)', borderColor: 'var(--ack-border)' }
+                  }
                 >
-                  <Shield size={12} /> Promote to Admin
+                  {opt.label}
                 </button>
-              )}
-            </div>
-          ) : isSuperAdmin ? (
+              );
+            })}
+          </div>
+          {isTargetAdmin && isSuperAdmin && (
             <button
               type="button"
               disabled={busy}
               onClick={() => setConfirmAction('revoke')}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold border"
+              className="mt-2.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border"
               style={{ color: DANGER, borderColor: `${DANGER}40`, background: `${DANGER}0D` }}
             >
-              Revoke Admin Privileges
+              Remove Captain Role
             </button>
-          ) : (
-            <p className="text-xs text-[var(--ack-muted)]">Only a Super Admin can modify another admin account.</p>
           )}
         </div>
       )}
@@ -1160,9 +1154,9 @@ function AccountInspector({
       )}
       {confirmAction === 'revoke' && (
         <ConfirmDialog
-          title="Revoke admin privileges?"
-          message={`Remove admin access from ${user.full_name || user.email} and revert their role to Parent?`}
-          confirmLabel="Revoke Admin"
+          title="Remove Captain role?"
+          message={`Remove Captain access from ${user.full_name || user.email} and revert their role to Parent?`}
+          confirmLabel="Remove Captain"
           onCancel={() => setConfirmAction(null)}
           onConfirm={() =>
             run(async () => {

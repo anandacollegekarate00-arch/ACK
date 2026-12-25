@@ -247,7 +247,7 @@ export function App({ supabaseClient }) {
         onOpenStaffManager={() => goToTab('profile')}
       />
     );
-    headerTitle = 'Admin Panel';
+    headerTitle = 'Captain Panel';
   } else if (top === 'history') {
     content = (
       <ClubHistoryPage

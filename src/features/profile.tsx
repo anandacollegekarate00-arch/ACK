@@ -171,10 +171,9 @@ export function ProfileView({
   const canOpenAdminPanel = isAdminRole(profile.role);
 
   function roleLabel(role: string): string {
-    if (role === 'captain') return 'Club Captain';
+    if (role === 'captain' || role === 'admin' || role === 'super_admin') return 'Captain';
+    if (role === 'vice_captain') return 'Vice Captain';
     if (role === 'senior_player') return 'Senior Player';
-    if (role === 'admin') return 'Admin';
-    if (role === 'super_admin') return 'Super Admin';
     if (role === 'parent') return 'Parent';
     return 'Coach';
   }
@@ -214,8 +213,8 @@ export function ProfileView({
         <span
           className="mt-3 text-[11px] font-bold px-3 py-1 rounded-full"
           style={{
-            background: profile.role === 'super_admin' ? '#fbbf2420' : profile.role === 'admin' ? '#3b82f620' : `${ROYAL}1A`,
-            color: profile.role === 'super_admin' ? '#b45309' : profile.role === 'admin' ? '#3b82f6' : ROYAL,
+            background: ['captain', 'admin', 'super_admin'].includes(profile.role) ? '#fbbf2420' : `${ROYAL}1A`,
+            color: ['captain', 'admin', 'super_admin'].includes(profile.role) ? '#b45309' : ROYAL,
           }}
         >
           {roleLabel(profile.role)}
@@ -302,8 +301,8 @@ export function ProfileView({
             className="w-full flex items-center justify-between px-4 py-3.5 text-sm text-[var(--ack-text)]"
           >
             <span className="flex items-center gap-2">
-              <Shield size={16} style={{ color: profile.role === 'super_admin' ? '#d97706' : '#3b82f6' }} />
-              Admin Settings
+              <Shield size={16} style={{ color: '#d97706' }} />
+              Captain Panel
             </span>
             <ChevronRight size={16} color="var(--ack-muted)" />
           </button>

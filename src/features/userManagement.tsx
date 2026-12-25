@@ -14,7 +14,7 @@ interface CreateStaffPayload {
   email: string;
   password: string;
   name: string;
-  role: 'coach' | 'captain' | 'senior_player';
+  role: 'captain' | 'coach' | 'vice_captain' | 'senior_player';
   permissions?: PermissionsMap;
 }
 
@@ -39,7 +39,7 @@ export function UserManagementPanel({
 }: UserManagementPanelProps) {
   const [email, setEmail] = React.useState('');
   const [name, setName] = React.useState('');
-  const [role, setRole] = React.useState<'coach' | 'captain' | 'senior_player'>('coach');
+  const [role, setRole] = React.useState<'captain' | 'coach' | 'vice_captain' | 'senior_player'>('coach');
   const [permissions, setPermissions] = React.useState({
     can_mark_attendance: false,
     can_manage_students: false,
@@ -55,7 +55,7 @@ export function UserManagementPanel({
   const [confirmResetTarget, setConfirmResetTarget] = React.useState<Profile | null>(null);
   const [editingPermissionsFor, setEditingPermissionsFor] = React.useState<Profile | null>(null);
 
-  const staffUsers = profiles.filter((p) => ['coach', 'captain', 'senior_player'].includes(p.role));
+  const staffUsers = profiles.filter((p) => ['captain', 'coach', 'vice_captain', 'senior_player', 'admin', 'super_admin'].includes(p.role));
 
   async function submit() {
     if (!email || !name) {
@@ -113,16 +113,17 @@ export function UserManagementPanel({
         </Field>
 
         <Field label="Role">
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {[
-              { value: 'coach', label: 'Coach' },
               { value: 'captain', label: 'Captain' },
+              { value: 'coach', label: 'Coach' },
+              { value: 'vice_captain', label: 'Vice Captain' },
               { value: 'senior_player', label: 'Senior Player' },
             ].map((r) => (
               <button
                 key={r.value}
-                onClick={() => setRole(r.value as 'coach' | 'captain' | 'senior_player')}
-                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
+                onClick={() => setRole(r.value as 'captain' | 'coach' | 'vice_captain' | 'senior_player')}
+                className={`flex-1 min-w-[100px] py-2 rounded-xl text-xs font-semibold transition ${
                   role === r.value ? 'text-white' : 'bg-[var(--ack-surface-1)] text-[var(--ack-muted)]'
                 }`}
                 style={role === r.value ? { background: ROYAL } : {}}
@@ -185,8 +186,14 @@ export function UserManagementPanel({
                     {user.name}
                   </p>
                   <p className="text-[11px] text-[var(--ack-muted)] truncate">
-                    {user.role === 'captain' ? 'Captain' : user.role === 'senior_player' ? 'Senior Player' : 'Coach'} •{' '}
-                    {user.email || 'No email'}
+                    {['captain', 'admin', 'super_admin'].includes(user.role)
+                      ? 'Captain'
+                      : user.role === 'vice_captain'
+                        ? 'Vice Captain'
+                        : user.role === 'senior_player'
+                          ? 'Senior Player'
+                          : 'Coach'}{' '}
+                    • {user.email || 'No email'}
                   </p>
 
                   {/* Action buttons */}

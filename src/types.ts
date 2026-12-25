@@ -88,7 +88,7 @@ export interface Session {
   [key: string]: unknown;
 }
 
-export type ProfileRole = 'coach' | 'captain' | 'senior_player' | 'parent' | 'admin' | 'super_admin';
+export type ProfileRole = 'captain' | 'vice_captain' | 'coach' | 'senior_player' | 'parent' | 'admin' | 'super_admin';
 
 export interface Profile {
   id: string;

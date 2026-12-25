@@ -555,7 +555,7 @@ export function useClubData(supabaseClient, enabled, userId) {
       const target = profiles.find((p) => p.id === userId);
       if (!target) throw new Error('User not found');
 
-      if (['coach', 'captain', 'senior_player'].includes(target.role)) {
+      if (['coach', 'captain', 'vice_captain', 'senior_player'].includes(target.role)) {
         const { data, error } = await supabaseClient.rpc('admin_reset_staff_password', {
           target_user_id: userId,
         });
