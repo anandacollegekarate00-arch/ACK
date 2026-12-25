@@ -381,41 +381,58 @@ export function ParentView({
 
   return (
     <div className="min-h-dvh bg-[var(--ack-bg)]">
-      <div
-        className="flex items-center justify-between gap-3 px-4 py-3 sticky top-0 z-30"
+      <header
+        className="sticky top-0 z-30 border-b border-[var(--ack-border)]"
         style={{
           background: 'var(--ack-card)',
-          boxShadow: '0 1px 3px rgba(36,84,119,0.06)',
-          borderBottom: '1px solid var(--ack-border)',
+          boxShadow: '0 2px 10px rgba(11,31,58,0.06)',
         }}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <img src="/logos/crest.png" alt="Ananda College crest" className="w-6 h-6 object-contain shrink-0" draggable={false} />
-          <span className="font-bold text-sm truncate" style={{ color: 'var(--ack-heading)' }}>
-            Welcome, {profile.name}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {onRedeemLinkingCode && (
+        <div className="max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto flex items-center justify-between gap-3 px-4 sm:px-6 py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ROYAL}12` }}>
+              <img src="/logos/crest.png" alt="Ananda College crest" className="w-5 h-5 object-contain" draggable={false} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: ROYAL }}>
+                Parent Portal
+              </p>
+              <p
+                className="font-bold text-sm truncate leading-tight"
+                style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
+              >
+                {profile.name || 'Welcome'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {onRedeemLinkingCode && (
+              <button
+                type="button"
+                onClick={() => setShowLinkModal(true)}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95"
+                style={{ background: `${ROYAL}14`, color: ROYAL }}
+              >
+                <Plus size={13} /> Link Child
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setShowLinkModal(true)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold"
-              style={{ background: `${ROYAL}14`, color: ROYAL }}
+              onClick={onSignOut}
+              className="w-8 h-8 rounded-xl flex items-center justify-center transition hover:bg-[var(--ack-surface-2)] shrink-0"
+              aria-label="Sign out"
+              title="Sign out"
             >
-              <Plus size={12} /> Link
+              <LogOut size={16} color="var(--ack-muted)" />
             </button>
-          )}
-          <button onClick={onSignOut} className="shrink-0 p-1" aria-label="Sign out">
-            <LogOut size={18} color="var(--ack-muted)" />
-          </button>
+          </div>
         </div>
-      </div>
+      </header>
 
       {linked.length === 0 ? (
         <EmptyState onLinkChild={() => setShowLinkModal(true)} />
       ) : (
-        <div className="pb-10">
+        <div className="pb-12">
           {linked.length > 1 && (
             <div className="px-4 sm:px-6 pt-4 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
               <ChildSelector
@@ -442,36 +459,42 @@ export function ParentView({
               />
 
               {onSubmitChildInfoChange && onGetMyChangeRequests && (
-                <div className="px-4 sm:px-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
+                <div className="px-4 sm:px-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto -mt-2">
                   {!showChangeRequests ? (
                     <button
                       type="button"
                       onClick={() => setShowChangeRequests(true)}
-                      className="w-full rounded-2xl p-4 flex items-center justify-between text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
+                      className="w-full rounded-2xl p-4 flex items-center justify-between text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition active:scale-[0.99] shadow-sm"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ROYAL}14` }}>
-                          <Edit3 size={16} color={ROYAL} />
+                        <span
+                          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                          style={{ background: `${ROYAL}14` }}
+                        >
+                          <Edit3 size={17} color={ROYAL} />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
+                          <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
                             Request Info Update
                           </p>
-                          <p className="text-[11px] text-[var(--ack-muted)]">Update phone, address, or student details</p>
+                          <p className="text-xs text-[var(--ack-muted)]">Update phone, address, grade, or student details</p>
                         </div>
                       </div>
-                      <ChevronRight size={16} color="var(--ack-muted)" />
+                      <ChevronRight size={17} color={ROYAL} />
                     </button>
                   ) : (
                     <div>
-                      <div className="flex justify-end mb-1.5">
+                      <div className="flex items-center justify-between mb-2 px-1">
+                        <p className="text-xs font-bold uppercase tracking-wide" style={{ color: ROYAL }}>
+                          Info Update Requests
+                        </p>
                         <button
                           type="button"
                           onClick={() => setShowChangeRequests(false)}
-                          className="text-xs font-semibold"
-                          style={{ color: ROYAL }}
+                          className="text-xs font-bold px-2.5 py-1 rounded-lg"
+                          style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
                         >
-                          Hide update form
+                          Hide
                         </button>
                       </div>
                       <ChangeRequestsPanel

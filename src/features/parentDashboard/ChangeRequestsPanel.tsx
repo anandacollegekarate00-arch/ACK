@@ -3,6 +3,7 @@ import { Clock, Edit3, RefreshCw, AlertTriangle } from '../../icons';
 import { Card, Field, Modal, PrimaryButton, inputCls } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { fieldLabelFor, getEditableFieldMeta, PARENT_EDITABLE_FIELDS, validateChangeRequestInput } from '../../lib/changeRequests';
+import { getErrorMessage } from '../../lib/errors';
 import { DANGER, ROYAL, SUCCESS, WARNING } from '../../lib/theme';
 import { ParentChangeField, ParentChangeRequest, Student } from '../../types';
 
@@ -22,8 +23,8 @@ interface ChangeRequestsPanelProps {
 }
 
 const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
-  pending: { bg: `${WARNING}18`, color: WARNING, label: 'Pending' },
-  approved: { bg: `${SUCCESS}18`, color: SUCCESS, label: 'Approved' },
+  pending: { bg: `${WARNING}18`, color: '#B45309', label: 'Pending' },
+  approved: { bg: `${SUCCESS}18`, color: '#15803D', label: 'Approved' },
   rejected: { bg: `${DANGER}18`, color: DANGER, label: 'Rejected' },
 };
 
@@ -41,7 +42,7 @@ export function ChangeRequestsPanel({ student, onSubmitChange, onGetMyRequests }
       const data = await onGetMyRequests();
       setRequests((data || []).filter((r) => r.student_id === student.id));
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Change requests are currently unavailable.');
+      setLoadError(getErrorMessage(e, 'Change requests are currently unavailable.'));
     } finally {
       setLoading(false);
     }
@@ -52,9 +53,9 @@ export function ChangeRequestsPanel({ student, onSubmitChange, onGetMyRequests }
   }, [loadRequests]);
 
   return (
-    <div className="px-4 sm:px-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-8">
+    <div>
       {ToastComponent}
-      <Card className="p-4">
+      <Card className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
           <div>
             <h2 className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
@@ -181,7 +182,7 @@ function RequestChildUpdateModal({
     try {
       await onSubmit(fieldName, newValue.trim());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not submit update.');
+      setError(getErrorMessage(e, 'Could not submit update.'));
     } finally {
       setBusy(false);
     }
@@ -222,7 +223,7 @@ function RequestChildUpdateModal({
 
       {meta?.requiresApproval && (
         <p className="text-[11px] text-[var(--ack-muted)] mb-3">
-          Changes to identity fields stay pending until a coach or admin reviews and approves them.
+          Changes to identity fields stay pending until a captain or coach reviews and approves them.
         </p>
       )}
 

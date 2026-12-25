@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, AlertTriangle } from '../../icons';
 import { Modal, PrimaryButton, Field, inputCls } from '../../components/ui';
 import { formatLinkingCode } from '../../lib/changeRequests';
+import { getErrorMessage } from '../../lib/errors';
 import { SUCCESS, DANGER } from '../../lib/theme';
 
 interface RedeemResult {
@@ -39,7 +40,7 @@ export function LinkChildModal({ onClose, onRedeem }: LinkChildModalProps) {
         setError('Invalid or expired linking code.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to redeem code. Please try again.');
+      setError(getErrorMessage(err, 'Failed to redeem code. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -120,9 +121,7 @@ export function LinkChildModal({ onClose, onRedeem }: LinkChildModalProps) {
         {loading ? 'Linking…' : 'Link Child'}
       </PrimaryButton>
 
-      <p className="text-xs text-[var(--ack-muted)] text-center mt-3">
-        Don&apos;t have a code? Contact your karate coach or administration.
-      </p>
+      <p className="text-xs text-[var(--ack-muted)] text-center mt-3">Don&apos;t have a code? Contact your karate captain or coach.</p>
     </Modal>
   );
 }

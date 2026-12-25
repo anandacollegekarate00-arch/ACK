@@ -44,10 +44,10 @@ export function ChildSelector({ children, selectedChild, onSelectChild, onLinkAn
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         onClick={() => setIsOpen((open) => !open)}
-        className="w-full flex items-center gap-3 p-3.5 rounded-2xl transition-all active:scale-[0.99]"
+        className="w-full flex items-center gap-3 p-3.5 rounded-2xl transition-all active:scale-[0.99] shadow-sm"
         style={{
           background: 'var(--ack-card)',
-          border: '1px solid var(--ack-glass-border)',
+          border: `1px solid ${isOpen ? ROYAL : 'var(--ack-border)'}`,
         }}
       >
         <Avatar name={selectedChild ? displayName(selectedChild) : ''} size={40} />
