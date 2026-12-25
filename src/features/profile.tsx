@@ -1,11 +1,9 @@
 import React from 'react';
-import { Bell, Edit3, Mail, Phone, KeyRound, Moon, LogOut, RefreshCw, Shield, Plus, Trash2, ChevronRight, BookOpen } from '../icons';
-import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, ProgressRing } from '../components/ui';
-import { ROYAL, DANGER, WARNING, SUCCESS } from '../lib/theme';
+import { Bell, Edit3, Mail, Phone, KeyRound, Moon, LogOut, Shield, Plus, Trash2, ChevronRight, BookOpen } from '../icons';
+import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
+import { ROYAL, DANGER } from '../lib/theme';
 import { isAdminRole, isStaffRole } from '../lib/permissions';
 import { StudentProfilePage } from './/students';
-import { MiniBarChart } from '../components/charts';
-import { AttendanceOverview } from '../types';
 import { UserManagementPanel } from './userManagement';
 import { ChangeRequestsPanel, ChildSelector, EmptyState, LinkChildModal } from './parentDashboard';
 
@@ -360,18 +358,15 @@ export function ParentView({
   tournamentSeries,
   tournamentEvents,
   eventRegistrations,
-  supabaseClient,
+  supabaseClient: _supabaseClient,
   onSignOut,
   onRedeemLinkingCode,
   onSubmitChildInfoChange,
   onGetMyChangeRequests,
 }) {
   const [selectedId, setSelectedId] = React.useState('');
-  const [mode, setMode] = React.useState<'child' | 'overview'>('child');
-  const [overview, setOverview] = React.useState<AttendanceOverview | null>(null);
-  const [overviewLoading, setOverviewLoading] = React.useState(false);
-  const [overviewError, setOverviewError] = React.useState('');
   const [showLinkModal, setShowLinkModal] = React.useState(false);
+  const [showChangeRequests, setShowChangeRequests] = React.useState(false);
 
   const linked = React.useMemo(
     () =>
@@ -383,35 +378,6 @@ export function ParentView({
   );
 
   const activeStudent = linked.find((s) => s.id === selectedId) ?? linked[0] ?? null;
-
-  const loadOverview = React.useCallback(async () => {
-    setOverviewLoading(true);
-    setOverviewError('');
-    try {
-      const { data, error } = await supabaseClient.rpc('get_attendance_overview');
-      if (error) throw error;
-      setOverview((data as AttendanceOverview) || null);
-    } catch (e) {
-      setOverviewError(e instanceof Error ? e.message : 'Could not load the attendance overview.');
-    } finally {
-      setOverviewLoading(false);
-    }
-  }, [supabaseClient]);
-
-  React.useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
-
-  const chartData = React.useMemo(
-    () =>
-      overview
-        ? overview.months
-            .slice()
-            .reverse()
-            .map((m) => ({ month: m.label, rate: m.rate }))
-        : [],
-    [overview]
-  );
 
   return (
     <div className="min-h-dvh bg-[var(--ack-bg)]">
@@ -429,166 +395,99 @@ export function ParentView({
             Welcome, {profile.name}
           </span>
         </div>
-        <button onClick={onSignOut} className="shrink-0" aria-label="Sign out">
-          <LogOut size={18} color="var(--ack-muted)" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {onRedeemLinkingCode && (
+            <button
+              type="button"
+              onClick={() => setShowLinkModal(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold"
+              style={{ background: `${ROYAL}14`, color: ROYAL }}
+            >
+              <Plus size={12} /> Link
+            </button>
+          )}
+          <button onClick={onSignOut} className="shrink-0 p-1" aria-label="Sign out">
+            <LogOut size={18} color="var(--ack-muted)" />
+          </button>
+        </div>
       </div>
 
       {linked.length === 0 ? (
         <EmptyState onLinkChild={() => setShowLinkModal(true)} />
       ) : (
-        <>
-          <div className="flex gap-2 p-4 pb-0 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
-            {(
-              [
-                { key: 'child', label: 'My Children' },
-                { key: 'overview', label: 'Club Attendance' },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setMode(t.key)}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold transition"
-                style={
-                  mode === t.key ? { background: ROYAL, color: '#fff' } : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
-                }
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <div className="pb-10">
+          {linked.length > 1 && (
+            <div className="px-4 sm:px-6 pt-4 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
+              <ChildSelector
+                children={linked}
+                selectedChild={activeStudent}
+                onSelectChild={(child) => setSelectedId(child.id)}
+                onLinkAnother={onRedeemLinkingCode ? () => setShowLinkModal(true) : undefined}
+              />
+            </div>
+          )}
 
-          {mode === 'child' ? (
+          {activeStudent ? (
             <>
-              <div className="px-4 sm:px-6 pt-4 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
-                <ChildSelector
-                  children={linked}
-                  selectedChild={activeStudent}
-                  onSelectChild={(child) => setSelectedId(child.id)}
-                  onLinkAnother={onRedeemLinkingCode ? () => setShowLinkModal(true) : undefined}
-                />
-              </div>
+              <StudentProfilePage
+                student={activeStudent}
+                attendance={attendance}
+                achievements={achievements}
+                tournaments={tournaments}
+                tournamentSeries={tournamentSeries}
+                tournamentEvents={tournamentEvents}
+                eventRegistrations={eventRegistrations}
+                readOnly
+                isLinkedParentChild
+              />
 
-              {activeStudent ? (
-                <>
-                  <StudentProfilePage
-                    student={activeStudent}
-                    attendance={attendance}
-                    achievements={achievements}
-                    tournaments={tournaments}
-                    tournamentSeries={tournamentSeries}
-                    tournamentEvents={tournamentEvents}
-                    eventRegistrations={eventRegistrations}
-                    readOnly
-                    isLinkedParentChild
-                  />
-                  {onSubmitChildInfoChange && onGetMyChangeRequests && (
-                    <ChangeRequestsPanel
-                      student={activeStudent}
-                      onSubmitChange={onSubmitChildInfoChange}
-                      onGetMyRequests={onGetMyChangeRequests}
-                    />
+              {onSubmitChildInfoChange && onGetMyChangeRequests && (
+                <div className="px-4 sm:px-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
+                  {!showChangeRequests ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowChangeRequests(true)}
+                      className="w-full rounded-2xl p-4 flex items-center justify-between text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ROYAL}14` }}>
+                          <Edit3 size={16} color={ROYAL} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
+                            Request Info Update
+                          </p>
+                          <p className="text-[11px] text-[var(--ack-muted)]">Update phone, address, or student details</p>
+                        </div>
+                      </div>
+                      <ChevronRight size={16} color="var(--ack-muted)" />
+                    </button>
+                  ) : (
+                    <div>
+                      <div className="flex justify-end mb-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowChangeRequests(false)}
+                          className="text-xs font-semibold"
+                          style={{ color: ROYAL }}
+                        >
+                          Hide update form
+                        </button>
+                      </div>
+                      <ChangeRequestsPanel
+                        student={activeStudent}
+                        onSubmitChange={onSubmitChildInfoChange}
+                        onGetMyRequests={onGetMyChangeRequests}
+                      />
+                    </div>
                   )}
-                </>
-              ) : (
-                <p className="p-6 text-sm text-[var(--ack-muted)]">Could not load this child&apos;s details.</p>
+                </div>
               )}
             </>
           ) : (
-            <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-base font-extrabold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-                  Club Attendance
-                </h2>
-                <button
-                  onClick={loadOverview}
-                  className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg"
-                  style={{ background: `${ROYAL}14`, color: ROYAL }}
-                >
-                  <RefreshCw size={12} /> Refresh
-                </button>
-              </div>
-              <p className="text-xs text-[var(--ack-muted)] mb-4">
-                Overall attendance across the whole club — no individual student data is shown.
-              </p>
-
-              {overviewLoading && !overview ? (
-                <p className="text-sm text-[var(--ack-muted)] text-center py-10">Loading attendance overview…</p>
-              ) : overviewError ? (
-                <p className="text-sm text-red-500 text-center py-10">{overviewError}</p>
-              ) : overview ? (
-                <>
-                  <Card className="p-5 mb-3 flex flex-col items-center text-center">
-                    <ProgressRing percent={overview.rate} size={88} />
-                    <p className="text-[11px] text-[var(--ack-muted)] mt-1">Overall club attendance (late = half credit)</p>
-                    <div className="grid grid-cols-3 gap-3 w-full mt-4 text-center">
-                      <div>
-                        <p className="text-lg font-extrabold" style={{ color: SUCCESS }}>
-                          {overview.present}
-                        </p>
-                        <p className="text-[10px] text-[var(--ack-muted)]">Present</p>
-                      </div>
-                      <div>
-                        <p className="text-lg font-extrabold" style={{ color: WARNING }}>
-                          {overview.late}
-                        </p>
-                        <p className="text-[10px] text-[var(--ack-muted)]">Late</p>
-                      </div>
-                      <div>
-                        <p className="text-lg font-extrabold" style={{ color: DANGER }}>
-                          {overview.absent}
-                        </p>
-                        <p className="text-[10px] text-[var(--ack-muted)]">Absent</p>
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-[var(--ack-muted)] mt-3">
-                      {overview.total} mark{overview.total === 1 ? '' : 's'} across {overview.students} student
-                      {overview.students === 1 ? '' : 's'}
-                    </p>
-                  </Card>
-
-                  <Card className="p-4 mb-3">
-                    <p className="font-bold text-sm mb-3" style={{ color: 'var(--ack-heading)' }}>
-                      Today
-                    </p>
-                    <div className="grid grid-cols-3 gap-3 text-center">
-                      <div className="rounded-xl p-3" style={{ background: `${SUCCESS}14` }}>
-                        <p className="text-lg font-extrabold" style={{ color: SUCCESS }}>
-                          {overview.today.present}
-                        </p>
-                        <p className="text-[10px] text-[var(--ack-muted)]">Present</p>
-                      </div>
-                      <div className="rounded-xl p-3" style={{ background: `${WARNING}14` }}>
-                        <p className="text-lg font-extrabold" style={{ color: WARNING }}>
-                          {overview.today.late}
-                        </p>
-                        <p className="text-[10px] text-[var(--ack-muted)]">Late</p>
-                      </div>
-                      <div className="rounded-xl p-3" style={{ background: `${DANGER}14` }}>
-                        <p className="text-lg font-extrabold" style={{ color: DANGER }}>
-                          {overview.today.absent}
-                        </p>
-                        <p className="text-[10px] text-[var(--ack-muted)]">Absent</p>
-                      </div>
-                    </div>
-                  </Card>
-
-                  <Card className="p-4">
-                    <p className="font-bold text-sm mb-3" style={{ color: 'var(--ack-heading)' }}>
-                      Monthly Attendance
-                    </p>
-                    <div style={{ width: '100%', height: 160 }}>
-                      <MiniBarChart data={chartData} labelKey="month" valueKey="rate" color={ROYAL} />
-                    </div>
-                    {chartData.length === 0 && (
-                      <p className="text-xs text-[var(--ack-muted)] text-center py-6">No attendance records yet.</p>
-                    )}
-                  </Card>
-                </>
-              ) : null}
-            </div>
+            <p className="p-6 text-sm text-[var(--ack-muted)]">Could not load this child&apos;s details.</p>
           )}
-        </>
+        </div>
       )}
 
       {showLinkModal && onRedeemLinkingCode && (
