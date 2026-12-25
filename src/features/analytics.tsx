@@ -1,29 +1,34 @@
 import React from 'react';
-import { Calendar, Trophy, Check, Clock, AlertTriangle, TrendingUp } from '../icons';
+import { Trophy, Check, Clock, AlertTriangle, TrendingUp, XCircle } from '../icons';
 import { DonutChart, TrendBarChart } from '../components/charts';
-import { Avatar, BeltBadge, Card, StatCard } from '../components/ui';
+import { Avatar, Card, StatCard } from '../components/ui';
 import { ROYAL, GOLD, SUCCESS, DANGER, WARNING } from '../lib/theme';
 import { todayISO, ymd } from '../lib/dates';
 import { displayName } from '../lib/identity';
 import {
-  attendanceYears,
   attendanceBreakdown,
   dailyRateSeries,
   monthlyRateSeriesForYear,
-  monthlyRateSeriesRolling,
   yearlyRateSeries,
   ABSENCE_ALERT_DAYS,
   studentAbsenceStatus,
 } from '../lib/attendance';
 
-export const DAILY_RANGE_OPTIONS = [
-  { id: 7, label: '7D' },
-  { id: 14, label: '14D' },
-  { id: 30, label: '30D' },
+type Timeframe = '7d' | '30d' | 'year' | 'all';
+type PlayerMetric = 'attendance' | 'medals' | 'participation';
+
+const TIMEFRAME_OPTIONS: { id: Timeframe; label: string; caption: string }[] = [
+  { id: '7d', label: '7D', caption: 'Daily · Last 7 days' },
+  { id: '30d', label: '30D', caption: 'Daily · Last 30 days' },
+  { id: 'year', label: 'Year', caption: 'Monthly · This year' },
+  { id: 'all', label: 'All', caption: 'Yearly · All time' },
 ];
 
-type Timeframe = '7d' | '30d' | 'year' | 'all';
-type TrendMode = 'daily' | 'monthly' | 'yearly';
+const METRIC_OPTIONS: { id: PlayerMetric; label: string }[] = [
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'medals', label: 'Medals' },
+  { id: 'participation', label: 'Events' },
+];
 
 function timeframeStart(tf: Timeframe, todayIso: string): string | null {
   if (tf === 'all') return null;
@@ -35,24 +40,19 @@ function timeframeStart(tf: Timeframe, todayIso: string): string | null {
 }
 
 export function AnalyticsView({ students, attendance, sessions, achievements, eventRegistrations, openStudent }) {
-  const years: string[] = React.useMemo(() => attendanceYears(attendance), [attendance]);
   const [sessionId, setSessionId] = React.useState('all');
   const [timeframe, setTimeframe] = React.useState<Timeframe>('30d');
-  const [trendMode, setTrendMode] = React.useState<TrendMode>('daily');
-  const [dailyRange, setDailyRange] = React.useState(14);
-  const [monthYear, setMonthYear] = React.useState('rolling');
-  const [playerMetric, setPlayerMetric] = React.useState<'attendance' | 'medals' | 'participation'>('attendance');
+  const [playerMetric, setPlayerMetric] = React.useState<PlayerMetric>('attendance');
 
   const today = todayISO();
+  const currentYear = today.slice(0, 4);
 
-  // Session-only slice — drives Needs Attention and Yearly trend.
   const sessionScoped = React.useMemo(
     () => attendance.filter((a) => sessionId === 'all' || (a?.session_id || null) === sessionId),
     [attendance, sessionId]
   );
 
-  // Unified timeframe + session slice — drives KPI tiles, Breakdown Donut,
-  // and Top Players attendance ranking consistently.
+  // Single unified slice driven by the top filter bar.
   const scoped = React.useMemo(() => {
     const start = timeframeStart(timeframe, today);
     return sessionScoped.filter((a) => !start || (typeof a?.date === 'string' && a.date >= start && a.date <= today));
@@ -60,13 +60,16 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
 
   const breakdown = React.useMemo(() => attendanceBreakdown(scoped), [scoped]);
 
+  // Trend chart stays strictly in sync with the top timeframe filter.
   const trendSeries = React.useMemo(() => {
-    if (trendMode === 'daily') return dailyRateSeries(sessionScoped, dailyRange);
-    if (trendMode === 'yearly') return yearlyRateSeries(sessionScoped);
-    return monthYear === 'rolling' ? monthlyRateSeriesRolling(sessionScoped) : monthlyRateSeriesForYear(sessionScoped, monthYear);
-  }, [sessionScoped, trendMode, dailyRange, monthYear]);
+    if (timeframe === '7d') return dailyRateSeries(sessionScoped, 7);
+    if (timeframe === '30d') return dailyRateSeries(sessionScoped, 30);
+    if (timeframe === 'year') return monthlyRateSeriesForYear(sessionScoped, currentYear);
+    return yearlyRateSeries(sessionScoped);
+  }, [sessionScoped, timeframe, currentYear]);
 
-  // Top Players — defaults to Attendance (Hall of Fame already covers Medals).
+  const activeTimeframe = TIMEFRAME_OPTIONS.find((t) => t.id === timeframe) ?? TIMEFRAME_OPTIONS[1];
+
   const topPlayers = React.useMemo(() => {
     const medalsByStudent = new Map<string, { Gold: number; Silver: number; Bronze: number }>();
     achievements.forEach((a) => {
@@ -110,7 +113,7 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
     return rows
       .filter((r) => (playerMetric === 'attendance' ? r.att.total > 0 : playerMetric === 'medals' ? r.medalsTotal > 0 : r.entries > 0))
       .sort(sorters[playerMetric])
-      .slice(0, 8);
+      .slice(0, 6);
   }, [students, scoped, achievements, eventRegistrations, playerMetric]);
 
   const needsAttention = React.useMemo(() => {
@@ -122,40 +125,36 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
       .slice(0, 6);
   }, [students, sessionScoped, today]);
 
-  const timeframeLabel =
-    timeframe === '7d' ? 'Last 7 days' : timeframe === '30d' ? 'Last 30 days' : timeframe === 'year' ? 'This year' : 'All time';
-
   return (
-    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-8">
-      {/* Unified filter bar */}
-      <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-          {(
-            [
-              ['7d', '7D'],
-              ['30d', '30D'],
-              ['year', 'This Year'],
-              ['all', 'All Time'],
-            ] as const
-          ).map(([id, label]) => (
+    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-8 space-y-4">
+      {/* Row 1: Single unified filter bar */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div
+          className="inline-flex items-center gap-0.5 p-1 rounded-xl"
+          style={{ background: 'var(--ack-surface-2)' }}
+          role="tablist"
+          aria-label="Analytics timeframe"
+        >
+          {TIMEFRAME_OPTIONS.map((opt) => (
             <button
-              key={id}
+              key={opt.id}
               type="button"
-              onClick={() => setTimeframe(id)}
-              className="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition active:scale-95"
-              style={
-                timeframe === id ? { background: ROYAL, color: '#fff' } : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
-              }
+              role="tab"
+              aria-selected={timeframe === opt.id}
+              onClick={() => setTimeframe(opt.id)}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition active:scale-95"
+              style={timeframe === opt.id ? { background: ROYAL, color: '#fff' } : { color: 'var(--ack-muted)' }}
             >
-              {label}
+              {opt.label}
             </button>
           ))}
         </div>
+
         <select
           value={sessionId}
           onChange={(e) => setSessionId(e.target.value)}
           aria-label="Filter by session"
-          className="text-xs font-semibold rounded-full px-3 py-1.5 border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
+          className="text-xs font-semibold rounded-xl px-3 py-2 border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
           style={{ color: 'var(--ack-heading)' }}
         >
           <option value="all">All Sessions</option>
@@ -167,145 +166,105 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
         </select>
       </div>
 
-      {/* Unified KPI tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <StatCard icon={Calendar} label="Records" value={breakdown.total} tint={ROYAL} />
-        <StatCard icon={TrendingUp} label="Attendance Rate" value={`${breakdown.rate}%`} tint={SUCCESS} />
+      {/* Row 2: Key metrics */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatCard icon={TrendingUp} label="Attendance Rate" value={`${breakdown.rate}%`} tint={ROYAL} />
         <StatCard icon={Check} label="Present" value={breakdown.present} tint={SUCCESS} />
         <StatCard icon={Clock} label="Late" value={breakdown.late} tint={WARNING} />
+        <StatCard icon={XCircle} label="Absent" value={breakdown.absent} tint={DANGER} />
       </div>
 
-      {/* Single combined Attendance Trend card */}
-      <Card className="p-4 mb-4">
-        <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-          <h2 className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
-            Attendance Trend
-          </h2>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--ack-surface-2)' }}>
-              {(['daily', 'monthly', 'yearly'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setTrendMode(m)}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition"
-                  style={trendMode === m ? { background: ROYAL, color: '#fff' } : { color: 'var(--ack-muted)' }}
-                >
-                  {m}
-                </button>
-              ))}
+      {/* Row 3: Trend + Breakdown side-by-side on desktop */}
+      <div className="grid lg:grid-cols-3 gap-4">
+        <Card className="p-4 sm:p-5 lg:col-span-2">
+          <div className="flex items-baseline justify-between gap-2 mb-4">
+            <h2 className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
+              Attendance Trend
+            </h2>
+            <span className="text-[11px] font-medium text-[var(--ack-muted)]">{activeTimeframe.caption}</span>
+          </div>
+          <TrendBarChart
+            data={trendSeries}
+            color={timeframe === 'all' ? GOLD : ROYAL}
+            barMinWidth={timeframe === '30d' ? 32 : timeframe === 'all' ? 60 : 48}
+          />
+        </Card>
+
+        <Card className="p-4 sm:p-5 flex flex-col">
+          <div className="flex items-baseline justify-between gap-2 mb-4">
+            <h2 className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
+              Breakdown
+            </h2>
+            <span className="text-[11px] font-medium text-[var(--ack-muted)] tabular-nums">{breakdown.total} total</span>
+          </div>
+          {breakdown.total === 0 ? (
+            <div className="flex-1 flex items-center justify-center py-8">
+              <p className="text-xs text-[var(--ack-muted)]">No records in this timeframe.</p>
             </div>
-            {trendMode === 'daily' && (
-              <div className="flex gap-1">
-                {DAILY_RANGE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setDailyRange(opt.id)}
-                    className="px-2 py-1 rounded-full text-[10px] font-bold"
-                    style={
-                      dailyRange === opt.id
-                        ? { background: `${ROYAL}1A`, color: ROYAL }
-                        : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
-                    }
-                  >
-                    {opt.label}
-                  </button>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center gap-4">
+              <DonutChart
+                segments={[
+                  { key: 'present', value: breakdown.present, color: SUCCESS },
+                  { key: 'late', value: breakdown.late, color: WARNING },
+                  { key: 'absent', value: breakdown.absent, color: DANGER },
+                ]}
+                centerLabel={`${breakdown.rate}%`}
+                centerSub="rate"
+              />
+              <div className="w-full space-y-2">
+                {[
+                  { label: 'Present', value: breakdown.present, color: SUCCESS },
+                  { label: 'Late', value: breakdown.late, color: WARNING },
+                  { label: 'Absent', value: breakdown.absent, color: DANGER },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2 font-semibold" style={{ color: 'var(--ack-heading)' }}>
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: row.color }} />
+                      {row.label}
+                    </span>
+                    <span className="text-[var(--ack-muted)] tabular-nums">
+                      {row.value} ({Math.round((row.value / breakdown.total) * 100)}%)
+                    </span>
+                  </div>
                 ))}
               </div>
-            )}
-            {trendMode === 'monthly' && years.length > 0 && (
-              <select
-                value={monthYear}
-                onChange={(e) => setMonthYear(e.target.value)}
-                aria-label="Select year for monthly trend"
-                className="text-[11px] font-semibold rounded-full px-2.5 py-1 border border-[var(--ack-border)] bg-[var(--ack-card)]"
-                style={{ color: 'var(--ack-heading)' }}
-              >
-                <option value="rolling">Last 12 mo</option>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-        <TrendBarChart
-          data={trendSeries}
-          color={trendMode === 'yearly' ? GOLD : ROYAL}
-          barMinWidth={trendMode === 'daily' ? (dailyRange === 30 ? 34 : 46) : trendMode === 'yearly' ? 64 : 52}
-        />
-      </Card>
-
-      {/* Compact Breakdown Donut aligned with top filter */}
-      <Card className="p-4 mb-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
-            Breakdown
-          </h2>
-          <span className="text-[11px] font-semibold text-[var(--ack-muted)]">{timeframeLabel}</span>
-        </div>
-        {breakdown.total === 0 ? (
-          <p className="text-xs text-[var(--ack-muted)] text-center py-6">No attendance records in this timeframe.</p>
-        ) : (
-          <div className="flex items-center gap-6 flex-wrap justify-center">
-            <DonutChart
-              segments={[
-                { key: 'present', value: breakdown.present, color: SUCCESS },
-                { key: 'late', value: breakdown.late, color: WARNING },
-                { key: 'absent', value: breakdown.absent, color: DANGER },
-              ]}
-              centerLabel={`${breakdown.rate}%`}
-              centerSub={`${breakdown.total} marks`}
-            />
-            <div className="space-y-2.5">
-              {[
-                { label: 'Present', value: breakdown.present, color: SUCCESS },
-                { label: 'Late', value: breakdown.late, color: WARNING },
-                { label: 'Absent', value: breakdown.absent, color: DANGER },
-              ].map((row) => (
-                <div key={row.label} className="flex items-center gap-2 text-xs">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: row.color }} />
-                  <span className="font-semibold w-14" style={{ color: 'var(--ack-heading)' }}>
-                    {row.label}
-                  </span>
-                  <span className="text-[var(--ack-muted)] tabular-nums">
-                    {row.value} · {breakdown.total ? Math.round((row.value / breakdown.total) * 100) : 0}%
-                  </span>
-                </div>
-              ))}
             </div>
-          </div>
-        )}
-      </Card>
+          )}
+        </Card>
+      </div>
 
-      {/* Actionable Insights Grid */}
+      {/* Row 4: Actionable lists */}
       <div className="grid sm:grid-cols-2 gap-4">
-        <Card className="p-4">
-          <h2 className="text-sm font-bold mb-1 flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
-            <AlertTriangle size={14} color={DANGER} /> Needs Attention
-          </h2>
-          <p className="text-[10px] text-[var(--ack-muted)] mb-3">Active students not seen in 2+ weeks</p>
+        <Card className="p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
+              <AlertTriangle size={14} color={DANGER} /> Needs Attention
+            </h2>
+            <span className="text-[11px] font-medium text-[var(--ack-muted)]">Absent 2+ wks</span>
+          </div>
           {needsAttention.length === 0 ? (
-            <p className="text-xs text-[var(--ack-muted)]">Nobody&apos;s on a long absence streak right now.</p>
+            <div className="py-6 text-center">
+              <p className="text-xs font-medium" style={{ color: SUCCESS }}>
+                All active students are on track.
+              </p>
+            </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[var(--ack-border)]">
               {needsAttention.map((r) => (
                 <button
                   key={r.student.id}
                   type="button"
                   onClick={() => openStudent(r.student.id)}
-                  className="w-full flex items-center gap-2.5 text-left active:scale-[0.99] transition"
+                  className="w-full flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 text-left rounded-lg active:scale-[0.99] transition"
                 >
-                  <Avatar name={displayName(r.student)} size={30} />
+                  <Avatar name={displayName(r.student)} size={32} />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold truncate" style={{ color: 'var(--ack-heading)' }}>
                       {displayName(r.student)}
                     </p>
-                    <p className="text-[10px] text-[var(--ack-muted)] truncate">
-                      {r.status.lastAttended ? `Last seen ${r.status.lastAttended}` : 'Never attended'}
+                    <p className="text-[11px] text-[var(--ack-muted)] truncate">
+                      {r.status.lastAttended ? `Last seen ${r.status.lastAttended}` : 'No attendance yet'}
                     </p>
                   </div>
                   <span className="text-xs font-bold shrink-0 tabular-nums" style={{ color: DANGER }}>
@@ -317,61 +276,52 @@ export function AnalyticsView({ students, attendance, sessions, achievements, ev
           )}
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2 mb-2">
+        <Card className="p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h2 className="text-sm font-bold flex items-center gap-1.5" style={{ color: 'var(--ack-heading)' }}>
               <Trophy size={14} color={GOLD} /> Top Students
             </h2>
-          </div>
-          <div className="flex gap-1 mb-3">
-            {(
-              [
-                ['attendance', 'Attendance'],
-                ['medals', 'Medals'],
-                ['participation', 'Events'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setPlayerMetric(id)}
-                className="px-2.5 py-1 rounded-full text-[10px] font-bold transition"
-                style={
-                  playerMetric === id
-                    ? { background: ROYAL, color: '#fff' }
-                    : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
-                }
-              >
-                {label}
-              </button>
-            ))}
+            <div className="inline-flex gap-0.5 p-0.5 rounded-lg" style={{ background: 'var(--ack-surface-2)' }}>
+              {METRIC_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPlayerMetric(opt.id)}
+                  className="px-2 py-1 rounded-md text-[10px] font-bold transition"
+                  style={playerMetric === opt.id ? { background: ROYAL, color: '#fff' } : { color: 'var(--ack-muted)' }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
           {topPlayers.length === 0 ? (
-            <p className="text-xs text-[var(--ack-muted)]">Not enough data yet.</p>
+            <div className="py-6 text-center">
+              <p className="text-xs text-[var(--ack-muted)]">Not enough data yet.</p>
+            </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[var(--ack-border)]">
               {topPlayers.map((r, i) => (
                 <button
                   key={r.student.id}
                   type="button"
                   onClick={() => openStudent(r.student.id)}
-                  className="w-full flex items-center gap-2.5 text-left active:scale-[0.99] transition"
+                  className="w-full flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 text-left rounded-lg active:scale-[0.99] transition"
                 >
                   <span className="w-5 text-xs font-extrabold shrink-0 tabular-nums" style={{ color: i < 3 ? GOLD : 'var(--ack-muted)' }}>
-                    #{i + 1}
+                    {i + 1}
                   </span>
-                  <Avatar name={displayName(r.student)} size={30} />
+                  <Avatar name={displayName(r.student)} size={32} />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold truncate" style={{ color: 'var(--ack-heading)' }}>
                       {displayName(r.student)}
                     </p>
-                    <p className="text-[10px] text-[var(--ack-muted)] truncate">
-                      {playerMetric === 'attendance' && `${r.att.rate}% · ${r.att.total} marks`}
+                    <p className="text-[11px] text-[var(--ack-muted)] truncate">
+                      {playerMetric === 'attendance' && `${r.att.total} marks`}
                       {playerMetric === 'medals' && `${r.medals.Gold}G · ${r.medals.Silver}S · ${r.medals.Bronze}B`}
                       {playerMetric === 'participation' && `${r.entries} event${r.entries === 1 ? '' : 's'} entered`}
                     </p>
                   </div>
-                  <BeltBadge belt={r.student.belt} small />
                   <span className="text-xs font-bold shrink-0 tabular-nums" style={{ color: playerMetric === 'medals' ? GOLD : SUCCESS }}>
                     {playerMetric === 'medals' ? r.medalsTotal : playerMetric === 'attendance' ? `${r.att.rate}%` : r.entries}
                   </span>
