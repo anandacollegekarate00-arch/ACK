@@ -224,6 +224,7 @@ export function App({ supabaseClient }) {
       <div className={darkMode ? 'ack-dark' : ''}>
         <ParentView
           profile={profile}
+          userEmail={session.user.email}
           parentLinks={data.parentLinks}
           students={data.students}
           attendance={data.attendance}
@@ -237,6 +238,10 @@ export function App({ supabaseClient }) {
           beltPromotions={data.beltPromotions}
           darkMode={darkMode}
           onToggleDarkMode={toggleDarkMode}
+          onUpdateProfile={async (patch) => {
+            await data.updateOwnProfile(session.user.id, patch);
+            await refreshProfile();
+          }}
           supabaseClient={supabaseClient}
           onSignOut={signOut}
           onRedeemLinkingCode={data.redeemLinkingCode}

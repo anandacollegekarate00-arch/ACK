@@ -29,11 +29,12 @@ import { UserManagementPanel } from './userManagement';
 import { ChangeRequestsPanel, ChildSelector, EmptyState, LinkChildModal } from './parentDashboard';
 import { AnnouncementsCard } from './announcements';
 
-export function EditProfileModal({ profile, onClose, onSave }) {
+export function EditProfileModal({ profile, onClose, onSave, showPosition = true }) {
   const [name, setName] = React.useState(profile.name || '');
   const [position, setPosition] = React.useState(profile.position || '');
   const [phone, setPhone] = React.useState(profile.phone || '');
   const [photo, setPhoto] = React.useState(profile.avatar_url || '');
+  const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
 
   function handleFile(e) {
@@ -65,11 +66,22 @@ export function EditProfileModal({ profile, onClose, onSave }) {
   }
 
   async function submit() {
+    setError('');
     if (!name.trim()) {
       setError('Name is required.');
       return;
     }
-    await onSave({ name: name.trim(), position, phone, avatar_url: photo });
+    setSaving(true);
+    try {
+      const patch = showPosition
+        ? { name: name.trim(), position: position.trim(), phone: phone.trim(), avatar_url: photo }
+        : { name: name.trim(), phone: phone.trim(), avatar_url: photo };
+      await onSave(patch);
+    } catch (e) {
+      setError(getErrorMessage(e, 'Could not save profile.'));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -90,20 +102,26 @@ export function EditProfileModal({ profile, onClose, onSave }) {
       <Field label="Full name">
         <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Position / title">
-        <input
-          className={inputCls}
-          value={position}
-          onChange={(e) => setPosition(e.target.value)}
-          placeholder="e.g. Head Coach, Assistant Coach, Captain"
-        />
-      </Field>
+      {showPosition && (
+        <Field label="Position / title">
+          <input
+            className={inputCls}
+            value={position}
+            onChange={(e) => setPosition(e.target.value)}
+            placeholder="e.g. Head Coach, Assistant Coach, Captain"
+          />
+        </Field>
+      )}
       <Field label="Phone">
-        <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 077 123 4567" />
       </Field>
-      {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
-      <PrimaryButton onClick={submit} className="w-full">
-        Save Profile
+      {error && (
+        <p className="text-xs font-medium mb-3" style={{ color: DANGER }}>
+          {error}
+        </p>
+      )}
+      <PrimaryButton onClick={submit} disabled={saving} className="w-full">
+        {saving ? 'Saving…' : 'Save Profile'}
       </PrimaryButton>
     </Modal>
   );
@@ -386,6 +404,7 @@ export function ProfileView({
 
 export function ParentView({
   profile,
+  userEmail = '',
   parentLinks,
   students,
   attendance,
@@ -399,6 +418,7 @@ export function ParentView({
   beltPromotions = [],
   darkMode = false,
   onToggleDarkMode = undefined,
+  onUpdateProfile = undefined,
   supabaseClient: _supabaseClient,
   onSignOut,
   onRedeemLinkingCode,
@@ -408,6 +428,9 @@ export function ParentView({
   const [selectedId, setSelectedId] = React.useState('');
   const [showLinkModal, setShowLinkModal] = React.useState(false);
   const [showEditDetailsModal, setShowEditDetailsModal] = React.useState(false);
+  const [showParentProfile, setShowParentProfile] = React.useState(false);
+  const [showEditParentProfile, setShowEditParentProfile] = React.useState(false);
+  const [showParentPwModal, setShowParentPwModal] = React.useState(false);
 
   const linked = React.useMemo(
     () =>
@@ -431,13 +454,16 @@ export function ParentView({
         }}
       >
         <div className="max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto flex items-center justify-between gap-3 px-4 sm:px-6 py-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ROYAL}1A` }}>
-              <img src="/logos/crest.png" alt="Ananda College crest" className="w-5 h-5 object-contain" draggable={false} />
-            </div>
+          <button
+            type="button"
+            onClick={() => setShowParentProfile(true)}
+            className="flex items-center gap-2.5 min-w-0 text-left rounded-xl py-0.5 pr-2 -ml-1 pl-1 hover:bg-[var(--ack-surface-2)] transition active:scale-[0.98]"
+            aria-label="Open parent profile"
+          >
+            <Avatar name={profile.name || userEmail || 'Parent'} photo={profile.avatar_url} size={34} />
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ack-primary)' }}>
-                Parent Portal
+                Parent Profile
               </p>
               <p
                 className="font-bold text-sm truncate leading-tight"
@@ -446,7 +472,7 @@ export function ParentView({
                 {profile.name || 'Welcome'}
               </p>
             </div>
-          </div>
+          </button>
           <div className="flex items-center gap-2 shrink-0">
             {onRedeemLinkingCode && (
               <button
@@ -576,6 +602,70 @@ export function ParentView({
       {showLinkModal && onRedeemLinkingCode && (
         <LinkChildModal onClose={() => setShowLinkModal(false)} onRedeem={(code) => onRedeemLinkingCode(code, profile.id)} />
       )}
+
+      {showParentProfile && (
+        <Modal title="Parent Profile" onClose={() => setShowParentProfile(false)}>
+          <div className="flex flex-col items-center text-center mb-4">
+            <Avatar name={profile.name || userEmail || 'Parent'} photo={profile.avatar_url} size={76} />
+            <p className="text-base font-extrabold mt-3" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
+              {profile.name || 'Parent Account'}
+            </p>
+            <p className="text-xs text-[var(--ack-muted)]">Parent / Guardian</p>
+          </div>
+          <div className="rounded-xl border border-[var(--ack-border)] divide-y divide-[var(--ack-border)] mb-4 overflow-hidden">
+            <div className="px-3.5 py-2.5 flex items-center gap-2.5 text-xs">
+              <Mail size={14} color="var(--ack-muted)" className="shrink-0" />
+              <span className="truncate" style={{ color: 'var(--ack-text)' }}>
+                {userEmail || '—'}
+              </span>
+            </div>
+            <div className="px-3.5 py-2.5 flex items-center gap-2.5 text-xs">
+              <Phone size={14} color="var(--ack-muted)" className="shrink-0" />
+              <span className="truncate" style={{ color: 'var(--ack-text)' }}>
+                {profile.phone || 'No phone number added'}
+              </span>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {onUpdateProfile && (
+              <PrimaryButton
+                onClick={() => {
+                  setShowParentProfile(false);
+                  setShowEditParentProfile(true);
+                }}
+                className="w-full"
+              >
+                <Edit3 size={14} /> Edit Name &amp; Contact
+              </PrimaryButton>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setShowParentProfile(false);
+                setShowParentPwModal(true);
+              }}
+              className="w-full min-h-[44px] py-2.5 rounded-xl text-sm font-semibold border border-[var(--ack-border)] flex items-center justify-center gap-2 transition active:scale-[0.98]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <KeyRound size={14} /> Change Password
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {showEditParentProfile && onUpdateProfile && (
+        <EditProfileModal
+          profile={profile}
+          showPosition={false}
+          onClose={() => setShowEditParentProfile(false)}
+          onSave={async (patch) => {
+            await onUpdateProfile(patch);
+            setShowEditParentProfile(false);
+          }}
+        />
+      )}
+
+      {showParentPwModal && <ChangePasswordModal supabaseClient={_supabaseClient} onClose={() => setShowParentPwModal(false)} />}
     </div>
   );
 }
