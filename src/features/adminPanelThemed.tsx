@@ -1,12 +1,13 @@
 import React from 'react';
-import { Activity, CheckCircle, ChevronLeft, ClipboardCheck, Key, Link, RefreshCw, Search, Shield, Users, XCircle } from '../icons';
-import { ConfirmDialog } from '../components/ui';
+import { Activity, CheckCircle, ClipboardCheck, Key, Link, RefreshCw, Search, Shield, Users, X, XCircle } from '../icons';
+import { Avatar, Card, ConfirmDialog, inputCls, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { ViewActiveLinkingCodesModal } from './linkingCodes';
 import { fieldLabelFor } from '../lib/changeRequests';
+import { getErrorMessage } from '../lib/errors';
 import { displayName } from '../lib/identity';
 import { isAdminRole, isSuperAdminRole } from '../lib/permissions';
-import { DANGER, ROYAL, SUCCESS, WARNING } from '../lib/theme';
+import { DANGER, GOLD, NAVY, ROYAL, SUCCESS, WARNING } from '../lib/theme';
 import {
   AdminActivityLog,
   AdminUserRow,
@@ -54,13 +55,14 @@ interface AdminPanelProps {
   rejectChangeRequest: (requestId: string, reviewerNotes?: string) => Promise<{ success?: boolean; message?: string }>;
 }
 
-type Section = 'users' | 'parents' | 'requests' | 'admins' | 'activity';
+type AdminTab = 'people' | 'requests' | 'activity';
+type PeopleFilter = 'all' | 'parent' | 'staff' | 'admin' | 'disabled';
 
 const ROLE_OPTIONS = [
-  { value: 'coach', label: 'Coach' },
-  { value: 'captain', label: 'Captain' },
-  { value: 'senior_player', label: 'Senior Player' },
   { value: 'parent', label: 'Parent' },
+  { value: 'senior_player', label: 'Senior Player' },
+  { value: 'captain', label: 'Captain' },
+  { value: 'coach', label: 'Coach' },
 ] as const;
 
 function roleDisplay(role: string): string {
@@ -82,6 +84,14 @@ function roleDisplay(role: string): string {
   }
 }
 
+function roleBadgeStyle(role: string): { bg: string; color: string } {
+  if (role === 'super_admin') return { bg: `${GOLD}22`, color: '#9A6F04' };
+  if (role === 'admin') return { bg: `${NAVY}18`, color: NAVY };
+  if (role === 'coach' || role === 'captain') return { bg: `${ROYAL}1A`, color: ROYAL };
+  if (role === 'senior_player') return { bg: `${SUCCESS}18`, color: '#15803D' };
+  return { bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)' };
+}
+
 function actionBadgeStyle(action: string): { bg: string; color: string } {
   if (
     action.includes('created') ||
@@ -90,7 +100,7 @@ function actionBadgeStyle(action: string): { bg: string; color: string } {
     action.includes('enabled') ||
     action.includes('approved')
   ) {
-    return { bg: `${SUCCESS}18`, color: SUCCESS };
+    return { bg: `${SUCCESS}18`, color: '#15803D' };
   }
   if (
     action.includes('disabled') ||
@@ -103,9 +113,9 @@ function actionBadgeStyle(action: string): { bg: string; color: string } {
     return { bg: `${DANGER}18`, color: DANGER };
   }
   if (action.includes('changed') || action.includes('modified') || action.includes('reset')) {
-    return { bg: `${WARNING}18`, color: WARNING };
+    return { bg: `${WARNING}18`, color: '#B45309' };
   }
-  return { bg: 'var(--ack-card)', color: 'var(--ack-muted)' };
+  return { bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)' };
 }
 
 function formatActionType(action: string): string {
@@ -138,18 +148,22 @@ export function AdminPanelView(props: AdminPanelProps) {
   } = props;
 
   const { showToast, ToastComponent } = useToast();
-  const [activeSection, setActiveSection] = React.useState<Section>('parents');
-  const [users, setUsers] = React.useState<AdminUserRow[]>([]);
-  const [allUsersForPromote, setAllUsersForPromote] = React.useState<AdminUserRow[]>([]);
-  const [activityLogs, setActivityLogs] = React.useState<AdminActivityLog[]>([]);
-  const [changeRequests, setChangeRequests] = React.useState<ParentChangeRequest[]>([]);
+  const [tab, setTab] = React.useState<AdminTab>('people');
+  const [allUsers, setAllUsers] = React.useState<AdminUserRow[]>([]);
+  const [requests, setRequests] = React.useState<ParentChangeRequest[]>([]);
+  const [pendingCount, setPendingCount] = React.useState(0);
+  const [logs, setLogs] = React.useState<AdminActivityLog[]>([]);
   const [loading, setLoading] = React.useState(false);
-  const [sectionError, setSectionError] = React.useState('');
-  const [searchTerm, setSearchTerm] = React.useState('');
-  const [roleFilter, setRoleFilter] = React.useState('');
-  const [statusFilter, setStatusFilter] = React.useState<'all' | 'active' | 'disabled'>('all');
+  const [errorMsg, setErrorMsg] = React.useState('');
+
+  // Per-tab isolated filter state
+  const [peopleQuery, setPeopleQuery] = React.useState('');
+  const [peopleFilter, setPeopleFilter] = React.useState<PeopleFilter>('all');
+  const [requestStatus, setRequestStatus] = React.useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
   const [actionFilter, setActionFilter] = React.useState('');
-  const [requestStatusFilter, setRequestStatusFilter] = React.useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
+
+  // Active manage modal
+  const [managedUserId, setManagedUserId] = React.useState<string | null>(null);
 
   const currentProfile = profiles.find((p) => p.id === currentUser?.id);
   const isAdmin = isAdminRole(currentProfile?.role);
@@ -157,1520 +171,927 @@ export function AdminPanelView(props: AdminPanelProps) {
 
   const loadUsers = React.useCallback(async () => {
     setLoading(true);
-    setSectionError('');
+    setErrorMsg('');
     try {
-      const filters: UserFilters = { search: searchTerm || undefined, limit: 200 };
-      if (roleFilter) filters.role = roleFilter;
-      if (statusFilter !== 'all') filters.disabled = statusFilter === 'disabled';
-      const data = await getAllUsers(filters);
-      setUsers(data.filter((u) => !isAdminRole(u.role)));
-    } catch (error) {
-      setSectionError(error instanceof Error ? error.message : 'Failed to load users.');
-    } finally {
-      setLoading(false);
-    }
-  }, [getAllUsers, roleFilter, searchTerm, statusFilter]);
-
-  const loadParents = React.useCallback(async () => {
-    setLoading(true);
-    setSectionError('');
-    try {
-      const data = await getAllUsers({ role: 'parent', search: searchTerm || undefined, limit: 200 });
-      setUsers(data);
-    } catch (error) {
-      setSectionError(error instanceof Error ? error.message : 'Failed to load parents.');
-    } finally {
-      setLoading(false);
-    }
-  }, [getAllUsers, searchTerm]);
-
-  const loadAdmins = React.useCallback(async () => {
-    setLoading(true);
-    setSectionError('');
-    try {
-      const data = await getAllUsers({ limit: 200 });
-      setAllUsersForPromote(data);
-      setUsers(data.filter((u) => isAdminRole(u.role)));
-    } catch (error) {
-      setSectionError(error instanceof Error ? error.message : 'Failed to load admin accounts.');
+      const data = await getAllUsers({ limit: 250 });
+      setAllUsers(data);
+    } catch (e) {
+      setErrorMsg(getErrorMessage(e, 'Failed to load users.'));
     } finally {
       setLoading(false);
     }
   }, [getAllUsers]);
 
+  const loadRequests = React.useCallback(
+    async (statusOverride?: 'pending' | 'approved' | 'rejected' | 'all') => {
+      const activeStatus = statusOverride ?? requestStatus;
+      setLoading(true);
+      setErrorMsg('');
+      try {
+        const data = await getAllChangeRequests(activeStatus === 'all' ? null : activeStatus);
+        setRequests(data);
+        if (activeStatus === 'pending') {
+          setPendingCount(data.length);
+        } else {
+          setPendingCount(data.filter((r) => r.status === 'pending').length);
+        }
+      } catch (e) {
+        setErrorMsg(getErrorMessage(e, 'Change requests are unavailable. Ensure migration 0023 is applied.'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [getAllChangeRequests, requestStatus]
+  );
+
+  const refreshPendingBadge = React.useCallback(async () => {
+    try {
+      const pending = await getAllChangeRequests('pending');
+      setPendingCount(pending.length);
+    } catch {
+      // Non-blocking badge fetch
+    }
+  }, [getAllChangeRequests]);
+
   const loadActivity = React.useCallback(async () => {
     setLoading(true);
-    setSectionError('');
+    setErrorMsg('');
     try {
       const data = await getActivityHistory({ action: actionFilter || undefined, limit: 100 });
-      setActivityLogs(data);
-    } catch (error) {
-      setSectionError(error instanceof Error ? error.message : 'Failed to load activity history.');
+      setLogs(data);
+    } catch (e) {
+      setErrorMsg(getErrorMessage(e, 'Failed to load activity history.'));
     } finally {
       setLoading(false);
     }
   }, [actionFilter, getActivityHistory]);
 
-  const loadChangeRequests = React.useCallback(async () => {
-    setLoading(true);
-    setSectionError('');
-    try {
-      const data = await getAllChangeRequests(requestStatusFilter === 'all' ? null : requestStatusFilter);
-      setChangeRequests(data);
-    } catch (error) {
-      setSectionError(error instanceof Error ? error.message : 'Change requests are unavailable. Ensure migration 0023 is applied.');
-    } finally {
-      setLoading(false);
-    }
-  }, [getAllChangeRequests, requestStatusFilter]);
+  React.useEffect(() => {
+    if (!isAdmin) return;
+    loadUsers();
+    refreshPendingBadge();
+  }, [isAdmin, loadUsers, refreshPendingBadge]);
 
   React.useEffect(() => {
     if (!isAdmin) return;
-    if (activeSection === 'parents') loadParents();
-    else if (activeSection === 'users') loadUsers();
-    else if (activeSection === 'admins' && isSuperAdmin) loadAdmins();
-    else if (activeSection === 'activity') loadActivity();
-    else if (activeSection === 'requests') loadChangeRequests();
-  }, [activeSection, isAdmin, isSuperAdmin, loadActivity, loadAdmins, loadChangeRequests, loadParents, loadUsers]);
+    if (tab === 'requests') loadRequests();
+    else if (tab === 'activity') loadActivity();
+  }, [isAdmin, tab, loadRequests, loadActivity]);
+
+  const linksByParent = React.useMemo(() => {
+    const map = new Map<string, string[]>();
+    parentLinks.forEach((l) => {
+      const list = map.get(l.parent_id);
+      if (list) list.push(l.student_id);
+      else map.set(l.parent_id, [l.student_id]);
+    });
+    return map;
+  }, [parentLinks]);
+
+  const filteredUsers = React.useMemo(() => {
+    const q = peopleQuery.trim().toLowerCase();
+    return allUsers.filter((u) => {
+      if (!isSuperAdmin && isAdminRole(u.role)) return false;
+      if (peopleFilter === 'parent' && u.role !== 'parent') return false;
+      if (peopleFilter === 'staff' && !['coach', 'captain', 'senior_player'].includes(u.role)) return false;
+      if (peopleFilter === 'admin' && !isAdminRole(u.role)) return false;
+      if (peopleFilter === 'disabled' && !u.disabled_at) return false;
+      if (!q) return true;
+      return (u.full_name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
+    });
+  }, [allUsers, isSuperAdmin, peopleFilter, peopleQuery]);
+
+  const managedUser = React.useMemo(() => allUsers.find((u) => u.user_id === managedUserId) || null, [allUsers, managedUserId]);
+
+  const parentCount = React.useMemo(() => allUsers.filter((u) => u.role === 'parent').length, [allUsers]);
+  const visibleTotal = React.useMemo(
+    () => (isSuperAdmin ? allUsers.length : allUsers.filter((u) => !isAdminRole(u.role)).length),
+    [allUsers, isSuperAdmin]
+  );
 
   if (!isAdmin) {
     return (
-      <div className="min-h-dvh flex items-center justify-center p-6" style={{ background: 'var(--ack-bg)' }}>
-        <div
-          className="max-w-md w-full text-center p-8 rounded-2xl"
-          style={{
-            background: 'var(--ack-card)',
-            border: '1px solid var(--ack-glass-border)',
-          }}
-        >
+      <div className="p-6 max-w-md mx-auto text-center">
+        <Card className="p-8">
           <div
-            className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"
+            className="w-14 h-14 rounded-full mx-auto mb-4 flex items-center justify-center"
             style={{ background: 'var(--ack-surface-2)' }}
           >
-            <Shield size={28} style={{ color: 'var(--ack-heading)' }} />
+            <Shield size={26} color={ROYAL} />
           </div>
-          <h2 className="text-xl font-semibold mb-2" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
+          <h2 className="text-lg font-bold mb-2" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
             Access Denied
           </h2>
-          <p className="text-sm mb-6" style={{ color: 'var(--ack-muted)' }}>
-            You don&apos;t have permission to access the admin panel.
-          </p>
+          <p className="text-sm text-[var(--ack-muted)] mb-5">You don&apos;t have permission to access the admin panel.</p>
           <button
             type="button"
             onClick={onClose}
-            className="w-full px-6 py-3 rounded-xl text-sm font-semibold text-white transition-all"
-            style={{ background: 'var(--ack-primary, #245477)' }}
+            className="w-full py-2.5 rounded-xl text-sm font-semibold text-white"
+            style={{ background: ROYAL }}
           >
             Return to Profile
           </button>
-        </div>
+        </Card>
       </div>
     );
   }
 
-  const tabs: { key: Section; label: string; icon: typeof Users }[] = [
-    { key: 'parents', label: 'Parents', icon: Link },
-    { key: 'users', label: 'Users', icon: Users },
-    { key: 'requests', label: 'Requests', icon: ClipboardCheck },
-    ...(isSuperAdmin ? [{ key: 'admins' as const, label: 'Admins', icon: Shield }] : []),
-    { key: 'activity', label: 'Activity', icon: Activity },
-  ];
-
   return (
-    <div className="min-h-dvh" style={{ background: 'var(--ack-bg)' }}>
+    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl mx-auto pb-24 sm:pb-8">
       {ToastComponent}
-      <div className="ios-screen-in max-w-7xl mx-auto p-4 sm:p-6 pb-24 sm:pb-8">
-        {/* Header */}
-        <div
-          className="rounded-2xl p-4 sm:p-6 mb-4"
-          style={{
-            background: 'var(--ack-card)',
-            border: '1px solid var(--ack-glass-border)',
-          }}
+
+      {/* Compact Summary Strip */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-xs text-[var(--ack-muted)]">Manage users, parent links, change requests, and audit history</p>
+        <span
+          className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shrink-0"
+          style={{ background: isSuperAdmin ? GOLD : ROYAL, color: isSuperAdmin ? NAVY : '#fff' }}
         >
-          <div className="flex items-center gap-4 flex-wrap">
+          {isSuperAdmin ? 'Super Admin' : 'Admin'}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2.5 mb-4">
+        <button
+          type="button"
+          onClick={() => {
+            setTab('people');
+            setPeopleFilter('all');
+          }}
+          className="rounded-2xl p-3 text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ack-muted)]">Users</p>
+          <p
+            className="text-xl font-extrabold tabular-nums mt-0.5"
+            style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
+          >
+            {visibleTotal}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setTab('people');
+            setPeopleFilter('parent');
+          }}
+          className="rounded-2xl p-3 text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ack-muted)]">Parents</p>
+          <p className="text-xl font-extrabold tabular-nums mt-0.5" style={{ color: ROYAL, fontFamily: 'Poppins, sans-serif' }}>
+            {parentCount}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('requests')}
+          className="rounded-2xl p-3 text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ack-muted)]">Pending</p>
+          <p
+            className="text-xl font-extrabold tabular-nums mt-0.5"
+            style={{ color: pendingCount > 0 ? DANGER : 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
+          >
+            {pendingCount}
+          </p>
+        </button>
+      </div>
+
+      {/* 3 Clean Segmented Tabs */}
+      <div className="flex gap-1 p-1 rounded-xl mb-4" style={{ background: 'var(--ack-surface-2)' }}>
+        {(
+          [
+            { key: 'people', label: 'People', icon: Users, badge: 0 },
+            { key: 'requests', label: 'Requests', icon: ClipboardCheck, badge: pendingCount },
+            { key: 'activity', label: 'Activity', icon: Activity, badge: 0 },
+          ] as const
+        ).map(({ key, label, icon: Icon, badge }) => {
+          const active = tab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className="flex-1 py-2 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+              style={active ? { background: ROYAL, color: '#fff' } : { color: 'var(--ack-muted)' }}
+            >
+              <Icon size={14} />
+              <span>{label}</span>
+              {badge > 0 && (
+                <span
+                  className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full tabular-nums"
+                  style={{ background: active ? '#fff' : DANGER, color: active ? ROYAL : '#fff' }}
+                >
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="mb-4 px-4 py-3 rounded-xl text-xs font-medium flex items-center justify-between gap-3"
+          style={{ background: `${DANGER}12`, color: DANGER, border: `1px solid ${DANGER}30` }}
+        >
+          <span>{errorMsg}</span>
+          <button type="button" onClick={() => setErrorMsg('')} className="font-bold underline shrink-0">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* TAB 1: PEOPLE */}
+      {tab === 'people' && (
+        <div>
+          <div className="flex gap-2 mb-3 items-center">
+            <div className="relative flex-1">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
+              <input
+                type="text"
+                className={`${inputCls} pl-8 text-xs`}
+                placeholder="Search by name or email…"
+                value={peopleQuery}
+                onChange={(e) => setPeopleQuery(e.target.value)}
+              />
+            </div>
             <button
               type="button"
-              onClick={onClose}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl transition-all text-sm font-medium"
-              style={{
-                background: 'var(--ack-surface-2)',
-                color: 'var(--ack-text)',
-              }}
+              onClick={loadUsers}
+              className="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
+              title="Refresh users"
             >
-              <ChevronLeft size={18} />
-              <span className="hidden sm:inline">Back</span>
+              <RefreshCw size={14} color={ROYAL} className={loading ? 'animate-spin' : ''} />
             </button>
-
-            <div className="flex-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-                Admin Panel
-              </h1>
-              <p className="text-xs sm:text-sm hidden sm:block" style={{ color: 'var(--ack-muted)' }}>
-                Manage accounts, parent links, update requests, and activity logs
-              </p>
-            </div>
-
-            <div
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wide text-white"
-              style={{ background: isSuperAdmin ? '#B45309' : 'var(--ack-primary)' }}
-            >
-              {isSuperAdmin ? 'Super Admin' : 'Admin'}
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div
-          className="rounded-2xl p-2 mb-4 overflow-x-auto"
-          style={{
-            background: 'var(--ack-card)',
-            border: '1px solid var(--ack-glass-border)',
-          }}
-        >
-          <div className="flex gap-1.5 min-w-max sm:min-w-0">
-            {tabs.map(({ key, label, icon: Icon }) => {
-              const isActive = activeSection === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setActiveSection(key)}
-                  className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl transition-all font-medium text-sm flex-1 whitespace-nowrap"
-                  style={{
-                    background: isActive ? 'var(--ack-surface-2)' : 'transparent',
-                    color: isActive ? 'var(--ack-heading)' : 'var(--ack-muted)',
-                  }}
-                >
-                  <Icon size={16} />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Content Area */}
-        <div
-          className="rounded-2xl p-4 sm:p-6 min-h-[55vh]"
-          style={{
-            background: 'var(--ack-card)',
-            border: '1px solid var(--ack-glass-border)',
-          }}
-        >
-          {sectionError && (
-            <div
-              role="alert"
-              className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-3"
-              style={{ background: `${DANGER}12`, color: DANGER, border: `1px solid ${DANGER}30` }}
-            >
-              <span>{sectionError}</span>
-              <button type="button" onClick={() => setSectionError('')} className="text-xs font-semibold underline shrink-0">
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          {activeSection === 'users' && (
-            <UserAccountsSection
-              users={users}
-              loading={loading}
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-              roleFilter={roleFilter}
-              setRoleFilter={setRoleFilter}
-              statusFilter={statusFilter}
-              setStatusFilter={setStatusFilter}
-              onChangeRole={changeUserRole}
-              onToggleStatus={toggleAccountStatus}
-              onPromoteToAdmin={isSuperAdmin ? promoteToAdmin : undefined}
-              onReload={loadUsers}
-              showToast={showToast}
-            />
-          )}
-
-          {activeSection === 'parents' && (
-            <ParentManagementSection
-              users={users}
-              loading={loading}
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-              parentLinks={parentLinks}
-              students={students}
-              manualLinkParentStudent={manualLinkParentStudent}
-              removeParentStudentLink={removeParentStudentLink}
-              getActiveLinkingCodes={getActiveLinkingCodes}
-              revokeLinkingCode={revokeLinkingCode}
-              onReload={loadParents}
-              showToast={showToast}
-            />
-          )}
-
-          {activeSection === 'requests' && (
-            <ChangeRequestsSection
-              requests={changeRequests}
-              loading={loading}
-              statusFilter={requestStatusFilter}
-              setStatusFilter={setRequestStatusFilter}
-              onApprove={approveChangeRequest}
-              onReject={rejectChangeRequest}
-              onReload={loadChangeRequests}
-              showToast={showToast}
-            />
-          )}
-
-          {activeSection === 'admins' && isSuperAdmin && (
-            <AdminManagementSection
-              admins={users}
-              candidates={allUsersForPromote.filter((u) => !isAdminRole(u.role) && !u.disabled_at)}
-              loading={loading}
-              currentUserId={currentUser?.id}
-              onPromoteToAdmin={promoteToAdmin}
-              onRevokeAdmin={revokeAdmin}
-              onToggleStatus={toggleAccountStatus}
-              onReload={loadAdmins}
-              showToast={showToast}
-            />
-          )}
-
-          {activeSection === 'activity' && (
-            <ActivityHistorySection
-              logs={activityLogs}
-              loading={loading}
-              actionFilter={actionFilter}
-              setActionFilter={setActionFilter}
-              onReload={loadActivity}
-            />
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── User Accounts Section ───────────────────────────────────────────────────
-
-interface UserAccountsSectionProps {
-  users: AdminUserRow[];
-  loading: boolean;
-  searchTerm: string;
-  setSearchTerm: (v: string) => void;
-  roleFilter: string;
-  setRoleFilter: (v: string) => void;
-  statusFilter: 'all' | 'active' | 'disabled';
-  setStatusFilter: (v: 'all' | 'active' | 'disabled') => void;
-  onChangeRole: AdminPanelProps['changeUserRole'];
-  onToggleStatus: AdminPanelProps['toggleAccountStatus'];
-  onPromoteToAdmin?: AdminPanelProps['promoteToAdmin'];
-  onReload: () => Promise<void>;
-  showToast: (msg: string, variant?: 'success' | 'error' | 'info') => void;
-}
-
-function UserAccountsSection({
-  users,
-  loading,
-  searchTerm,
-  setSearchTerm,
-  roleFilter,
-  setRoleFilter,
-  statusFilter,
-  setStatusFilter,
-  onChangeRole,
-  onToggleStatus,
-  onPromoteToAdmin,
-  onReload,
-  showToast,
-}: UserAccountsSectionProps) {
-  const [selectedUser, setSelectedUser] = React.useState<AdminUserRow | null>(null);
-  const [newRole, setNewRole] = React.useState('');
-  const [actionLoading, setActionLoading] = React.useState(false);
-  const [statusTarget, setStatusTarget] = React.useState<{ user: AdminUserRow; disable: boolean } | null>(null);
-
-  const handleChangeRole = async () => {
-    if (!selectedUser || !newRole) return;
-    setActionLoading(true);
-    try {
-      const res = await onChangeRole(selectedUser.user_id, newRole);
-      if (res?.success === false) {
-        showToast(res.error || 'Failed to change role', 'error');
-        return;
-      }
-      showToast(res?.message || `Role changed to ${roleDisplay(newRole)}`);
-      setSelectedUser(null);
-      setNewRole('');
-      await onReload();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to change role', 'error');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleConfirmToggleStatus = async () => {
-    if (!statusTarget) return;
-    const { user, disable } = statusTarget;
-    const action = disable ? 'disable' : 'enable';
-    try {
-      const res = await onToggleStatus(user.user_id, disable);
-      if (res?.success === false) {
-        showToast(res.error || `Failed to ${action} account`, 'error');
-        return;
-      }
-      showToast(res?.message || `Account ${action}d`);
-      await onReload();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : `Failed to ${action} account`, 'error');
-    } finally {
-      setStatusTarget(null);
-    }
-  };
-
-  return (
-    <div>
-      <h2 className="text-lg sm:text-xl font-semibold mb-4" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-        User Accounts
-      </h2>
-
-      <div className="space-y-4 mb-6">
-        <div className="rounded-xl p-1" style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}>
-          <div className="relative">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--ack-muted)' }} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search users by name or email..."
-              className="w-full pl-12 pr-4 py-3 rounded-lg bg-transparent text-sm outline-none"
-              style={{ color: 'var(--ack-text)' }}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="flex-1">
-            <label className="block text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--ack-muted)' }}>
-              Role
-            </label>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
-              style={{
-                background: 'var(--ack-surface-2)',
-                border: '1px solid var(--ack-border)',
-                color: 'var(--ack-text)',
-              }}
-            >
-              <option value="">All Roles</option>
-              {ROLE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
           </div>
 
-          <div className="flex-1">
-            <label className="block text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--ack-muted)' }}>
-              Status
-            </label>
-            <div
-              className="flex gap-2 p-1 rounded-xl"
-              style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}
-            >
-              {(['all', 'active', 'disabled'] as const).map((status) => {
-                const isActive = statusFilter === status;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setStatusFilter(status)}
-                    className="flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-all capitalize"
-                    style={{
-                      background: isActive ? 'var(--ack-card)' : 'transparent',
-                      color: isActive ? 'var(--ack-heading)' : 'var(--ack-muted)',
-                      border: isActive ? '1px solid var(--ack-border)' : '1px solid transparent',
-                    }}
-                  >
-                    {status}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          Loading users…
-        </div>
-      ) : users.length === 0 ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          No users found
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {users.map((user) => {
-            const isDisabled = !!user.disabled_at;
-            return (
-              <div
-                key={user.user_id}
-                className="rounded-xl p-4 sm:p-5"
-                style={{
-                  background: 'var(--ack-surface-2)',
-                  border: '1px solid var(--ack-border)',
-                  opacity: isDisabled ? 0.72 : 1,
-                }}
+          <div className="flex gap-1.5 mb-3 overflow-x-auto pb-1">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'parent', label: 'Parents' },
+                { id: 'staff', label: 'Staff' },
+                ...(isSuperAdmin ? [{ id: 'admin' as const, label: 'Admins' }] : []),
+                { id: 'disabled', label: 'Disabled' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setPeopleFilter(f.id)}
+                className="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0"
+                style={
+                  peopleFilter === f.id
+                    ? { background: ROYAL, color: '#fff' }
+                    : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
+                }
               >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          <Card className="overflow-hidden divide-y divide-[var(--ack-border)]">
+            {filteredUsers.map((u) => {
+              const badge = roleBadgeStyle(u.role);
+              const childCount = linksByParent.get(u.user_id)?.length || 0;
+              const isSelf = u.user_id === currentUser?.id;
+              return (
+                <div key={u.user_id} className="p-3.5 flex items-center gap-3">
+                  <Avatar name={u.full_name || u.email || '?'} size={36} />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start gap-3 mb-3">
-                      <div
-                        className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 font-semibold text-base text-white"
-                        style={{ background: 'var(--ack-primary)' }}
-                      >
-                        {user.full_name ? user.full_name.charAt(0).toUpperCase() : '?'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-base" style={{ color: 'var(--ack-heading)' }}>
-                          {user.full_name || 'Unknown User'}
-                        </h3>
-                        <p className="text-sm break-all" style={{ color: 'var(--ack-muted)' }}>
-                          {user.email}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold uppercase tracking-wide"
-                        style={{ background: 'var(--ack-card)', color: ROYAL, border: '1px solid var(--ack-border)' }}
-                      >
-                        {roleDisplay(user.role)}
-                      </span>
-                      <span
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold uppercase tracking-wide"
-                        style={isDisabled ? { background: `${DANGER}18`, color: DANGER } : { background: `${SUCCESS}18`, color: SUCCESS }}
-                      >
-                        {isDisabled ? 'Disabled' : 'Active'}
-                      </span>
-                      {user.last_sign_in_at && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="text-sm font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+                        {u.full_name || 'Unnamed User'}
+                      </p>
+                      {isSelf && <span className="text-[10px] font-bold text-[var(--ack-muted)]">(You)</span>}
+                      {u.disabled_at && (
                         <span
-                          className="px-2.5 py-1 rounded-lg text-xs"
-                          style={{ background: 'var(--ack-card)', color: 'var(--ack-muted)', border: '1px solid var(--ack-border)' }}
+                          className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full"
+                          style={{ background: `${DANGER}18`, color: DANGER }}
                         >
-                          Last active: {new Date(user.last_sign_in_at).toLocaleDateString()}
+                          Disabled
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[var(--ack-muted)] truncate">{u.email}</p>
+                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: badge.bg, color: badge.color }}>
+                        {roleDisplay(u.role)}
+                      </span>
+                      {u.role === 'parent' && (
+                        <span className="text-[10px] text-[var(--ack-muted)] flex items-center gap-1">
+                          <Link size={10} /> {childCount} child{childCount === 1 ? '' : 'ren'}
                         </span>
                       )}
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap gap-2 sm:shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedUser(user);
-                        setNewRole(user.role || '');
-                      }}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold"
-                      style={{ background: 'var(--ack-card)', color: 'var(--ack-text)', border: '1px solid var(--ack-border)' }}
-                    >
-                      Change Role
-                    </button>
-                    {onPromoteToAdmin && !isDisabled && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const res = await onPromoteToAdmin(user.user_id, 'admin');
-                            if (res?.success === false) {
-                              showToast(res.error || 'Failed to promote user', 'error');
-                              return;
-                            }
-                            showToast(res?.message || `${user.full_name} promoted to Admin`);
-                            await onReload();
-                          } catch (error) {
-                            showToast(error instanceof Error ? error.message : 'Failed to promote user', 'error');
-                          }
-                        }}
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold"
-                        style={{ background: `${ROYAL}14`, color: ROYAL }}
-                      >
-                        Make Admin
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setStatusTarget({ user, disable: !isDisabled })}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold"
-                      style={isDisabled ? { background: `${SUCCESS}18`, color: SUCCESS } : { background: `${DANGER}18`, color: DANGER }}
-                    >
-                      {isDisabled ? 'Enable' : 'Disable'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManagedUserId(u.user_id)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--ack-border)] bg-[var(--ack-surface-2)] hover:border-[#245477]/40 shrink-0"
+                    style={{ color: ROYAL }}
+                  >
+                    Manage
+                  </button>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+            {!loading && filteredUsers.length === 0 && (
+              <p className="p-8 text-sm text-center text-[var(--ack-muted)]">No matching accounts found.</p>
+            )}
+            {loading && allUsers.length === 0 && <p className="p-8 text-sm text-center text-[var(--ack-muted)]">Loading accounts…</p>}
+          </Card>
         </div>
       )}
 
-      {selectedUser && (
-        <div
-          className="fixed inset-0 flex items-center justify-center p-4 z-50"
-          style={{ background: 'rgba(0, 0, 0, 0.35)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setSelectedUser(null);
-              setNewRole('');
-            }
+      {/* TAB 2: REQUESTS */}
+      {tab === 'requests' && (
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+            <div className="flex gap-1.5 overflow-x-auto">
+              {(['pending', 'approved', 'rejected', 'all'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setRequestStatus(st)}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-bold capitalize whitespace-nowrap"
+                  style={
+                    requestStatus === st
+                      ? { background: ROYAL, color: '#fff' }
+                      : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
+                  }
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => loadRequests()}
+              className="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
+              title="Refresh requests"
+            >
+              <RefreshCw size={14} color={ROYAL} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+
+          <ChangeRequestsList
+            requests={requests}
+            loading={loading}
+            onApprove={async (id, note) => {
+              const res = await approveChangeRequest(id, note);
+              showToast(res?.message || 'Change request approved');
+              await loadRequests();
+              await refreshPendingBadge();
+            }}
+            onReject={async (id, note) => {
+              const res = await rejectChangeRequest(id, note);
+              showToast(res?.message || 'Change request rejected');
+              await loadRequests();
+              await refreshPendingBadge();
+            }}
+            showToast={showToast}
+          />
+        </div>
+      )}
+
+      {/* TAB 3: ACTIVITY */}
+      {tab === 'activity' && (
+        <div>
+          <div className="flex items-center gap-2 mb-3">
+            <select
+              value={actionFilter}
+              onChange={(e) => setActionFilter(e.target.value)}
+              className="flex-1 text-xs font-semibold rounded-xl px-3 py-2 border border-[var(--ack-border)] bg-[var(--ack-card)]"
+              style={{ color: 'var(--ack-heading)' }}
+            >
+              <option value="">All Actions</option>
+              <option value="role_changed">Role Changed</option>
+              <option value="promoted_to_admin">Promoted to Admin</option>
+              <option value="admin_revoked">Admin Revoked</option>
+              <option value="account_disabled">Account Disabled</option>
+              <option value="account_enabled">Account Enabled</option>
+              <option value="parent_linked">Parent Linked</option>
+              <option value="parent_unlinked">Parent Unlinked</option>
+              <option value="change_request_approved">Request Approved</option>
+              <option value="change_request_rejected">Request Rejected</option>
+            </select>
+            <button
+              type="button"
+              onClick={loadActivity}
+              className="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
+              title="Refresh activity"
+            >
+              <RefreshCw size={14} color={ROYAL} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+
+          <Card className="overflow-hidden divide-y divide-[var(--ack-border)]">
+            {logs.map((log) => {
+              const badge = actionBadgeStyle(log.action_type);
+              return (
+                <div key={log.id} className="p-3.5 flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <span
+                      className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mb-1"
+                      style={{ background: badge.bg, color: badge.color }}
+                    >
+                      {formatActionType(log.action_type)}
+                    </span>
+                    <p className="text-xs font-medium text-[var(--ack-heading)]">
+                      {log.description || `${log.performed_by_name || 'System'} → ${log.target_user_name || 'User'}`}
+                    </p>
+                    <p className="text-[10px] text-[var(--ack-muted)] mt-0.5">
+                      {log.performed_by_name || 'System'} · {new Date(log.performed_at).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+            {!loading && logs.length === 0 && (
+              <p className="p-8 text-sm text-center text-[var(--ack-muted)]">No activity recorded for this filter yet.</p>
+            )}
+            {loading && logs.length === 0 && <p className="p-8 text-sm text-center text-[var(--ack-muted)]">Loading activity…</p>}
+          </Card>
+        </div>
+      )}
+
+      {/* UNIFIED MANAGE USER MODAL */}
+      {managedUser && (
+        <ManageUserModal
+          user={managedUser}
+          isSelf={managedUser.user_id === currentUser?.id}
+          isSuperAdmin={isSuperAdmin}
+          students={students}
+          linkedStudentIds={linksByParent.get(managedUser.user_id) || []}
+          onClose={() => setManagedUserId(null)}
+          onChangeRole={async (newRole) => {
+            await changeUserRole(managedUser.user_id, newRole);
+            showToast(`Role updated to ${roleDisplay(newRole)}`);
+            await loadUsers();
           }}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl p-6 shadow-2xl"
-            style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-glass-border)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold mb-1" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-              Change User Role
-            </h3>
-            <p className="text-sm mb-5" style={{ color: 'var(--ack-muted)' }}>
-              Change role for <strong style={{ color: 'var(--ack-heading)' }}>{selectedUser.full_name}</strong>
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 mb-6">
-              {ROLE_OPTIONS.map((opt) => {
-                const isSelected = newRole === opt.value;
-                return (
+          onPromote={async (role) => {
+            await promoteToAdmin(managedUser.user_id, role);
+            showToast(`Promoted to ${roleDisplay(role)}`);
+            await loadUsers();
+          }}
+          onRevoke={async () => {
+            await revokeAdmin(managedUser.user_id, 'parent');
+            showToast('Admin privileges revoked');
+            await loadUsers();
+          }}
+          onToggleStatus={async (disable) => {
+            await toggleAccountStatus(managedUser.user_id, disable);
+            showToast(disable ? 'Account disabled' : 'Account re-enabled');
+            await loadUsers();
+          }}
+          onLinkStudent={async (studentId) => {
+            await manualLinkParentStudent(managedUser.user_id, studentId);
+            showToast('Student linked to parent');
+          }}
+          onUnlinkStudent={async (studentId) => {
+            await removeParentStudentLink(managedUser.user_id, studentId);
+            showToast('Student link removed');
+          }}
+          getActiveLinkingCodes={getActiveLinkingCodes}
+          revokeLinkingCode={revokeLinkingCode}
+          showToast={showToast}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── Unified Manage User Modal ───────────────────────────────────────────────
+
+interface ManageUserModalProps {
+  user: AdminUserRow;
+  isSelf: boolean;
+  isSuperAdmin: boolean;
+  students: Student[];
+  linkedStudentIds: string[];
+  onClose: () => void;
+  onChangeRole: (newRole: string) => Promise<void>;
+  onPromote: (role: 'admin' | 'super_admin') => Promise<void>;
+  onRevoke: () => Promise<void>;
+  onToggleStatus: (disable: boolean) => Promise<void>;
+  onLinkStudent: (studentId: string) => Promise<void>;
+  onUnlinkStudent: (studentId: string) => Promise<void>;
+  getActiveLinkingCodes: AdminPanelProps['getActiveLinkingCodes'];
+  revokeLinkingCode: AdminPanelProps['revokeLinkingCode'];
+  showToast: (msg: string, variant?: 'success' | 'error' | 'info') => void;
+}
+
+function ManageUserModal({
+  user,
+  isSelf,
+  isSuperAdmin,
+  students,
+  linkedStudentIds,
+  onClose,
+  onChangeRole,
+  onPromote,
+  onRevoke,
+  onToggleStatus,
+  onLinkStudent,
+  onUnlinkStudent,
+  getActiveLinkingCodes,
+  revokeLinkingCode,
+  showToast,
+}: ManageUserModalProps) {
+  const [busy, setBusy] = React.useState(false);
+  const [studentSearch, setStudentSearch] = React.useState('');
+  const [codesForStudent, setCodesForStudent] = React.useState<Student | null>(null);
+  const [confirmAction, setConfirmAction] = React.useState<'disable' | 'enable' | 'revoke' | null>(null);
+
+  const isTargetAdmin = isAdminRole(user.role);
+  const studentMap = React.useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+  const linkedStudents = React.useMemo(
+    () => linkedStudentIds.map((id) => studentMap.get(id)).filter((s): s is Student => Boolean(s)),
+    [linkedStudentIds, studentMap]
+  );
+
+  const matchingUnlinked = React.useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return [];
+    const linkedSet = new Set(linkedStudentIds);
+    return students
+      .filter((s) => !linkedSet.has(s.id))
+      .filter((s) => displayName(s).toLowerCase().includes(q) || (s.admission_id || '').toLowerCase().includes(q))
+      .slice(0, 6);
+  }, [students, linkedStudentIds, studentSearch]);
+
+  async function run(fn: () => Promise<void>, fallbackErr: string) {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      showToast(getErrorMessage(e, fallbackErr), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Manage Account" onClose={onClose} wide>
+      <div className="flex items-center gap-3 mb-4 pb-4 border-b border-[var(--ack-border)]">
+        <Avatar name={user.full_name || user.email || '?'} size={44} />
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+            {user.full_name || 'Unnamed User'}
+          </p>
+          <p className="text-xs text-[var(--ack-muted)] truncate">{user.email}</p>
+        </div>
+        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0" style={roleBadgeStyle(user.role)}>
+          {roleDisplay(user.role)}
+        </span>
+      </div>
+
+      {/* Role Section */}
+      {!isSelf && (
+        <div className="mb-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-[var(--ack-muted)] mb-2">Role</p>
+          {!isTargetAdmin ? (
+            <div className="space-y-2">
+              <div className="flex gap-1.5 flex-wrap">
+                {ROLE_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setNewRole(opt.value)}
-                    className="px-4 py-3 rounded-xl text-sm font-semibold transition-all text-center"
-                    style={{
-                      background: isSelected ? 'var(--ack-primary)' : 'var(--ack-surface-2)',
-                      color: isSelected ? '#fff' : 'var(--ack-text)',
-                      border: `1px solid ${isSelected ? 'var(--ack-primary)' : 'var(--ack-border)'}`,
-                    }}
+                    disabled={busy || user.role === opt.value}
+                    onClick={() => run(() => onChangeRole(opt.value), 'Failed to change role')}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold border transition disabled:opacity-50"
+                    style={
+                      user.role === opt.value
+                        ? { background: ROYAL, color: '#fff', borderColor: ROYAL }
+                        : { background: 'var(--ack-surface-2)', color: 'var(--ack-heading)', borderColor: 'var(--ack-border)' }
+                    }
                   >
                     {opt.label}
                   </button>
-                );
-              })}
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedUser(null);
-                  setNewRole('');
-                }}
-                disabled={actionLoading}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold"
-                style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-text)', border: '1px solid var(--ack-border)' }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleChangeRole}
-                disabled={!newRole || newRole === selectedUser.role || actionLoading}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-                style={{ background: 'var(--ack-primary)' }}
-              >
-                {actionLoading ? 'Saving…' : 'Change Role'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {statusTarget && (
-        <ConfirmDialog
-          title={statusTarget.disable ? 'Disable account?' : 'Enable account?'}
-          message={
-            statusTarget.disable
-              ? `Disable ${statusTarget.user.full_name}'s account? They will lose staff/app access until re-enabled.`
-              : `Re-enable ${statusTarget.user.full_name}'s account?`
-          }
-          confirmLabel={statusTarget.disable ? 'Disable' : 'Enable'}
-          onCancel={() => setStatusTarget(null)}
-          onConfirm={handleConfirmToggleStatus}
-        />
-      )}
-    </div>
-  );
-}
-
-// ─── Parent Management Section ───────────────────────────────────────────────
-
-interface ParentManagementSectionProps {
-  users: AdminUserRow[];
-  loading: boolean;
-  searchTerm: string;
-  setSearchTerm: (v: string) => void;
-  parentLinks: ParentStudentLink[];
-  students: Student[];
-  manualLinkParentStudent: AdminPanelProps['manualLinkParentStudent'];
-  removeParentStudentLink: AdminPanelProps['removeParentStudentLink'];
-  getActiveLinkingCodes: AdminPanelProps['getActiveLinkingCodes'];
-  revokeLinkingCode: AdminPanelProps['revokeLinkingCode'];
-  onReload: () => Promise<void>;
-  showToast: (msg: string, variant?: 'success' | 'error' | 'info') => void;
-}
-
-function ParentManagementSection({
-  users,
-  loading,
-  searchTerm,
-  setSearchTerm,
-  parentLinks,
-  students,
-  manualLinkParentStudent,
-  removeParentStudentLink,
-  getActiveLinkingCodes,
-  revokeLinkingCode,
-  onReload,
-  showToast,
-}: ParentManagementSectionProps) {
-  const [linkingParent, setLinkingParent] = React.useState<AdminUserRow | null>(null);
-  const [selectedStudentId, setSelectedStudentId] = React.useState('');
-  const [studentSearchTerm, setStudentSearchTerm] = React.useState('');
-  const [unlinkTarget, setUnlinkTarget] = React.useState<{ parent: AdminUserRow; student: Student } | null>(null);
-  const [codesStudent, setCodesStudent] = React.useState<Student | null>(null);
-
-  const getLinkedStudents = (parentId: string) =>
-    parentLinks
-      .filter((link) => link.parent_id === parentId)
-      .map((link) => students.find((s) => s.id === link.student_id))
-      .filter((s): s is Student => Boolean(s));
-
-  const filteredStudents = React.useMemo(() => {
-    if (!linkingParent) return [];
-    const q = studentSearchTerm.toLowerCase();
-    return students
-      .filter((s) => !s.left_at)
-      .filter((student) => displayName(student).toLowerCase().includes(q) || (student.admission_id ?? '').toLowerCase().includes(q))
-      .map((student) => ({
-        student,
-        label: displayName(student),
-        alreadyLinked: parentLinks.some((link) => link.parent_id === linkingParent.user_id && link.student_id === student.id),
-      }))
-      .sort((a, b) => {
-        if (a.alreadyLinked !== b.alreadyLinked) return a.alreadyLinked ? 1 : -1;
-        return a.label.localeCompare(b.label);
-      });
-  }, [linkingParent, parentLinks, studentSearchTerm, students]);
-
-  const handleLinkStudent = async () => {
-    if (!linkingParent || !selectedStudentId) return;
-    try {
-      const success = await manualLinkParentStudent(linkingParent.user_id, selectedStudentId);
-      if (success) {
-        showToast('Parent and student linked successfully');
-        setLinkingParent(null);
-        setSelectedStudentId('');
-        setStudentSearchTerm('');
-        await onReload();
-      } else {
-        showToast('They are already linked.', 'info');
-      }
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to link parent and student', 'error');
-    }
-  };
-
-  const handleConfirmUnlink = async () => {
-    if (!unlinkTarget) return;
-    try {
-      await removeParentStudentLink(unlinkTarget.parent.user_id, unlinkTarget.student.id);
-      showToast('Link removed successfully');
-      await onReload();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to remove link', 'error');
-    } finally {
-      setUnlinkTarget(null);
-    }
-  };
-
-  return (
-    <div>
-      <h2 className="text-lg sm:text-xl font-semibold mb-4" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-        Parent Management
-      </h2>
-
-      <div className="rounded-xl p-1 mb-6" style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}>
-        <div className="relative">
-          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--ack-muted)' }} />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search parents by name or email..."
-            className="w-full pl-12 pr-4 py-3 rounded-lg bg-transparent text-sm outline-none"
-            style={{ color: 'var(--ack-text)' }}
-          />
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          Loading parents…
-        </div>
-      ) : users.length === 0 ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          No parents found
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {users.map((parent) => {
-            const linkedStudents = getLinkedStudents(parent.user_id);
-            return (
-              <div
-                key={parent.user_id}
-                className="rounded-xl p-4 sm:p-5"
-                style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}
-              >
-                <div className="flex items-start justify-between gap-4 mb-3 flex-wrap">
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-base" style={{ color: 'var(--ack-heading)' }}>
-                      {parent.full_name}
-                    </h3>
-                    <p className="text-sm break-all" style={{ color: 'var(--ack-muted)' }}>
-                      {parent.email}
-                    </p>
-                  </div>
-                  {parent.disabled_at && (
-                    <span
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold uppercase tracking-wide"
-                      style={{ background: `${DANGER}18`, color: DANGER }}
-                    >
-                      Disabled
-                    </span>
-                  )}
-                </div>
-
-                <div className="pt-3 mt-3" style={{ borderTop: '1px solid var(--ack-border)' }}>
-                  <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--ack-muted)' }}>
-                      Linked Students ({linkedStudents.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLinkingParent(parent);
-                        setSelectedStudentId('');
-                        setStudentSearchTerm('');
-                      }}
-                      className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-white"
-                      style={{ background: 'var(--ack-primary)' }}
-                    >
-                      <Link size={14} /> Link Student
-                    </button>
-                  </div>
-
-                  {linkedStudents.length === 0 ? (
-                    <p className="text-sm italic py-2" style={{ color: 'var(--ack-muted)' }}>
-                      No students linked yet
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {linkedStudents.map((student) => (
-                        <div
-                          key={student.id}
-                          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium"
-                          style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-border)', color: 'var(--ack-text)' }}
-                        >
-                          <span>{displayName(student)}</span>
-                          <button
-                            type="button"
-                            onClick={() => setCodesStudent(student)}
-                            className="p-0.5 hover:opacity-70 transition-opacity"
-                            style={{ color: ROYAL }}
-                            title="View active linking codes"
-                            aria-label={`View linking codes for ${displayName(student)}`}
-                          >
-                            <Key size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setUnlinkTarget({ parent, student })}
-                            className="p-0.5 hover:opacity-70 transition-opacity"
-                            style={{ color: DANGER }}
-                            title="Unlink student"
-                            aria-label={`Remove link between ${parent.full_name} and ${displayName(student)}`}
-                          >
-                            <XCircle size={15} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                ))}
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {linkingParent && (
-        <div
-          className="fixed inset-0 flex items-center justify-center p-4 z-50"
-          style={{ background: 'rgba(0, 0, 0, 0.35)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setLinkingParent(null);
-          }}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl p-6 shadow-2xl max-h-[85vh] flex flex-col"
-            style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-glass-border)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold mb-1" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-              Link Student to Parent
-            </h3>
-            <p className="text-sm mb-4" style={{ color: 'var(--ack-muted)' }}>
-              Select a student to link with <strong style={{ color: 'var(--ack-heading)' }}>{linkingParent.full_name}</strong>
-            </p>
-
-            <div className="rounded-xl p-1 mb-4" style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}>
-              <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--ack-muted)' }} />
-                <input
-                  type="text"
-                  value={studentSearchTerm}
-                  onChange={(e) => setStudentSearchTerm(e.target.value)}
-                  placeholder="Search students by name or admission ID..."
-                  className="w-full pl-10 pr-3 py-2.5 rounded-lg bg-transparent text-sm outline-none"
-                  style={{ color: 'var(--ack-text)' }}
-                />
-              </div>
-            </div>
-
-            <div
-              className="overflow-y-auto rounded-xl p-2 mb-5 space-y-2 flex-1"
-              style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)', maxHeight: '300px' }}
-            >
-              {filteredStudents.length === 0 ? (
-                <p className="text-sm text-center py-8" style={{ color: 'var(--ack-muted)' }}>
-                  No students match your search.
-                </p>
-              ) : (
-                filteredStudents.map(({ student, label, alreadyLinked }) => {
-                  const isSelected = selectedStudentId === student.id;
-                  return (
-                    <button
-                      key={student.id}
-                      type="button"
-                      disabled={alreadyLinked}
-                      onClick={() => setSelectedStudentId(student.id)}
-                      className="w-full px-4 py-2.5 rounded-xl text-sm font-medium text-left flex items-center justify-between gap-2 disabled:opacity-50"
-                      style={{
-                        background: isSelected ? 'var(--ack-primary)' : 'var(--ack-card)',
-                        color: isSelected ? '#fff' : 'var(--ack-text)',
-                        border: `1px solid ${isSelected ? 'var(--ack-primary)' : 'var(--ack-border)'}`,
-                      }}
-                    >
-                      <span className="truncate">{label}</span>
-                      <span className="text-xs shrink-0 opacity-75">{alreadyLinked ? 'Linked' : student.admission_id}</span>
-                    </button>
-                  );
-                })
+              {isSuperAdmin && !user.disabled_at && (
+                <div className="flex gap-2 pt-1 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => run(() => onPromote('admin'), 'Failed to promote to Admin')}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-[var(--ack-border)]"
+                    style={{ color: NAVY, background: 'var(--ack-card)' }}
+                  >
+                    <Shield size={13} /> Promote to Admin
+                  </button>
+                </div>
               )}
             </div>
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setLinkingParent(null)}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold"
-                style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-text)', border: '1px solid var(--ack-border)' }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!selectedStudentId}
-                onClick={handleLinkStudent}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-                style={{ background: 'var(--ack-primary)' }}
-              >
-                Link Student
-              </button>
-            </div>
-          </div>
+          ) : isSuperAdmin ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmAction('revoke')}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold border"
+              style={{ color: DANGER, borderColor: `${DANGER}40`, background: `${DANGER}0D` }}
+            >
+              Revoke Admin Privileges
+            </button>
+          ) : (
+            <p className="text-xs text-[var(--ack-muted)]">Only a Super Admin can modify another admin account.</p>
+          )}
         </div>
       )}
 
-      {unlinkTarget && (
-        <ConfirmDialog
-          title="Remove student link?"
-          message={`Remove the link between ${unlinkTarget.parent.full_name} and ${displayName(unlinkTarget.student)}?`}
-          confirmLabel="Remove Link"
-          onCancel={() => setUnlinkTarget(null)}
-          onConfirm={handleConfirmUnlink}
+      {/* Linked Children Section (for parents) */}
+      {user.role === 'parent' && (
+        <div className="mb-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-[var(--ack-muted)] mb-2">
+            Linked Children ({linkedStudents.length})
+          </p>
+          <div className="space-y-2 mb-3">
+            {linkedStudents.map((st) => (
+              <div key={st.id} className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--ack-surface-2)]">
+                <Avatar name={displayName(st)} size={28} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+                    {displayName(st)}
+                  </p>
+                  <p className="text-[10px] text-[var(--ack-muted)]">{st.admission_id || 'No ID'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCodesForStudent(st)}
+                  className="p-1.5 rounded-lg bg-[var(--ack-card)] border border-[var(--ack-border)]"
+                  title="View active linking codes"
+                >
+                  <Key size={12} color={ROYAL} />
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(() => onUnlinkStudent(st.id), 'Failed to remove link')}
+                  className="p-1.5 rounded-lg bg-[var(--ack-card)] border border-[var(--ack-border)]"
+                  title="Unlink child"
+                >
+                  <X size={12} color={DANGER} />
+                </button>
+              </div>
+            ))}
+            {linkedStudents.length === 0 && <p className="text-xs text-[var(--ack-muted)] py-2">No students linked to this parent yet.</p>}
+          </div>
+
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
+            <input
+              type="text"
+              className={`${inputCls} pl-8 text-xs`}
+              placeholder="Search student name or admission ID to link…"
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+            />
+          </div>
+          {studentSearch.trim().length > 0 && (
+            <div className="mt-2 rounded-xl border border-[var(--ack-border)] overflow-hidden divide-y divide-[var(--ack-border)]">
+              {matchingUnlinked.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await onLinkStudent(st.id);
+                      setStudentSearch('');
+                    }, 'Failed to link student')
+                  }
+                  className="w-full px-3 py-2 flex items-center gap-2 text-left bg-[var(--ack-card)] hover:bg-[var(--ack-surface-2)]"
+                >
+                  <Avatar name={displayName(st)} size={24} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+                      {displayName(st)}
+                    </p>
+                    <p className="text-[10px] text-[var(--ack-muted)]">{st.admission_id || 'No ID'}</p>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white" style={{ background: ROYAL }}>
+                    Link
+                  </span>
+                </button>
+              ))}
+              {matchingUnlinked.length === 0 && (
+                <p className="text-xs text-[var(--ack-muted)] text-center py-2.5">No matching unlinked students.</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Account Status */}
+      {!isSelf && (!isTargetAdmin || isSuperAdmin) && (
+        <div className="pt-4 border-t border-[var(--ack-border)] flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold" style={{ color: 'var(--ack-heading)' }}>
+              {user.disabled_at ? 'Account is disabled' : 'Account is active'}
+            </p>
+            <p className="text-[11px] text-[var(--ack-muted)]">
+              {user.disabled_at ? 'Re-enable to restore sign-in access.' : 'Disable to immediately block sign-in.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setConfirmAction(user.disabled_at ? 'enable' : 'disable')}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0"
+            style={user.disabled_at ? { background: `${SUCCESS}1A`, color: '#15803D' } : { background: `${DANGER}14`, color: DANGER }}
+          >
+            {user.disabled_at ? 'Re-enable' : 'Disable'}
+          </button>
+        </div>
+      )}
+
+      {codesForStudent && (
+        <ViewActiveLinkingCodesModal
+          student={codesForStudent}
+          onGetCodes={getActiveLinkingCodes}
+          onRevoke={revokeLinkingCode}
+          onClose={() => setCodesForStudent(null)}
         />
       )}
 
-      {codesStudent && (
-        <ViewActiveLinkingCodesModal
-          student={codesStudent}
-          onClose={() => setCodesStudent(null)}
-          onRevoke={revokeLinkingCode}
-          onGetCodes={getActiveLinkingCodes}
+      {confirmAction === 'disable' && (
+        <ConfirmDialog
+          title="Disable this account?"
+          message={`${user.full_name || user.email} will be signed out and unable to log in until re-enabled.`}
+          confirmLabel="Disable"
+          onCancel={() => setConfirmAction(null)}
+          onConfirm={() =>
+            run(async () => {
+              await onToggleStatus(true);
+              setConfirmAction(null);
+            }, 'Failed to disable account')
+          }
         />
       )}
-    </div>
+      {confirmAction === 'enable' && (
+        <ConfirmDialog
+          title="Re-enable this account?"
+          message={`Restore login access for ${user.full_name || user.email}?`}
+          confirmLabel="Re-enable"
+          onCancel={() => setConfirmAction(null)}
+          onConfirm={() =>
+            run(async () => {
+              await onToggleStatus(false);
+              setConfirmAction(null);
+            }, 'Failed to re-enable account')
+          }
+        />
+      )}
+      {confirmAction === 'revoke' && (
+        <ConfirmDialog
+          title="Revoke admin privileges?"
+          message={`Remove admin access from ${user.full_name || user.email} and revert their role to Parent?`}
+          confirmLabel="Revoke Admin"
+          onCancel={() => setConfirmAction(null)}
+          onConfirm={() =>
+            run(async () => {
+              await onRevoke();
+              setConfirmAction(null);
+            }, 'Failed to revoke admin privileges')
+          }
+        />
+      )}
+    </Modal>
   );
 }
 
-// ─── Parent Change Requests Review Section ──────────────────────────────────
+// ─── Change Requests List ────────────────────────────────────────────────────
 
-interface ChangeRequestsSectionProps {
-  requests: ParentChangeRequest[];
-  loading: boolean;
-  statusFilter: 'all' | 'pending' | 'approved' | 'rejected';
-  setStatusFilter: (v: 'all' | 'pending' | 'approved' | 'rejected') => void;
-  onApprove: AdminPanelProps['approveChangeRequest'];
-  onReject: AdminPanelProps['rejectChangeRequest'];
-  onReload: () => Promise<void>;
-  showToast: (msg: string, variant?: 'success' | 'error' | 'info') => void;
-}
-
-function ChangeRequestsSection({
+function ChangeRequestsList({
   requests,
   loading,
-  statusFilter,
-  setStatusFilter,
   onApprove,
   onReject,
-  onReload,
   showToast,
-}: ChangeRequestsSectionProps) {
-  const [notesById, setNotesById] = React.useState<Record<string, string>>({});
+}: {
+  requests: ParentChangeRequest[];
+  loading: boolean;
+  onApprove: (id: string, note?: string) => Promise<void>;
+  onReject: (id: string, note?: string) => Promise<void>;
+  showToast: (msg: string, variant?: 'success' | 'error' | 'info') => void;
+}) {
+  const [notes, setNotes] = React.useState<Record<string, string>>({});
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
-  const act = async (id: string, kind: 'approve' | 'reject') => {
-    setBusyId(id);
+  async function decide(kind: 'approve' | 'reject', req: ParentChangeRequest) {
+    setBusyId(req.id);
     try {
-      const note = notesById[id]?.trim() || undefined;
-      if (kind === 'approve') {
-        await onApprove(id, note);
-        showToast('Change request approved and applied');
-      } else {
-        await onReject(id, note);
-        showToast('Change request rejected', 'info');
-      }
-      await onReload();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : `Could not ${kind} request`, 'error');
+      const note = notes[req.id]?.trim() || undefined;
+      if (kind === 'approve') await onApprove(req.id, note);
+      else await onReject(req.id, note);
+      setNotes((prev) => {
+        const next = { ...prev };
+        delete next[req.id];
+        return next;
+      });
+    } catch (e) {
+      showToast(getErrorMessage(e, `Could not ${kind} request`), 'error');
     } finally {
       setBusyId(null);
     }
-  };
+  }
+
+  if (loading && requests.length === 0) {
+    return <p className="p-8 text-sm text-center text-[var(--ack-muted)]">Loading requests…</p>;
+  }
+  if (requests.length === 0) {
+    return <p className="p-8 text-sm text-center text-[var(--ack-muted)]">No change requests here right now.</p>;
+  }
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-        <h2 className="text-lg sm:text-xl font-semibold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-          Parent Change Requests
-        </h2>
-        <div className="flex items-center gap-2">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as ChangeRequestsSectionProps['statusFilter'])}
-            className="px-3 py-2 rounded-xl text-xs font-semibold outline-none"
-            style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)', color: 'var(--ack-text)' }}
-          >
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="all">All Statuses</option>
-          </select>
-          <button
-            type="button"
-            onClick={onReload}
-            className="p-2 rounded-xl"
-            style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-text)', border: '1px solid var(--ack-border)' }}
-            aria-label="Refresh change requests"
-          >
-            <RefreshCw size={14} />
-          </button>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          Loading change requests…
-        </div>
-      ) : requests.length === 0 ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          No {statusFilter === 'all' ? '' : statusFilter} change requests found
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {requests.map((req) => {
-            const isPending = req.status === 'pending';
-            const badge =
-              req.status === 'approved'
-                ? { bg: `${SUCCESS}18`, color: SUCCESS }
-                : req.status === 'rejected'
-                  ? { bg: `${DANGER}18`, color: DANGER }
-                  : { bg: `${WARNING}18`, color: WARNING };
-            return (
-              <div
-                key={req.id}
-                className="rounded-xl p-4"
-                style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}
-              >
-                <div className="flex items-start justify-between gap-3 flex-wrap mb-2">
-                  <div>
-                    <p className="font-semibold text-sm" style={{ color: 'var(--ack-heading)' }}>
-                      {req.student_name} · {fieldLabelFor(req.field_name)}
-                    </p>
-                    <p className="text-xs" style={{ color: 'var(--ack-muted)' }}>
-                      Requested by {req.parent_name || 'Parent'} on {new Date(req.submitted_at).toLocaleString()}
-                    </p>
-                  </div>
-                  <span
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold uppercase tracking-wide"
-                    style={{ background: badge.bg, color: badge.color }}
-                  >
-                    {req.status}
-                  </span>
-                </div>
-
-                <div
-                  className="text-xs rounded-lg p-3 mb-3"
-                  style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-border)' }}
-                >
-                  <span style={{ color: 'var(--ack-muted)' }}>{req.old_value || '— empty —'}</span>
-                  <span className="mx-2 font-bold" style={{ color: 'var(--ack-muted)' }}>
-                    →
-                  </span>
-                  <span className="font-semibold" style={{ color: 'var(--ack-heading)' }}>
-                    {req.new_value}
-                  </span>
-                </div>
-
-                {isPending ? (
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={notesById[req.id] ?? ''}
-                      onChange={(e) => setNotesById((prev) => ({ ...prev, [req.id]: e.target.value }))}
-                      placeholder="Optional reviewer note..."
-                      className="flex-1 px-3 py-2 rounded-xl text-xs outline-none"
-                      style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-border)', color: 'var(--ack-text)' }}
-                    />
-                    <button
-                      type="button"
-                      disabled={busyId === req.id}
-                      onClick={() => act(req.id, 'approve')}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1 disabled:opacity-50"
-                      style={{ background: SUCCESS }}
-                    >
-                      <CheckCircle size={13} /> Approve
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === req.id}
-                      onClick={() => act(req.id, 'reject')}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50"
-                      style={{ background: `${DANGER}18`, color: DANGER }}
-                    >
-                      <XCircle size={13} /> Reject
-                    </button>
-                  </div>
-                ) : (
-                  (req.reviewed_by_name || req.reviewer_notes) && (
-                    <p className="text-xs" style={{ color: 'var(--ack-muted)' }}>
-                      Reviewed{req.reviewed_by_name ? ` by ${req.reviewed_by_name}` : ''}
-                      {req.reviewer_notes ? ` · ${req.reviewer_notes}` : ''}
-                    </p>
-                  )
-                )}
+    <div className="space-y-3">
+      {requests.map((req) => {
+        const isPending = req.status === 'pending';
+        const isBusy = busyId === req.id;
+        return (
+          <Card key={req.id} className="p-4">
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="min-w-0">
+                <p className="text-sm font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+                  {req.student_name}
+                </p>
+                <p className="text-[11px] text-[var(--ack-muted)]">
+                  {fieldLabelFor(req.field_name)} · by {req.parent_name || 'Parent'} · {new Date(req.submitted_at).toLocaleDateString()}
+                </p>
               </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Admin Management Section (super_admin only) ────────────────────────────
-
-interface AdminManagementSectionProps {
-  admins: AdminUserRow[];
-  candidates: AdminUserRow[];
-  loading: boolean;
-  currentUserId?: string;
-  onPromoteToAdmin: AdminPanelProps['promoteToAdmin'];
-  onRevokeAdmin: AdminPanelProps['revokeAdmin'];
-  onToggleStatus: AdminPanelProps['toggleAccountStatus'];
-  onReload: () => Promise<void>;
-  showToast: (msg: string, variant?: 'success' | 'error' | 'info') => void;
-}
-
-function AdminManagementSection({
-  admins,
-  candidates,
-  loading,
-  currentUserId,
-  onPromoteToAdmin,
-  onRevokeAdmin,
-  onToggleStatus,
-  onReload,
-  showToast,
-}: AdminManagementSectionProps) {
-  const [promoteId, setPromoteId] = React.useState('');
-  const [promoteRole, setPromoteRole] = React.useState<'admin' | 'super_admin'>('admin');
-  const [demoteTarget, setDemoteTarget] = React.useState<AdminUserRow | null>(null);
-  const [demoteRole, setDemoteRole] = React.useState('coach');
-  const [busy, setBusy] = React.useState(false);
-
-  const handlePromote = async () => {
-    if (!promoteId) return;
-    setBusy(true);
-    try {
-      const res = await onPromoteToAdmin(promoteId, promoteRole);
-      if (res?.success === false) {
-        showToast(res.error || 'Failed to promote user', 'error');
-        return;
-      }
-      showToast(res?.message || `Promoted user to ${roleDisplay(promoteRole)}`);
-      setPromoteId('');
-      await onReload();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to promote user', 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDemote = async () => {
-    if (!demoteTarget) return;
-    setBusy(true);
-    try {
-      const res = await onRevokeAdmin(demoteTarget.user_id, demoteRole);
-      if (res?.success === false) {
-        showToast(res.error || 'Failed to demote admin', 'error');
-        return;
-      }
-      showToast(res?.message || `Demoted ${demoteTarget.full_name} to ${roleDisplay(demoteRole)}`);
-      await onReload();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to demote admin', 'error');
-    } finally {
-      setBusy(false);
-      setDemoteTarget(null);
-    }
-  };
-
-  return (
-    <div>
-      <h2 className="text-lg sm:text-xl font-semibold mb-4" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-        Admin Management
-      </h2>
-
-      <div className="rounded-xl p-4 mb-5" style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}>
-        <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--ack-muted)' }}>
-          Promote Account to Admin
-        </p>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <select
-            value={promoteId}
-            onChange={(e) => setPromoteId(e.target.value)}
-            className="flex-1 px-3 py-2.5 rounded-xl text-sm outline-none"
-            style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-border)', color: 'var(--ack-text)' }}
-          >
-            <option value="">Select active account…</option>
-            {candidates.map((u) => (
-              <option key={u.user_id} value={u.user_id}>
-                {u.full_name || u.email} ({roleDisplay(u.role)})
-              </option>
-            ))}
-          </select>
-          <select
-            value={promoteRole}
-            onChange={(e) => setPromoteRole(e.target.value as 'admin' | 'super_admin')}
-            className="px-3 py-2.5 rounded-xl text-sm outline-none"
-            style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-border)', color: 'var(--ack-text)' }}
-          >
-            <option value="admin">Admin</option>
-            <option value="super_admin">Super Admin</option>
-          </select>
-          <button
-            type="button"
-            disabled={!promoteId || busy}
-            onClick={handlePromote}
-            className="px-4 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-            style={{ background: 'var(--ack-primary)' }}
-          >
-            Promote
-          </button>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          Loading admins…
-        </div>
-      ) : admins.length === 0 ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          No admin accounts found
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {admins.map((admin) => {
-            const isSelf = admin.user_id === currentUserId;
-            const superAdmin = isSuperAdminRole(admin.role);
-            const isDisabled = !!admin.disabled_at;
-            return (
-              <div
-                key={admin.user_id}
-                className="rounded-xl p-4 sm:p-5"
-                style={{
-                  background: 'var(--ack-surface-2)',
-                  border: `1px solid ${superAdmin ? '#D97706' : 'var(--ack-border)'}`,
-                }}
+              <span
+                className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0"
+                style={
+                  req.status === 'approved'
+                    ? { background: `${SUCCESS}18`, color: '#15803D' }
+                    : req.status === 'rejected'
+                      ? { background: `${DANGER}18`, color: DANGER }
+                      : { background: `${WARNING}18`, color: '#B45309' }
+                }
               >
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div>
-                    <h3 className="font-semibold text-base flex items-center gap-2" style={{ color: 'var(--ack-heading)' }}>
-                      {admin.full_name || 'Unknown'}
-                      {isSelf && (
-                        <span className="text-xs font-medium" style={{ color: ROYAL }}>
-                          (You)
-                        </span>
-                      )}
-                    </h3>
-                    <p className="text-sm break-all" style={{ color: 'var(--ack-muted)' }}>
-                      {admin.email}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <span
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold uppercase tracking-wide text-white"
-                      style={{ background: superAdmin ? '#B45309' : ROYAL }}
-                    >
-                      {superAdmin ? 'Super Admin' : 'Admin'}
-                    </span>
-                    {isDisabled && (
-                      <span
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold uppercase tracking-wide"
-                        style={{ background: `${DANGER}18`, color: DANGER }}
-                      >
-                        Disabled
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {isSelf ? (
-                  <p className="text-xs italic mt-3" style={{ color: 'var(--ack-muted)' }}>
-                    You cannot demote or disable your own account.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2 mt-4 pt-3" style={{ borderTop: '1px solid var(--ack-border)' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDemoteRole('coach');
-                        setDemoteTarget(admin);
-                      }}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold"
-                      style={{ background: `${DANGER}18`, color: DANGER }}
-                    >
-                      Revoke Admin
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          const res = await onToggleStatus(admin.user_id, !isDisabled);
-                          if (res?.success === false) {
-                            showToast(res.error || 'Failed to update account status', 'error');
-                            return;
-                          }
-                          showToast(res?.message || `Account ${isDisabled ? 'enabled' : 'disabled'}`);
-                          await onReload();
-                        } catch (error) {
-                          showToast(error instanceof Error ? error.message : 'Failed to update account status', 'error');
-                        }
-                      }}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold"
-                      style={isDisabled ? { background: `${SUCCESS}18`, color: SUCCESS } : { background: `${WARNING}18`, color: WARNING }}
-                    >
-                      {isDisabled ? 'Enable Account' : 'Disable Account'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {demoteTarget && (
-        <div
-          className="fixed inset-0 flex items-center justify-center p-4 z-50"
-          style={{ background: 'rgba(0, 0, 0, 0.35)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDemoteTarget(null);
-          }}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl p-6 shadow-2xl"
-            style={{ background: 'var(--ack-card)', border: '1px solid var(--ack-glass-border)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold mb-1" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-              Revoke Admin Privileges
-            </h3>
-            <p className="text-sm mb-4" style={{ color: 'var(--ack-muted)' }}>
-              Choose the new role for <strong style={{ color: 'var(--ack-heading)' }}>{demoteTarget.full_name}</strong>
-            </p>
-            <select
-              value={demoteRole}
-              onChange={(e) => setDemoteRole(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl text-sm outline-none mb-5"
-              style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)', color: 'var(--ack-text)' }}
-            >
-              {ROLE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setDemoteTarget(null)}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold"
-                style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-text)', border: '1px solid var(--ack-border)' }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleDemote}
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-                style={{ background: DANGER }}
-              >
-                {busy ? 'Revoking…' : 'Revoke Admin'}
-              </button>
+                {req.status}
+              </span>
             </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
-// ─── Activity History Section ────────────────────────────────────────────────
-
-interface ActivityHistorySectionProps {
-  logs: AdminActivityLog[];
-  loading: boolean;
-  actionFilter: string;
-  setActionFilter: (v: string) => void;
-  onReload: () => Promise<void>;
-}
-
-const ACTION_FILTER_OPTIONS = [
-  'user_created',
-  'user_disabled',
-  'user_enabled',
-  'user_deleted',
-  'role_changed',
-  'admin_promoted',
-  'admin_demoted',
-  'parent_linked',
-  'parent_unlinked',
-  'linking_code_generated',
-  'linking_code_revoked',
-  'password_reset',
-  'permissions_modified',
-];
-
-function ActivityHistorySection({ logs, loading, actionFilter, setActionFilter, onReload }: ActivityHistorySectionProps) {
-  return (
-    <div>
-      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-        <h2 className="text-lg sm:text-xl font-semibold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-          Activity History
-        </h2>
-        <div className="flex items-center gap-2">
-          <select
-            value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl text-xs font-semibold outline-none"
-            style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)', color: 'var(--ack-text)' }}
-          >
-            <option value="">All Actions</option>
-            {ACTION_FILTER_OPTIONS.map((act) => (
-              <option key={act} value={act}>
-                {formatActionType(act)}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={onReload}
-            className="p-2 rounded-xl"
-            style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-text)', border: '1px solid var(--ack-border)' }}
-            aria-label="Refresh activity history"
-          >
-            <RefreshCw size={14} />
-          </button>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          Loading activity…
-        </div>
-      ) : logs.length === 0 ? (
-        <div className="text-center py-16" style={{ color: 'var(--ack-muted)' }}>
-          No activity found
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {logs.map((log) => {
-            const style = actionBadgeStyle(log.action_type);
-            return (
-              <div
-                key={log.id}
-                className="rounded-xl p-4"
-                style={{ background: 'var(--ack-surface-2)', border: '1px solid var(--ack-border)' }}
-              >
-                <div className="flex items-start justify-between gap-3 flex-wrap mb-1.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
-                      {log.description || formatActionType(log.action_type)}
-                    </p>
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--ack-muted)' }}>
-                      By {log.performed_by_name || 'Unknown'}
-                      {log.target_user_name ? ` → ${log.target_user_name}` : ''}
-                    </p>
-                  </div>
-                  <span className="text-xs shrink-0" style={{ color: 'var(--ack-muted)' }}>
-                    {new Date(log.performed_at).toLocaleString()}
-                  </span>
-                </div>
-                <span
-                  className="inline-block px-2.5 py-0.5 rounded-lg text-[10px] font-semibold uppercase tracking-wide"
-                  style={{ background: style.bg, color: style.color }}
-                >
-                  {formatActionType(log.action_type)}
-                </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 text-xs">
+              <div className="rounded-xl p-2.5 bg-[var(--ack-surface-2)]">
+                <p className="text-[10px] font-bold uppercase text-[var(--ack-muted)] mb-0.5">Current</p>
+                <p className="text-[var(--ack-text)] break-words">{req.old_value || '—'}</p>
               </div>
-            );
-          })}
-        </div>
-      )}
+              <div className="rounded-xl p-2.5" style={{ background: `${ROYAL}10` }}>
+                <p className="text-[10px] font-bold uppercase mb-0.5" style={{ color: ROYAL }}>
+                  Requested
+                </p>
+                <p className="font-semibold break-words" style={{ color: 'var(--ack-heading)' }}>
+                  {req.new_value}
+                </p>
+              </div>
+            </div>
+
+            {isPending ? (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  className={`${inputCls} text-xs`}
+                  placeholder="Optional reviewer note…"
+                  value={notes[req.id] || ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => decide('approve', req)}
+                    className="flex-1 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    style={{ background: SUCCESS }}
+                  >
+                    <CheckCircle size={14} /> Approve
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => decide('reject', req)}
+                    className="flex-1 py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    style={{ background: DANGER }}
+                  >
+                    <XCircle size={14} /> Reject
+                  </button>
+                </div>
+              </div>
+            ) : (
+              req.reviewer_notes && (
+                <p className="text-[11px] text-[var(--ack-muted)]">
+                  Note: <span className="text-[var(--ack-text)]">{req.reviewer_notes}</span>
+                </p>
+              )
+            )}
+          </Card>
+        );
+      })}
     </div>
   );
 }
