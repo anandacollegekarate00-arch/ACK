@@ -560,25 +560,25 @@ const HISTORY_FILTERS: { id: HistoryFilter; label: string }[] = [
   { id: 'other', label: 'Other' },
 ];
 
-function splitNames(value?: string | null): string[] {
-  if (!value) return [];
+export function splitNames(value?: string | null): string[] {
+  if (!value || typeof value !== 'string') return [];
   return value
     .split(/\s*(?:,|&|\n)\s*/)
     .map((p) => p.trim())
     .filter(Boolean);
 }
 
-function joinNames(names: string[]): string | null {
-  const parts = names.map((n) => n.trim()).filter(Boolean);
+export function joinNames(names: string[]): string | null {
+  const parts = names.map((n) => (typeof n === 'string' ? n.trim() : '')).filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
-function splitCaptains(value?: string | null): [string, string] {
+export function splitCaptains(value?: string | null): [string, string] {
   const parts = splitNames(value);
   return [parts[0] || '', parts.slice(1).join(', ') || ''];
 }
 
-function joinCaptains(captain1: string, captain2: string): string | null {
+export function joinCaptains(captain1: string, captain2: string): string | null {
   return joinNames([captain1, captain2]);
 }
 
@@ -644,7 +644,7 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
     const parsed = splitNames(existing?.assistant_coaches);
     return parsed.length > 0 ? parsed : [''];
   }, [existing?.assistant_coaches]);
-  const [year, setYear] = React.useState(existing?.year ?? currentYear);
+  const [year, setYear] = React.useState(String(existing?.year ?? currentYear));
   const [captain1, setCaptain1] = React.useState(initialC1);
   const [captain2, setCaptain2] = React.useState(initialC2);
   const [viceCaptains, setViceCaptains] = React.useState<string[]>(initialVCs);
@@ -655,8 +655,8 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
 
   async function submit() {
     setError('');
-    const numYear = Number(year);
-    if (!Number.isInteger(numYear) || numYear < 1900 || numYear > 2100) {
+    const numYear = Number(year.trim());
+    if (!year.trim() || !Number.isInteger(numYear) || numYear < 1900 || numYear > 2100) {
       setError('Enter a valid year between 1900 and 2100.');
       return;
     }
@@ -686,15 +686,7 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
   return (
     <Modal title={existing ? `Edit ${existing.year}` : 'Add Year'} onClose={onClose}>
       <Field label="Year">
-        <input
-          type="number"
-          className={inputCls}
-          value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
-          min={1900}
-          max={2100}
-          autoFocus
-        />
+        <input type="number" className={inputCls} value={year} onChange={(e) => setYear(e.target.value)} min={1900} max={2100} autoFocus />
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
         <Field label="Captain 1">
@@ -923,13 +915,15 @@ export function ClubHistoryPage({
           const visible = sectionFilter === 'all' || sectionMatched.length > 0;
           return visible ? { yr, entries: sectionMatched, allCount: allEntries.length } : null;
         }
-        const leaderText = [String(yr.year), yr.captain, yr.vice_captain, yr.coach, yr.assistant_coaches]
-          .filter(Boolean)
+        const leaderText = [String(yr.year ?? ''), yr.captain, yr.vice_captain, yr.coach, yr.assistant_coaches]
+          .filter((v) => typeof v === 'string' && v.trim().length > 0)
           .join(' ')
           .toLowerCase();
         const leaderMatches = leaderText.includes(query);
         const matchingEntries = sectionMatched.filter(
-          (e) => e.title?.toLowerCase().includes(query) || e.description?.toLowerCase().includes(query)
+          (e) =>
+            (typeof e.title === 'string' && e.title.toLowerCase().includes(query)) ||
+            (typeof e.description === 'string' && e.description.toLowerCase().includes(query))
         );
         if (!leaderMatches && matchingEntries.length === 0) return null;
         return {

@@ -285,8 +285,11 @@ export function useClubData(supabaseClient, enabled, userId) {
       if (insErr.code === '23505') {
         let query = supabaseClient.from('attendance').update(rec).eq('student_id', rec.student_id).eq('date', rec.date);
         query = rec.session_id ? query.eq('session_id', rec.session_id) : query.is('session_id', null);
-        const { error } = await query;
+        const { data: updData, error } = await query.select();
         if (error) throw error;
+        if (!updData || updData.length === 0) {
+          throw new Error('Could not update attendance mark. You may not have database permission.');
+        }
         await refetch('attendance');
         return;
       }
@@ -535,16 +538,22 @@ export function useClubData(supabaseClient, enabled, userId) {
   );
   const deleteSession = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('sessions').delete().eq('id', id);
+      const { data, error } = await supabaseClient.from('sessions').delete().eq('id', id).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Could not delete session. You may not have database permission.');
+      }
       await refetch('sessions');
     },
     [refetch, supabaseClient]
   );
   const updateOwnProfile = React.useCallback(
     async (userId, patch) => {
-      const { error } = await supabaseClient.from('profiles').update(patch).eq('id', userId);
+      const { data, error } = await supabaseClient.from('profiles').update(patch).eq('id', userId).select();
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Could not update profile. You may not have database permission.');
+      }
       await refetch('profiles');
     },
     [refetch, supabaseClient]
@@ -709,7 +718,15 @@ export function useClubData(supabaseClient, enabled, userId) {
   const addClubYear = React.useCallback(
     async (record) => {
       const { data, error } = await supabaseClient.from('club_history').insert(record).select().single();
-      if (error) throw error;
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error(`A history record for ${record.year} already exists.`);
+        }
+        if (error.code === '42501') {
+          throw new Error('Permission denied adding club history. Only coaching staff can edit history.');
+        }
+        throw error;
+      }
       await refetch('club_history');
       return data;
     },
@@ -719,11 +736,23 @@ export function useClubData(supabaseClient, enabled, userId) {
   const updateClubYear = React.useCallback(
     async (record) => {
       const { id, ...rest } = record;
-      const { error } = await supabaseClient
+      const { data, error } = await supabaseClient
         .from('club_history')
         .update({ ...rest, updated_at: new Date().toISOString() })
-        .eq('id', id);
-      if (error) throw error;
+        .eq('id', id)
+        .select();
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error(`A history record for ${record.year} already exists.`);
+        }
+        if (error.code === '42501') {
+          throw new Error('Permission denied updating club history. Only coaching staff can edit history.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not update year record. It may have been deleted or you lack permission.');
+      }
       await refetch('club_history');
     },
     [refetch, supabaseClient]
@@ -731,8 +760,16 @@ export function useClubData(supabaseClient, enabled, userId) {
 
   const deleteClubYear = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('club_history').delete().eq('id', id);
-      if (error) throw error;
+      const { data, error } = await supabaseClient.from('club_history').delete().eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied deleting club history. Only coaching staff can edit history.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not delete year record. It may have been deleted or you lack permission.');
+      }
       await Promise.all([refetch('club_history'), refetch('club_history_entries')]);
     },
     [refetch, supabaseClient]
@@ -741,7 +778,12 @@ export function useClubData(supabaseClient, enabled, userId) {
   const addClubHistoryEntry = React.useCallback(
     async (entry) => {
       const { data, error } = await supabaseClient.from('club_history_entries').insert(entry).select().single();
-      if (error) throw error;
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied adding history entry. Only coaching staff can edit history.');
+        }
+        throw error;
+      }
       await refetch('club_history_entries');
       return data;
     },
@@ -751,8 +793,16 @@ export function useClubData(supabaseClient, enabled, userId) {
   const updateClubHistoryEntry = React.useCallback(
     async (entry) => {
       const { id, ...rest } = entry;
-      const { error } = await supabaseClient.from('club_history_entries').update(rest).eq('id', id);
-      if (error) throw error;
+      const { data, error } = await supabaseClient.from('club_history_entries').update(rest).eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied updating history entry. Only coaching staff can edit history.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not update history entry. It may have been deleted or you lack permission.');
+      }
       await refetch('club_history_entries');
     },
     [refetch, supabaseClient]
@@ -760,8 +810,16 @@ export function useClubData(supabaseClient, enabled, userId) {
 
   const deleteClubHistoryEntry = React.useCallback(
     async (id) => {
-      const { error } = await supabaseClient.from('club_history_entries').delete().eq('id', id);
-      if (error) throw error;
+      const { data, error } = await supabaseClient.from('club_history_entries').delete().eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied deleting history entry. Only coaching staff can edit history.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not delete history entry. It may have been deleted or you lack permission.');
+      }
       await refetch('club_history_entries');
     },
     [refetch, supabaseClient]
