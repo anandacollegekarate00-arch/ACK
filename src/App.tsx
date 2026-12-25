@@ -244,6 +244,7 @@ export function App({ supabaseClient }) {
         getAllChangeRequests={data.getAllChangeRequests}
         approveChangeRequest={data.approveChangeRequest}
         rejectChangeRequest={data.rejectChangeRequest}
+        onOpenStaffManager={() => goToTab('profile')}
       />
     );
     headerTitle = 'Admin Panel';

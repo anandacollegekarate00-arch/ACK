@@ -1,5 +1,19 @@
 import React from 'react';
-import { Activity, CheckCircle, ClipboardCheck, Key, Link, RefreshCw, Search, Shield, Users, X, XCircle } from '../icons';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle,
+  ClipboardCheck,
+  Key,
+  Link,
+  RefreshCw,
+  Search,
+  Shield,
+  Users,
+  X,
+  XCircle,
+} from '../icons';
 import { Avatar, Card, ConfirmDialog, inputCls, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { ViewActiveLinkingCodesModal } from './linkingCodes';
@@ -53,10 +67,11 @@ interface AdminPanelProps {
   getAllChangeRequests: (status?: string | null) => Promise<ParentChangeRequest[]>;
   approveChangeRequest: (requestId: string, reviewerNotes?: string) => Promise<{ success?: boolean; message?: string }>;
   rejectChangeRequest: (requestId: string, reviewerNotes?: string) => Promise<{ success?: boolean; message?: string }>;
+  onOpenStaffManager?: () => void;
 }
 
 type AdminTab = 'people' | 'requests' | 'activity';
-type PeopleFilter = 'all' | 'parent' | 'staff' | 'admin' | 'disabled';
+type PeopleFilter = 'all' | 'parent' | 'unlinked' | 'staff' | 'admin' | 'disabled';
 
 const ROLE_OPTIONS = [
   { value: 'parent', label: 'Parent' },
@@ -92,7 +107,7 @@ function roleBadgeStyle(role: string): { bg: string; color: string } {
   return { bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)' };
 }
 
-function actionBadgeStyle(action: string): { bg: string; color: string } {
+function actionBadgeStyle(action: string): { bg: string; color: string; dot: string } {
   if (
     action.includes('created') ||
     action.includes('linked') ||
@@ -100,7 +115,7 @@ function actionBadgeStyle(action: string): { bg: string; color: string } {
     action.includes('enabled') ||
     action.includes('approved')
   ) {
-    return { bg: `${SUCCESS}18`, color: '#15803D' };
+    return { bg: `${SUCCESS}18`, color: '#15803D', dot: SUCCESS };
   }
   if (
     action.includes('disabled') ||
@@ -110,12 +125,12 @@ function actionBadgeStyle(action: string): { bg: string; color: string } {
     action.includes('rejected') ||
     action.includes('deleted')
   ) {
-    return { bg: `${DANGER}18`, color: DANGER };
+    return { bg: `${DANGER}18`, color: DANGER, dot: DANGER };
   }
   if (action.includes('changed') || action.includes('modified') || action.includes('reset')) {
-    return { bg: `${WARNING}18`, color: '#B45309' };
+    return { bg: `${WARNING}18`, color: '#B45309', dot: WARNING };
   }
-  return { bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)' };
+  return { bg: 'var(--ack-surface-2)', color: 'var(--ack-muted)', dot: '#9CA3AF' };
 }
 
 function formatActionType(action: string): string {
@@ -123,6 +138,48 @@ function formatActionType(action: string): string {
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
+}
+
+function relativeTime(iso: string): string {
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(ts).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+}
+
+function dayBucketLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Earlier';
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const dateStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((todayStart - dateStart) / 86400000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function groupLogsByDay(logs: AdminActivityLog[]): { label: string; items: AdminActivityLog[] }[] {
+  const groups: { label: string; items: AdminActivityLog[] }[] = [];
+  const indexMap = new Map<string, number>();
+  logs.forEach((log) => {
+    const label = dayBucketLabel(log.performed_at);
+    const existingIdx = indexMap.get(label);
+    if (existingIdx !== undefined) {
+      groups[existingIdx].items.push(log);
+    } else {
+      indexMap.set(label, groups.length);
+      groups.push({ label, items: [log] });
+    }
+  });
+  return groups;
 }
 
 export function AdminPanelView(props: AdminPanelProps) {
@@ -145,6 +202,7 @@ export function AdminPanelView(props: AdminPanelProps) {
     getAllChangeRequests,
     approveChangeRequest,
     rejectChangeRequest,
+    onOpenStaffManager,
   } = props;
 
   const { showToast, ToastComponent } = useToast();
@@ -162,8 +220,9 @@ export function AdminPanelView(props: AdminPanelProps) {
   const [requestStatus, setRequestStatus] = React.useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
   const [actionFilter, setActionFilter] = React.useState('');
 
-  // Active manage modal
-  const [managedUserId, setManagedUserId] = React.useState<string | null>(null);
+  // Selected user: shown in right pane on desktop (lg+) and modal on mobile (< lg)
+  const [selectedUserId, setSelectedUserId] = React.useState<string | null>(null);
+  const [mobileModalOpen, setMobileModalOpen] = React.useState(false);
 
   const currentProfile = profiles.find((p) => p.id === currentUser?.id);
   const isAdmin = isAdminRole(currentProfile?.role);
@@ -192,8 +251,6 @@ export function AdminPanelView(props: AdminPanelProps) {
         setRequests(data);
         if (activeStatus === 'pending') {
           setPendingCount(data.length);
-        } else {
-          setPendingCount(data.filter((r) => r.status === 'pending').length);
         }
       } catch (e) {
         setErrorMsg(getErrorMessage(e, 'Change requests are unavailable. Ensure migration 0023 is applied.'));
@@ -238,6 +295,8 @@ export function AdminPanelView(props: AdminPanelProps) {
     else if (tab === 'activity') loadActivity();
   }, [isAdmin, tab, loadRequests, loadActivity]);
 
+  const studentMap = React.useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+
   const linksByParent = React.useMemo(() => {
     const map = new Map<string, string[]>();
     parentLinks.forEach((l) => {
@@ -248,26 +307,39 @@ export function AdminPanelView(props: AdminPanelProps) {
     return map;
   }, [parentLinks]);
 
+  const visibleUsers = React.useMemo(
+    () => (isSuperAdmin ? allUsers : allUsers.filter((u) => !isAdminRole(u.role))),
+    [allUsers, isSuperAdmin]
+  );
+
+  const unlinkedParentsCount = React.useMemo(
+    () => visibleUsers.filter((u) => u.role === 'parent' && !u.disabled_at && (linksByParent.get(u.user_id)?.length || 0) === 0).length,
+    [visibleUsers, linksByParent]
+  );
+
+  const disabledCount = React.useMemo(() => visibleUsers.filter((u) => Boolean(u.disabled_at)).length, [visibleUsers]);
+
   const filteredUsers = React.useMemo(() => {
     const q = peopleQuery.trim().toLowerCase();
-    return allUsers.filter((u) => {
-      if (!isSuperAdmin && isAdminRole(u.role)) return false;
+    return visibleUsers.filter((u) => {
+      const linkCount = linksByParent.get(u.user_id)?.length || 0;
       if (peopleFilter === 'parent' && u.role !== 'parent') return false;
+      if (peopleFilter === 'unlinked' && !(u.role === 'parent' && !u.disabled_at && linkCount === 0)) return false;
       if (peopleFilter === 'staff' && !['coach', 'captain', 'senior_player'].includes(u.role)) return false;
       if (peopleFilter === 'admin' && !isAdminRole(u.role)) return false;
       if (peopleFilter === 'disabled' && !u.disabled_at) return false;
       if (!q) return true;
       return (u.full_name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
     });
-  }, [allUsers, isSuperAdmin, peopleFilter, peopleQuery]);
+  }, [visibleUsers, peopleFilter, peopleQuery, linksByParent]);
 
-  const managedUser = React.useMemo(() => allUsers.find((u) => u.user_id === managedUserId) || null, [allUsers, managedUserId]);
+  // Keep desktop inspector populated when viewing People
+  const activeUser = React.useMemo(() => {
+    if (!selectedUserId) return filteredUsers[0] || null;
+    return allUsers.find((u) => u.user_id === selectedUserId) || filteredUsers[0] || null;
+  }, [allUsers, filteredUsers, selectedUserId]);
 
-  const parentCount = React.useMemo(() => allUsers.filter((u) => u.role === 'parent').length, [allUsers]);
-  const visibleTotal = React.useMemo(
-    () => (isSuperAdmin ? allUsers.length : allUsers.filter((u) => !isAdminRole(u.role)).length),
-    [allUsers, isSuperAdmin]
-  );
+  const groupedLogs = React.useMemo(() => groupLogsByDay(logs), [logs]);
 
   if (!isAdmin) {
     return (
@@ -296,64 +368,167 @@ export function AdminPanelView(props: AdminPanelProps) {
     );
   }
 
+  function openUserInspector(userId: string) {
+    setSelectedUserId(userId);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileModalOpen(true);
+    }
+  }
+
+  const inspectorNode = activeUser ? (
+    <AccountInspector
+      user={activeUser}
+      isSelf={activeUser.user_id === currentUser?.id}
+      isSuperAdmin={isSuperAdmin}
+      students={students}
+      studentMap={studentMap}
+      linkedStudentIds={linksByParent.get(activeUser.user_id) || []}
+      onChangeRole={async (newRole) => {
+        await changeUserRole(activeUser.user_id, newRole);
+        showToast(`Role updated to ${roleDisplay(newRole)}`);
+        await loadUsers();
+      }}
+      onPromote={async (role) => {
+        await promoteToAdmin(activeUser.user_id, role);
+        showToast(`Promoted to ${roleDisplay(role)}`);
+        await loadUsers();
+      }}
+      onRevoke={async () => {
+        await revokeAdmin(activeUser.user_id, 'parent');
+        showToast('Admin privileges revoked');
+        await loadUsers();
+      }}
+      onToggleStatus={async (disable) => {
+        await toggleAccountStatus(activeUser.user_id, disable);
+        showToast(disable ? 'Account disabled' : 'Account re-enabled');
+        await loadUsers();
+      }}
+      onLinkStudent={async (studentId) => {
+        await manualLinkParentStudent(activeUser.user_id, studentId);
+        showToast('Student linked to parent');
+      }}
+      onUnlinkStudent={async (studentId) => {
+        await removeParentStudentLink(activeUser.user_id, studentId);
+        showToast('Student link removed');
+      }}
+      getActiveLinkingCodes={getActiveLinkingCodes}
+      revokeLinkingCode={revokeLinkingCode}
+      showToast={showToast}
+    />
+  ) : (
+    <div className="p-8 text-center">
+      <Users size={28} color="#9CA3AF" className="mx-auto mb-2 opacity-60" />
+      <p className="text-xs text-[var(--ack-muted)]">Select an account from the list to inspect or manage it.</p>
+    </div>
+  );
+
+  const kpiCards = [
+    {
+      label: 'Total Users',
+      value: visibleUsers.length,
+      icon: Users,
+      tint: ROYAL,
+      active: tab === 'people' && peopleFilter === 'all',
+      onClick: () => {
+        setTab('people');
+        setPeopleFilter('all');
+      },
+    },
+    {
+      label: 'Unlinked Parents',
+      value: unlinkedParentsCount,
+      icon: unlinkedParentsCount > 0 ? AlertTriangle : Link,
+      tint: unlinkedParentsCount > 0 ? WARNING : SUCCESS,
+      active: tab === 'people' && peopleFilter === 'unlinked',
+      onClick: () => {
+        setTab('people');
+        setPeopleFilter('unlinked');
+      },
+    },
+    {
+      label: 'Pending Requests',
+      value: pendingCount,
+      icon: ClipboardCheck,
+      tint: pendingCount > 0 ? DANGER : ROYAL,
+      active: tab === 'requests',
+      onClick: () => {
+        setTab('requests');
+        setRequestStatus('pending');
+      },
+    },
+    {
+      label: 'Disabled',
+      value: disabledCount,
+      icon: XCircle,
+      tint: disabledCount > 0 ? DANGER : '#6B7280',
+      active: tab === 'people' && peopleFilter === 'disabled',
+      onClick: () => {
+        setTab('people');
+        setPeopleFilter('disabled');
+      },
+    },
+  ];
+
   return (
-    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl mx-auto pb-24 sm:pb-8">
+    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-6xl mx-auto pb-24 sm:pb-8">
       {ToastComponent}
 
-      {/* Compact Summary Strip */}
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <p className="text-xs text-[var(--ack-muted)]">Manage users, parent links, change requests, and audit history</p>
-        <span
-          className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shrink-0"
-          style={{ background: isSuperAdmin ? GOLD : ROYAL, color: isSuperAdmin ? NAVY : '#fff' }}
-        >
-          {isSuperAdmin ? 'Super Admin' : 'Admin'}
-        </span>
+      {/* Top Meta Row */}
+      <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+        <p className="text-xs text-[var(--ack-muted)]">Accounts, parent links, update requests &amp; audit log</p>
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenStaffManager && (
+            <button
+              type="button"
+              onClick={onOpenStaffManager}
+              className="px-2.5 py-1 rounded-full text-[11px] font-bold border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
+              style={{ color: ROYAL }}
+            >
+              Staff &amp; Permissions ↗
+            </button>
+          )}
+          <span
+            className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0"
+            style={{ background: isSuperAdmin ? GOLD : ROYAL, color: isSuperAdmin ? NAVY : '#fff' }}
+          >
+            {isSuperAdmin ? 'Super Admin' : 'Admin'}
+          </span>
+        </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5 mb-4">
-        <button
-          type="button"
-          onClick={() => {
-            setTab('people');
-            setPeopleFilter('all');
-          }}
-          className="rounded-2xl p-3 text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
-        >
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ack-muted)]">Users</p>
-          <p
-            className="text-xl font-extrabold tabular-nums mt-0.5"
-            style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
-          >
-            {visibleTotal}
-          </p>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setTab('people');
-            setPeopleFilter('parent');
-          }}
-          className="rounded-2xl p-3 text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
-        >
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ack-muted)]">Parents</p>
-          <p className="text-xl font-extrabold tabular-nums mt-0.5" style={{ color: ROYAL, fontFamily: 'Poppins, sans-serif' }}>
-            {parentCount}
-          </p>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('requests')}
-          className="rounded-2xl p-3 text-left border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
-        >
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ack-muted)]">Pending</p>
-          <p
-            className="text-xl font-extrabold tabular-nums mt-0.5"
-            style={{ color: pendingCount > 0 ? DANGER : 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}
-          >
-            {pendingCount}
-          </p>
-        </button>
+      {/* 4 Icon-Anchored KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+        {kpiCards.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={kpi.onClick}
+              className="rounded-2xl p-3 text-left border bg-[var(--ack-card)] transition active:scale-[0.98]"
+              style={{
+                borderColor: kpi.active ? kpi.tint : 'var(--ack-border)',
+                boxShadow: kpi.active ? `0 0 0 1px ${kpi.tint}` : 'none',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ack-muted)] truncate">{kpi.label}</span>
+                <span className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${kpi.tint}1A` }}>
+                  <Icon size={13} color={kpi.tint} />
+                </span>
+              </div>
+              <p
+                className="text-xl font-extrabold tabular-nums"
+                style={{
+                  color: kpi.value > 0 && (kpi.tint === DANGER || kpi.tint === WARNING) ? kpi.tint : 'var(--ack-heading)',
+                  fontFamily: 'Poppins, sans-serif',
+                }}
+              >
+                {kpi.value}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
       {/* 3 Clean Segmented Tabs */}
@@ -402,108 +577,157 @@ export function AdminPanelView(props: AdminPanelProps) {
         </div>
       )}
 
-      {/* TAB 1: PEOPLE */}
+      {/* TAB 1: PEOPLE (Responsive Split-Pane on Desktop, Cards + Modal on Mobile) */}
       {tab === 'people' && (
-        <div>
-          <div className="flex gap-2 mb-3 items-center">
-            <div className="relative flex-1">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
-              <input
-                type="text"
-                className={`${inputCls} pl-8 text-xs`}
-                placeholder="Search by name or email…"
-                value={peopleQuery}
-                onChange={(e) => setPeopleQuery(e.target.value)}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={loadUsers}
-              className="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
-              title="Refresh users"
-            >
-              <RefreshCw size={14} color={ROYAL} className={loading ? 'animate-spin' : ''} />
-            </button>
-          </div>
-
-          <div className="flex gap-1.5 mb-3 overflow-x-auto pb-1">
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'parent', label: 'Parents' },
-                { id: 'staff', label: 'Staff' },
-                ...(isSuperAdmin ? [{ id: 'admin' as const, label: 'Admins' }] : []),
-                { id: 'disabled', label: 'Disabled' },
-              ] as const
-            ).map((f) => (
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-4 lg:items-start">
+          <div className="min-w-0">
+            <div className="flex gap-2 mb-3 items-center">
+              <div className="relative flex-1">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
+                <input
+                  type="text"
+                  className={`${inputCls} pl-8 text-xs`}
+                  placeholder="Search by name or email…"
+                  value={peopleQuery}
+                  onChange={(e) => setPeopleQuery(e.target.value)}
+                />
+              </div>
               <button
-                key={f.id}
                 type="button"
-                onClick={() => setPeopleFilter(f.id)}
-                className="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0"
-                style={
-                  peopleFilter === f.id
-                    ? { background: ROYAL, color: '#fff' }
-                    : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
-                }
+                onClick={loadUsers}
+                className="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--ack-border)] bg-[var(--ack-card)] shrink-0"
+                title="Refresh users"
               >
-                {f.label}
+                <RefreshCw size={14} color={ROYAL} className={loading ? 'animate-spin' : ''} />
               </button>
-            ))}
+            </div>
+
+            <div className="flex gap-1.5 mb-3 overflow-x-auto pb-1">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'parent', label: 'Parents' },
+                  { id: 'unlinked', label: `Unlinked${unlinkedParentsCount > 0 ? ` (${unlinkedParentsCount})` : ''}` },
+                  { id: 'staff', label: 'Staff' },
+                  ...(isSuperAdmin ? [{ id: 'admin' as const, label: 'Admins' }] : []),
+                  { id: 'disabled', label: 'Disabled' },
+                ] as const
+              ).map((f) => {
+                const isActive = peopleFilter === f.id;
+                const highlightWarn = f.id === 'unlinked' && unlinkedParentsCount > 0 && !isActive;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setPeopleFilter(f.id)}
+                    className="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition"
+                    style={
+                      isActive
+                        ? { background: f.id === 'unlinked' ? WARNING : ROYAL, color: '#fff' }
+                        : highlightWarn
+                          ? { background: `${WARNING}18`, color: '#B45309' }
+                          : { background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }
+                    }
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Card className="overflow-hidden divide-y divide-[var(--ack-border)]">
+              {filteredUsers.map((u) => {
+                const badge = roleBadgeStyle(u.role);
+                const childIds = linksByParent.get(u.user_id) || [];
+                const childNames = childIds.map((id) => studentMap.get(id)).filter((s): s is Student => Boolean(s));
+                const isSelf = u.user_id === currentUser?.id;
+                const isSelected = activeUser?.user_id === u.user_id;
+                const isUnlinkedParent = u.role === 'parent' && !u.disabled_at && childIds.length === 0;
+                return (
+                  <button
+                    key={u.user_id}
+                    type="button"
+                    onClick={() => openUserInspector(u.user_id)}
+                    className={`w-full p-3.5 flex items-start gap-3 text-left transition ${u.disabled_at ? 'opacity-70' : ''}`}
+                    style={{
+                      background: isSelected ? `${ROYAL}0D` : 'transparent',
+                      borderLeft: isSelected ? `3px solid ${ROYAL}` : '3px solid transparent',
+                    }}
+                  >
+                    <Avatar name={u.full_name || u.email || '?'} size={36} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="text-sm font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+                          {u.full_name || 'Unnamed User'}
+                        </p>
+                        {isSelf && <span className="text-[10px] font-bold text-[var(--ack-muted)]">(You)</span>}
+                        {u.disabled_at && (
+                          <span
+                            className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full"
+                            style={{ background: `${DANGER}18`, color: DANGER }}
+                          >
+                            Disabled
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[var(--ack-muted)] truncate">{u.email}</p>
+                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style={{ background: badge.bg, color: badge.color }}
+                        >
+                          {roleDisplay(u.role)}
+                        </span>
+                        {isUnlinkedParent && (
+                          <span
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                            style={{ background: `${WARNING}1E`, color: '#B45309' }}
+                          >
+                            <AlertTriangle size={10} /> Needs Link
+                          </span>
+                        )}
+                        {u.role === 'parent' && childNames.length > 0 && (
+                          <>
+                            {childNames.slice(0, 2).map((st) => (
+                              <span
+                                key={st.id}
+                                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--ack-surface-2)] text-[var(--ack-text)] truncate max-w-[140px]"
+                              >
+                                {displayName(st)}
+                              </span>
+                            ))}
+                            {childNames.length > 2 && (
+                              <span className="text-[10px] font-bold text-[var(--ack-muted)]">+{childNames.length - 2} more</span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-bold shrink-0 self-center lg:hidden" style={{ color: ROYAL }}>
+                      Manage ›
+                    </span>
+                  </button>
+                );
+              })}
+              {!loading && filteredUsers.length === 0 && (
+                <p className="p-8 text-sm text-center text-[var(--ack-muted)]">
+                  {peopleFilter === 'unlinked' ? 'Every active parent is linked to at least one student.' : 'No matching accounts found.'}
+                </p>
+              )}
+              {loading && allUsers.length === 0 && <p className="p-8 text-sm text-center text-[var(--ack-muted)]">Loading accounts…</p>}
+            </Card>
           </div>
 
-          <Card className="overflow-hidden divide-y divide-[var(--ack-border)]">
-            {filteredUsers.map((u) => {
-              const badge = roleBadgeStyle(u.role);
-              const childCount = linksByParent.get(u.user_id)?.length || 0;
-              const isSelf = u.user_id === currentUser?.id;
-              return (
-                <div key={u.user_id} className="p-3.5 flex items-center gap-3">
-                  <Avatar name={u.full_name || u.email || '?'} size={36} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <p className="text-sm font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
-                        {u.full_name || 'Unnamed User'}
-                      </p>
-                      {isSelf && <span className="text-[10px] font-bold text-[var(--ack-muted)]">(You)</span>}
-                      {u.disabled_at && (
-                        <span
-                          className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full"
-                          style={{ background: `${DANGER}18`, color: DANGER }}
-                        >
-                          Disabled
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[var(--ack-muted)] truncate">{u.email}</p>
-                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: badge.bg, color: badge.color }}>
-                        {roleDisplay(u.role)}
-                      </span>
-                      {u.role === 'parent' && (
-                        <span className="text-[10px] text-[var(--ack-muted)] flex items-center gap-1">
-                          <Link size={10} /> {childCount} child{childCount === 1 ? '' : 'ren'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setManagedUserId(u.user_id)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--ack-border)] bg-[var(--ack-surface-2)] hover:border-[#245477]/40 shrink-0"
-                    style={{ color: ROYAL }}
-                  >
-                    Manage
-                  </button>
-                </div>
-              );
-            })}
-            {!loading && filteredUsers.length === 0 && (
-              <p className="p-8 text-sm text-center text-[var(--ack-muted)]">No matching accounts found.</p>
-            )}
-            {loading && allUsers.length === 0 && <p className="p-8 text-sm text-center text-[var(--ack-muted)]">Loading accounts…</p>}
-          </Card>
+          {/* Desktop Right-Pane Live Inspector */}
+          <Card className="hidden lg:block sticky top-20 overflow-hidden">{inspectorNode}</Card>
         </div>
+      )}
+
+      {/* Mobile Inspector Modal */}
+      {mobileModalOpen && activeUser && (
+        <Modal title="Manage Account" onClose={() => setMobileModalOpen(false)} wide>
+          {inspectorNode}
+        </Modal>
       )}
 
       {/* TAB 2: REQUESTS */}
@@ -524,6 +748,7 @@ export function AdminPanelView(props: AdminPanelProps) {
                   }
                 >
                   {st}
+                  {st === 'pending' && pendingCount > 0 ? ` (${pendingCount})` : ''}
                 </button>
               ))}
             </div>
@@ -539,6 +764,7 @@ export function AdminPanelView(props: AdminPanelProps) {
 
           <ChangeRequestsList
             requests={requests}
+            statusFilter={requestStatus}
             loading={loading}
             onApprove={async (id, note) => {
               const res = await approveChangeRequest(id, note);
@@ -557,7 +783,7 @@ export function AdminPanelView(props: AdminPanelProps) {
         </div>
       )}
 
-      {/* TAB 3: ACTIVITY */}
+      {/* TAB 3: ACTIVITY (Grouped by Day + Relative Timestamps) */}
       {tab === 'activity' && (
         <div>
           <div className="flex items-center gap-2 mb-3">
@@ -588,91 +814,69 @@ export function AdminPanelView(props: AdminPanelProps) {
             </button>
           </div>
 
-          <Card className="overflow-hidden divide-y divide-[var(--ack-border)]">
-            {logs.map((log) => {
-              const badge = actionBadgeStyle(log.action_type);
-              return (
-                <div key={log.id} className="p-3.5 flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <span
-                      className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mb-1"
-                      style={{ background: badge.bg, color: badge.color }}
-                    >
-                      {formatActionType(log.action_type)}
-                    </span>
-                    <p className="text-xs font-medium text-[var(--ack-heading)]">
-                      {log.description || `${log.performed_by_name || 'System'} → ${log.target_user_name || 'User'}`}
-                    </p>
-                    <p className="text-[10px] text-[var(--ack-muted)] mt-0.5">
-                      {log.performed_by_name || 'System'} · {new Date(log.performed_at).toLocaleString()}
-                    </p>
-                  </div>
+          {!loading && groupedLogs.length === 0 ? (
+            <Card className="p-8 text-center">
+              <Activity size={26} color="#9CA3AF" className="mx-auto mb-2 opacity-60" />
+              <p className="text-sm text-[var(--ack-muted)]">No activity recorded for this filter yet.</p>
+            </Card>
+          ) : loading && logs.length === 0 ? (
+            <Card className="p-8 text-center">
+              <p className="text-sm text-[var(--ack-muted)]">Loading activity…</p>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {groupedLogs.map((group) => (
+                <div key={group.label}>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--ack-muted)] px-1 mb-2">{group.label}</p>
+                  <Card className="overflow-hidden divide-y divide-[var(--ack-border)]">
+                    {group.items.map((log) => {
+                      const badge = actionBadgeStyle(log.action_type);
+                      return (
+                        <div key={log.id} className="p-3.5 flex items-start gap-3">
+                          <span className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style={{ background: badge.dot }} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                              <span
+                                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                style={{ background: badge.bg, color: badge.color }}
+                              >
+                                {formatActionType(log.action_type)}
+                              </span>
+                              <span
+                                className="text-[10px] font-medium text-[var(--ack-muted)] tabular-nums shrink-0"
+                                title={new Date(log.performed_at).toLocaleString()}
+                              >
+                                {relativeTime(log.performed_at)}
+                              </span>
+                            </div>
+                            <p className="text-xs font-medium text-[var(--ack-heading)]">
+                              {log.description || `${log.performed_by_name || 'System'} → ${log.target_user_name || 'User'}`}
+                            </p>
+                            <p className="text-[10px] text-[var(--ack-muted)] mt-0.5">by {log.performed_by_name || 'System'}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </Card>
                 </div>
-              );
-            })}
-            {!loading && logs.length === 0 && (
-              <p className="p-8 text-sm text-center text-[var(--ack-muted)]">No activity recorded for this filter yet.</p>
-            )}
-            {loading && logs.length === 0 && <p className="p-8 text-sm text-center text-[var(--ack-muted)]">Loading activity…</p>}
-          </Card>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-
-      {/* UNIFIED MANAGE USER MODAL */}
-      {managedUser && (
-        <ManageUserModal
-          user={managedUser}
-          isSelf={managedUser.user_id === currentUser?.id}
-          isSuperAdmin={isSuperAdmin}
-          students={students}
-          linkedStudentIds={linksByParent.get(managedUser.user_id) || []}
-          onClose={() => setManagedUserId(null)}
-          onChangeRole={async (newRole) => {
-            await changeUserRole(managedUser.user_id, newRole);
-            showToast(`Role updated to ${roleDisplay(newRole)}`);
-            await loadUsers();
-          }}
-          onPromote={async (role) => {
-            await promoteToAdmin(managedUser.user_id, role);
-            showToast(`Promoted to ${roleDisplay(role)}`);
-            await loadUsers();
-          }}
-          onRevoke={async () => {
-            await revokeAdmin(managedUser.user_id, 'parent');
-            showToast('Admin privileges revoked');
-            await loadUsers();
-          }}
-          onToggleStatus={async (disable) => {
-            await toggleAccountStatus(managedUser.user_id, disable);
-            showToast(disable ? 'Account disabled' : 'Account re-enabled');
-            await loadUsers();
-          }}
-          onLinkStudent={async (studentId) => {
-            await manualLinkParentStudent(managedUser.user_id, studentId);
-            showToast('Student linked to parent');
-          }}
-          onUnlinkStudent={async (studentId) => {
-            await removeParentStudentLink(managedUser.user_id, studentId);
-            showToast('Student link removed');
-          }}
-          getActiveLinkingCodes={getActiveLinkingCodes}
-          revokeLinkingCode={revokeLinkingCode}
-          showToast={showToast}
-        />
       )}
     </div>
   );
 }
 
-// ─── Unified Manage User Modal ───────────────────────────────────────────────
+// ─── Shared Account Inspector (Desktop Split-Pane + Mobile Modal) ────────────
 
-interface ManageUserModalProps {
+interface AccountInspectorProps {
   user: AdminUserRow;
   isSelf: boolean;
   isSuperAdmin: boolean;
   students: Student[];
+  studentMap: Map<string, Student>;
   linkedStudentIds: string[];
-  onClose: () => void;
   onChangeRole: (newRole: string) => Promise<void>;
   onPromote: (role: 'admin' | 'super_admin') => Promise<void>;
   onRevoke: () => Promise<void>;
@@ -684,13 +888,13 @@ interface ManageUserModalProps {
   showToast: (msg: string, variant?: 'success' | 'error' | 'info') => void;
 }
 
-function ManageUserModal({
+function AccountInspector({
   user,
   isSelf,
   isSuperAdmin,
   students,
+  studentMap,
   linkedStudentIds,
-  onClose,
   onChangeRole,
   onPromote,
   onRevoke,
@@ -700,14 +904,18 @@ function ManageUserModal({
   getActiveLinkingCodes,
   revokeLinkingCode,
   showToast,
-}: ManageUserModalProps) {
+}: AccountInspectorProps) {
   const [busy, setBusy] = React.useState(false);
   const [studentSearch, setStudentSearch] = React.useState('');
   const [codesForStudent, setCodesForStudent] = React.useState<Student | null>(null);
   const [confirmAction, setConfirmAction] = React.useState<'disable' | 'enable' | 'revoke' | null>(null);
 
+  React.useEffect(() => {
+    setStudentSearch('');
+    setConfirmAction(null);
+  }, [user.user_id]);
+
   const isTargetAdmin = isAdminRole(user.role);
-  const studentMap = React.useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const linkedStudents = React.useMemo(
     () => linkedStudentIds.map((id) => studentMap.get(id)).filter((s): s is Student => Boolean(s)),
     [linkedStudentIds, studentMap]
@@ -735,14 +943,14 @@ function ManageUserModal({
   }
 
   return (
-    <Modal title="Manage Account" onClose={onClose} wide>
+    <div className="p-4">
       <div className="flex items-center gap-3 mb-4 pb-4 border-b border-[var(--ack-border)]">
         <Avatar name={user.full_name || user.email || '?'} size={44} />
         <div className="min-w-0 flex-1">
-          <p className="text-base font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
+          <p className="text-sm font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
             {user.full_name || 'Unnamed User'}
           </p>
-          <p className="text-xs text-[var(--ack-muted)] truncate">{user.email}</p>
+          <p className="text-[11px] text-[var(--ack-muted)] truncate">{user.email}</p>
         </div>
         <span className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0" style={roleBadgeStyle(user.role)}>
           {roleDisplay(user.role)}
@@ -752,7 +960,7 @@ function ManageUserModal({
       {/* Role Section */}
       {!isSelf && (
         <div className="mb-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--ack-muted)] mb-2">Role</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--ack-muted)] mb-2">Role</p>
           {!isTargetAdmin ? (
             <div className="space-y-2">
               <div className="flex gap-1.5 flex-wrap">
@@ -762,7 +970,7 @@ function ManageUserModal({
                     type="button"
                     disabled={busy || user.role === opt.value}
                     onClick={() => run(() => onChangeRole(opt.value), 'Failed to change role')}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold border transition disabled:opacity-50"
+                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition disabled:opacity-60"
                     style={
                       user.role === opt.value
                         ? { background: ROYAL, color: '#fff', borderColor: ROYAL }
@@ -774,17 +982,15 @@ function ManageUserModal({
                 ))}
               </div>
               {isSuperAdmin && !user.disabled_at && (
-                <div className="flex gap-2 pt-1 flex-wrap">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => run(() => onPromote('admin'), 'Failed to promote to Admin')}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-[var(--ack-border)]"
-                    style={{ color: NAVY, background: 'var(--ack-card)' }}
-                  >
-                    <Shield size={13} /> Promote to Admin
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(() => onPromote('admin'), 'Failed to promote to Admin')}
+                  className="px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border border-[var(--ack-border)]"
+                  style={{ color: NAVY, background: 'var(--ack-card)' }}
+                >
+                  <Shield size={12} /> Promote to Admin
+                </button>
               )}
             </div>
           ) : isSuperAdmin ? (
@@ -806,13 +1012,20 @@ function ManageUserModal({
       {/* Linked Children Section (for parents) */}
       {user.role === 'parent' && (
         <div className="mb-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--ack-muted)] mb-2">
-            Linked Children ({linkedStudents.length})
-          </p>
-          <div className="space-y-2 mb-3">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--ack-muted)]">
+              Linked Children ({linkedStudents.length})
+            </p>
+            {linkedStudents.length === 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: `${WARNING}1E`, color: '#B45309' }}>
+                Needs Link
+              </span>
+            )}
+          </div>
+          <div className="space-y-1.5 mb-2.5">
             {linkedStudents.map((st) => (
-              <div key={st.id} className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--ack-surface-2)]">
-                <Avatar name={displayName(st)} size={28} />
+              <div key={st.id} className="flex items-center gap-2 p-2 rounded-xl bg-[var(--ack-surface-2)]">
+                <Avatar name={displayName(st)} size={26} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
                     {displayName(st)}
@@ -838,15 +1051,14 @@ function ManageUserModal({
                 </button>
               </div>
             ))}
-            {linkedStudents.length === 0 && <p className="text-xs text-[var(--ack-muted)] py-2">No students linked to this parent yet.</p>}
           </div>
 
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ack-muted)] pointer-events-none" />
             <input
               type="text"
               className={`${inputCls} pl-8 text-xs`}
-              placeholder="Search student name or admission ID to link…"
+              placeholder="Search student to link…"
               value={studentSearch}
               onChange={(e) => setStudentSearch(e.target.value)}
             />
@@ -891,17 +1103,17 @@ function ManageUserModal({
         <div className="pt-4 border-t border-[var(--ack-border)] flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold" style={{ color: 'var(--ack-heading)' }}>
-              {user.disabled_at ? 'Account is disabled' : 'Account is active'}
+              {user.disabled_at ? 'Account disabled' : 'Account active'}
             </p>
-            <p className="text-[11px] text-[var(--ack-muted)]">
-              {user.disabled_at ? 'Re-enable to restore sign-in access.' : 'Disable to immediately block sign-in.'}
+            <p className="text-[10px] text-[var(--ack-muted)]">
+              {user.disabled_at ? 'Restore sign-in access.' : 'Immediately block sign-in.'}
             </p>
           </div>
           <button
             type="button"
             disabled={busy}
             onClick={() => setConfirmAction(user.disabled_at ? 'enable' : 'disable')}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0"
+            className="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0"
             style={user.disabled_at ? { background: `${SUCCESS}1A`, color: '#15803D' } : { background: `${DANGER}14`, color: DANGER }}
           >
             {user.disabled_at ? 'Re-enable' : 'Disable'}
@@ -960,20 +1172,22 @@ function ManageUserModal({
           }
         />
       )}
-    </Modal>
+    </div>
   );
 }
 
-// ─── Change Requests List ────────────────────────────────────────────────────
+// ─── Change Requests List (Visual Diff Cards) ────────────────────────────────
 
 function ChangeRequestsList({
   requests,
+  statusFilter,
   loading,
   onApprove,
   onReject,
   showToast,
 }: {
   requests: ParentChangeRequest[];
+  statusFilter: 'pending' | 'approved' | 'rejected' | 'all';
   loading: boolean;
   onApprove: (id: string, note?: string) => Promise<void>;
   onReject: (id: string, note?: string) => Promise<void>;
@@ -1004,7 +1218,21 @@ function ChangeRequestsList({
     return <p className="p-8 text-sm text-center text-[var(--ack-muted)]">Loading requests…</p>;
   }
   if (requests.length === 0) {
-    return <p className="p-8 text-sm text-center text-[var(--ack-muted)]">No change requests here right now.</p>;
+    return (
+      <Card className="p-8 text-center">
+        {statusFilter === 'pending' ? (
+          <>
+            <CheckCircle size={28} color={SUCCESS} className="mx-auto mb-2" />
+            <p className="text-sm font-bold" style={{ color: 'var(--ack-heading)' }}>
+              All caught up!
+            </p>
+            <p className="text-xs text-[var(--ack-muted)] mt-0.5">No pending parent change requests right now.</p>
+          </>
+        ) : (
+          <p className="text-sm text-[var(--ack-muted)]">No change requests found for this filter.</p>
+        )}
+      </Card>
+    );
   }
 
   return (
@@ -1014,13 +1242,13 @@ function ChangeRequestsList({
         const isBusy = busyId === req.id;
         return (
           <Card key={req.id} className="p-4">
-            <div className="flex items-start justify-between gap-2 mb-2">
+            <div className="flex items-start justify-between gap-2 mb-2.5">
               <div className="min-w-0">
                 <p className="text-sm font-bold truncate" style={{ color: 'var(--ack-heading)' }}>
                   {req.student_name}
                 </p>
                 <p className="text-[11px] text-[var(--ack-muted)]">
-                  {fieldLabelFor(req.field_name)} · by {req.parent_name || 'Parent'} · {new Date(req.submitted_at).toLocaleDateString()}
+                  {fieldLabelFor(req.field_name)} · by {req.parent_name || 'Parent'} · {relativeTime(req.submitted_at)}
                 </p>
               </div>
               <span
@@ -1037,16 +1265,17 @@ function ChangeRequestsList({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 text-xs">
-              <div className="rounded-xl p-2.5 bg-[var(--ack-surface-2)]">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-3 text-xs">
+              <div className="flex-1 rounded-xl p-2.5 bg-[var(--ack-surface-2)] min-w-0">
                 <p className="text-[10px] font-bold uppercase text-[var(--ack-muted)] mb-0.5">Current</p>
-                <p className="text-[var(--ack-text)] break-words">{req.old_value || '—'}</p>
+                <p className="text-[var(--ack-muted)] line-through break-words">{req.old_value || '—'}</p>
               </div>
-              <div className="rounded-xl p-2.5" style={{ background: `${ROYAL}10` }}>
+              <ArrowRight size={14} color={ROYAL} className="hidden sm:block shrink-0" />
+              <div className="flex-1 rounded-xl p-2.5 min-w-0" style={{ background: `${ROYAL}12` }}>
                 <p className="text-[10px] font-bold uppercase mb-0.5" style={{ color: ROYAL }}>
                   Requested
                 </p>
-                <p className="font-semibold break-words" style={{ color: 'var(--ack-heading)' }}>
+                <p className="font-bold break-words" style={{ color: 'var(--ack-heading)' }}>
                   {req.new_value}
                 </p>
               </div>
