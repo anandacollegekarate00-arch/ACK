@@ -1,8 +1,27 @@
 import React from 'react';
-import { Bell, Calendar, Edit3, Mail, Phone, KeyRound, Moon, LogOut, Shield, Plus, Trash2, ChevronRight, BookOpen } from '../icons';
-import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
+import {
+  Bell,
+  Calendar,
+  Edit3,
+  Mail,
+  Phone,
+  KeyRound,
+  Moon,
+  LogOut,
+  Shield,
+  Plus,
+  Trash2,
+  ChevronRight,
+  BookOpen,
+  Search,
+  Trophy,
+  X,
+  FileText,
+} from '../icons';
+import { Avatar, Card, PrimaryButton, Field, inputCls, Modal, ConfirmDialog, StatCard } from '../components/ui';
 import { WEEKDAY_LABELS } from '../lib/attendance';
-import { ROYAL, DANGER } from '../lib/theme';
+import { ROYAL, GOLD, DANGER } from '../lib/theme';
+import { getErrorMessage } from '../lib/errors';
 import { isAdminRole, isStaffRole } from '../lib/permissions';
 import { StudentProfilePage } from './/students';
 import { UserManagementPanel } from './userManagement';
@@ -524,7 +543,24 @@ export function ParentView({
 
 // ─── Club History ────────────────────────────────────────────────────────────
 
-function YearFormModal({ existing = undefined, onClose, onSave }) {
+type HistorySection = 'achievement' | 'other';
+type HistoryFilter = 'all' | HistorySection;
+
+interface HistoryEntry {
+  id: string;
+  history_id: string;
+  section: string;
+  title: string;
+  description?: string | null;
+}
+
+const HISTORY_FILTERS: { id: HistoryFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'achievement', label: 'Achievements' },
+  { id: 'other', label: 'Other' },
+];
+
+function YearFormModal({ existing = undefined, existingYears = [], onClose, onSave }) {
   const currentYear = new Date().getFullYear();
   const [year, setYear] = React.useState(existing?.year ?? currentYear);
   const [captain, setCaptain] = React.useState(existing?.captain ?? '');
@@ -536,15 +572,21 @@ function YearFormModal({ existing = undefined, onClose, onSave }) {
 
   async function submit() {
     setError('');
-    if (!year || year < 1900 || year > 2100) {
-      setError('Enter a valid year.');
+    const numYear = Number(year);
+    if (!Number.isInteger(numYear) || numYear < 1900 || numYear > 2100) {
+      setError('Enter a valid year between 1900 and 2100.');
+      return;
+    }
+    const isDuplicate = existingYears.some((y) => y === numYear && (!existing || existing.year !== numYear));
+    if (isDuplicate) {
+      setError(`A history record for ${numYear} already exists.`);
       return;
     }
     setSaving(true);
     try {
       await onSave({
         ...(existing ? { id: existing.id } : {}),
-        year: Number(year),
+        year: numYear,
         captain: captain.trim() || null,
         vice_captain: viceCaptain.trim() || null,
         coach: coach.trim() || null,
@@ -552,30 +594,44 @@ function YearFormModal({ existing = undefined, onClose, onSave }) {
       });
       onClose();
     } catch (e) {
-      setError(e.message || 'Something went wrong.');
+      setError(getErrorMessage(e, 'Could not save year record.'));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Modal title={existing ? 'Edit Year' : 'Add Year'} onClose={onClose}>
+    <Modal title={existing ? `Edit ${existing.year}` : 'Add Year'} onClose={onClose}>
       <Field label="Year">
-        <input type="number" className={inputCls} value={year} onChange={(e) => setYear(Number(e.target.value))} min={1900} max={2100} />
+        <input
+          type="number"
+          className={inputCls}
+          value={year}
+          onChange={(e) => setYear(Number(e.target.value))}
+          min={1900}
+          max={2100}
+          autoFocus
+        />
       </Field>
-      <Field label="Captain">
-        <input className={inputCls} value={captain} onChange={(e) => setCaptain(e.target.value)} placeholder="Full name" />
-      </Field>
-      <Field label="Vice Captain">
-        <input className={inputCls} value={viceCaptain} onChange={(e) => setViceCaptain(e.target.value)} placeholder="Full name" />
-      </Field>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
+        <Field label="Captain">
+          <input className={inputCls} value={captain} onChange={(e) => setCaptain(e.target.value)} placeholder="Full name" />
+        </Field>
+        <Field label="Vice Captain">
+          <input className={inputCls} value={viceCaptain} onChange={(e) => setViceCaptain(e.target.value)} placeholder="Full name" />
+        </Field>
+      </div>
       <Field label="Coach">
         <input className={inputCls} value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Full name" />
       </Field>
       <Field label="Assistant Coaches">
         <input className={inputCls} value={assistants} onChange={(e) => setAssistants(e.target.value)} placeholder="Name 1, Name 2, …" />
       </Field>
-      {error && <p className="text-xs text-red-500 mb-3">{error}</p>}
+      {error && (
+        <p className="text-xs font-medium mb-3" style={{ color: DANGER }}>
+          {error}
+        </p>
+      )}
       <PrimaryButton onClick={submit} disabled={saving} className="w-full">
         {saving ? 'Saving…' : existing ? 'Save Changes' : 'Add Year'}
       </PrimaryButton>
@@ -589,7 +645,7 @@ function EntryFormModal({ historyId, section, existing = undefined, onClose, onS
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
 
-  const sectionLabel = section === 'achievement' ? 'Achievement' : 'Other';
+  const sectionLabel = section === 'achievement' ? 'Achievement' : 'Milestone / Note';
 
   async function submit() {
     setError('');
@@ -608,7 +664,7 @@ function EntryFormModal({ historyId, section, existing = undefined, onClose, onS
       });
       onClose();
     } catch (e) {
-      setError(e.message || 'Something went wrong.');
+      setError(getErrorMessage(e, `Could not save ${sectionLabel.toLowerCase()}.`));
     } finally {
       setSaving(false);
     }
@@ -622,19 +678,24 @@ function EntryFormModal({ historyId, section, existing = undefined, onClose, onS
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={`e.g. ${section === 'achievement' ? 'Gold Medal – National Championships' : 'New equipment donation'}`}
+          autoFocus
         />
       </Field>
-      <Field label="Description (optional)">
+      <Field label="Details (optional)">
         <textarea
           className={inputCls}
           rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Additional details…"
+          placeholder="Additional context or notes…"
           style={{ resize: 'vertical' }}
         />
       </Field>
-      {error && <p className="text-xs text-red-500 mb-3">{error}</p>}
+      {error && (
+        <p className="text-xs font-medium mb-3" style={{ color: DANGER }}>
+          {error}
+        </p>
+      )}
       <PrimaryButton onClick={submit} disabled={saving} className="w-full">
         {saving ? 'Saving…' : existing ? 'Save Changes' : `Add ${sectionLabel}`}
       </PrimaryButton>
@@ -642,54 +703,66 @@ function EntryFormModal({ historyId, section, existing = undefined, onClose, onS
   );
 }
 
-function HistoryEntryList({ entries, section, historyId, isStaff, onAdd, onEdit, onDelete }) {
-  const sectionEntries = entries.filter((e) => e.history_id === historyId && e.section === section);
-  const label = section === 'achievement' ? 'Achievements' : 'Other';
-  const accentColor = section === 'achievement' ? '#D4AF37' : ROYAL;
+function HistoryEntryList({ entries, section, isStaff, onAdd, onEdit, onRequestDelete }) {
+  const isAchievement = section === 'achievement';
+  const label = isAchievement ? 'Achievements' : 'Milestones & Other';
+  const accentColor = isAchievement ? GOLD : ROYAL;
 
   return (
-    <div className="mb-4">
+    <div className="mb-4 last:mb-0">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-wide" style={{ color: accentColor }}>
+        <p className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: accentColor }}>
+          {isAchievement ? <Trophy size={12} color={accentColor} /> : <FileText size={12} color={accentColor} />}
           {label}
+          <span className="text-[var(--ack-muted)] font-semibold tabular-nums">({entries.length})</span>
         </p>
         {isStaff && (
           <button
+            type="button"
             onClick={onAdd}
-            className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full"
+            className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full transition active:scale-95"
             style={{ background: `${accentColor}1A`, color: accentColor }}
           >
             <Plus size={11} /> Add
           </button>
         )}
       </div>
-      {sectionEntries.length === 0 ? (
-        <p className="text-xs text-[var(--ack-muted)] italic">No {label.toLowerCase()} recorded yet.</p>
+      {entries.length === 0 ? (
+        <p className="text-xs text-[var(--ack-muted)] italic py-1">No {label.toLowerCase()} recorded yet.</p>
       ) : (
-        <div className="flex flex-col gap-2">
-          {sectionEntries.map((entry) => (
-            <div
-              key={entry.id}
-              className="rounded-xl p-3 flex items-start justify-between gap-2"
-              style={{ background: `${accentColor}0D`, border: `1px solid ${accentColor}22` }}
-            >
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
-                  {entry.title}
-                </p>
-                {entry.description && <p className="text-xs text-[var(--ack-muted)] mt-0.5">{entry.description}</p>}
+        <div className="divide-y divide-[var(--ack-border)] rounded-xl border border-[var(--ack-border)] overflow-hidden">
+          {entries.map((entry) => (
+            <div key={entry.id} className="px-3.5 py-2.5 flex items-start justify-between gap-2" style={{ background: 'var(--ack-card)' }}>
+              <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                <span className="w-1.5 h-1.5 rounded-full mt-2 shrink-0" style={{ background: accentColor }} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold leading-snug" style={{ color: 'var(--ack-heading)' }}>
+                    {entry.title}
+                  </p>
+                  {entry.description && (
+                    <p className="text-xs text-[var(--ack-muted)] mt-0.5 leading-relaxed whitespace-pre-line">{entry.description}</p>
+                  )}
+                </div>
               </div>
               {isStaff && (
-                <div className="flex gap-1 shrink-0">
-                  <button onClick={() => onEdit(entry)} className="p-1.5 rounded-lg" style={{ background: `${ROYAL}14`, color: ROYAL }}>
-                    <Edit3 size={12} />
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onEdit(entry)}
+                    aria-label={`Edit ${entry.title}`}
+                    className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg transition active:scale-95"
+                    style={{ background: `${ROYAL}14`, color: ROYAL }}
+                  >
+                    <Edit3 size={13} />
                   </button>
                   <button
-                    onClick={() => onDelete(entry.id)}
-                    className="p-1.5 rounded-lg"
+                    type="button"
+                    onClick={() => onRequestDelete(entry)}
+                    aria-label={`Delete ${entry.title}`}
+                    className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg transition active:scale-95"
                     style={{ background: `${DANGER}14`, color: DANGER }}
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={13} />
                   </button>
                 </div>
               )}
@@ -712,48 +785,198 @@ export function ClubHistoryPage({
   onUpdateEntry,
   onDeleteEntry,
 }) {
+  const [search, setSearch] = React.useState('');
+  const [sectionFilter, setSectionFilter] = React.useState<HistoryFilter>('all');
   const [showYearForm, setShowYearForm] = React.useState(false);
   const [editingYear, setEditingYear] = React.useState(null);
-  const [addEntryFor, setAddEntryFor] = React.useState<{ historyId: string; section: string } | null>(null);
-  const [editingEntry, setEditingEntry] = React.useState<{
-    id: string;
-    history_id: string;
-    section: string;
-    title: string;
-    description?: string | null;
-  } | null>(null);
-  const [expandedYear, setExpandedYear] = React.useState<string | null>(null);
+  const [addEntryFor, setAddEntryFor] = React.useState<{ historyId: string; section: HistorySection } | null>(null);
+  const [editingEntry, setEditingEntry] = React.useState<HistoryEntry | null>(null);
+  const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>({});
+  const [hasInitializedExpand, setHasInitializedExpand] = React.useState(false);
   const [confirmDeleteYear, setConfirmDeleteYear] = React.useState<string | null>(null);
+  const [confirmDeleteEntry, setConfirmDeleteEntry] = React.useState<HistoryEntry | null>(null);
+  const [actionError, setActionError] = React.useState('');
 
-  const sorted = [...clubHistory].sort((a, b) => b.year - a.year);
+  const sorted = React.useMemo(() => [...clubHistory].sort((a, b) => b.year - a.year), [clubHistory]);
+  const existingYears = React.useMemo(() => clubHistory.map((y) => Number(y.year)), [clubHistory]);
+  const latestYearId = sorted[0]?.id ?? null;
 
-  // Auto-expand the first (latest) year
+  const entriesByYear = React.useMemo(() => {
+    const map = new Map<string, HistoryEntry[]>();
+    clubHistoryEntries.forEach((e) => {
+      if (!e?.history_id) return;
+      const list = map.get(e.history_id);
+      if (list) list.push(e);
+      else map.set(e.history_id, [e]);
+    });
+    return map;
+  }, [clubHistoryEntries]);
+
+  const totals = React.useMemo(() => {
+    let achievements = 0;
+    let notes = 0;
+    clubHistoryEntries.forEach((e) => {
+      if (e.section === 'achievement') achievements++;
+      else notes++;
+    });
+    return { years: sorted.length, achievements, notes };
+  }, [sorted.length, clubHistoryEntries]);
+
+  // Auto-expand the latest year once on initial load.
   React.useEffect(() => {
-    if (expandedYear === null && sorted.length > 0) {
-      setExpandedYear(sorted[0].id);
+    if (!hasInitializedExpand && sorted.length > 0) {
+      setExpandedIds({ [sorted[0].id]: true });
+      setHasInitializedExpand(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expandedYear, sorted[0]?.id]);
+  }, [hasInitializedExpand, sorted]);
+
+  const query = search.trim().toLowerCase();
+
+  const filteredYears = React.useMemo(() => {
+    return sorted
+      .map((yr) => {
+        const allEntries = entriesByYear.get(yr.id) || [];
+        const sectionMatched = sectionFilter === 'all' ? allEntries : allEntries.filter((e) => e.section === sectionFilter);
+        if (!query) {
+          const visible = sectionFilter === 'all' || sectionMatched.length > 0;
+          return visible ? { yr, entries: sectionMatched, allCount: allEntries.length } : null;
+        }
+        const leaderText = [String(yr.year), yr.captain, yr.vice_captain, yr.coach, yr.assistant_coaches]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        const leaderMatches = leaderText.includes(query);
+        const matchingEntries = sectionMatched.filter(
+          (e) => e.title?.toLowerCase().includes(query) || e.description?.toLowerCase().includes(query)
+        );
+        if (!leaderMatches && matchingEntries.length === 0) return null;
+        return {
+          yr,
+          entries: matchingEntries.length > 0 ? matchingEntries : sectionMatched,
+          allCount: allEntries.length,
+        };
+      })
+      .filter((item): item is { yr: (typeof sorted)[number]; entries: HistoryEntry[]; allCount: number } => item !== null);
+  }, [sorted, entriesByYear, sectionFilter, query]);
+
+  const forceExpand = Boolean(query) || sectionFilter !== 'all';
+  const allExpanded = filteredYears.length > 0 && filteredYears.every((item) => expandedIds[item.yr.id]);
+
+  function toggleYear(id: string) {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function toggleAll() {
+    if (allExpanded) {
+      setExpandedIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      filteredYears.forEach((item) => {
+        next[item.yr.id] = true;
+      });
+      setExpandedIds(next);
+    }
+  }
 
   return (
-    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-6">
-      <div className="flex items-center justify-between mb-5">
-        <h1 className="text-xl font-extrabold" style={{ color: 'var(--ack-heading)', fontFamily: 'Poppins, sans-serif' }}>
-          Club History
-        </h1>
-        {isStaff && (
-          <button
-            onClick={() => {
-              setEditingYear(null);
-              setShowYearForm(true);
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white"
-            style={{ background: ROYAL }}
+    <div className="p-4 sm:p-6 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto pb-24 sm:pb-8 space-y-4">
+      {/* Top action & filter bar (title lives in GlassHeader) */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="relative flex-1 min-w-0">
+          <Search size={14} color="var(--ack-muted)" className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search year, captain, coach, achievement…"
+            aria-label="Search club history"
+            className="w-full pl-9 pr-8 py-2 rounded-xl text-xs sm:text-sm border border-[var(--ack-border)] bg-[var(--ack-card)] focus:outline-none focus:ring-2 focus:ring-[var(--ack-royal,#245477)]/30"
+            style={{ color: 'var(--ack-heading)' }}
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-[var(--ack-muted)] hover:bg-[var(--ack-surface-2)]"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+          <div
+            className="inline-flex items-center gap-0.5 p-1 rounded-xl"
+            style={{ background: 'var(--ack-surface-2)' }}
+            role="tablist"
+            aria-label="Filter history entries"
           >
-            <Plus size={13} /> Add Year
-          </button>
-        )}
+            {HISTORY_FILTERS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={sectionFilter === opt.id}
+                onClick={() => setSectionFilter(opt.id)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition active:scale-95"
+                style={sectionFilter === opt.id ? { background: ROYAL, color: '#fff' } : { color: 'var(--ack-muted)' }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingYear(null);
+                setShowYearForm(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white whitespace-nowrap shrink-0 transition active:scale-95"
+              style={{ background: ROYAL }}
+            >
+              <Plus size={14} /> Add Year
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Compact Summary Strip */}
+      {sorted.length > 0 && (
+        <div className="grid grid-cols-3 gap-3">
+          <StatCard icon={Calendar} label="Years" value={totals.years} tint={ROYAL} />
+          <StatCard icon={Trophy} label="Achievements" value={totals.achievements} tint={GOLD} />
+          <StatCard icon={FileText} label="Other Notes" value={totals.notes} tint={ROYAL} />
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          className="rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2"
+          style={{ background: `${DANGER}14`, color: DANGER, border: `1px solid ${DANGER}33` }}
+        >
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError('')} aria-label="Dismiss error" className="p-0.5">
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Expand/Collapse all control */}
+      {filteredYears.length > 1 && !forceExpand && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={toggleAll}
+            className="text-[11px] font-bold px-2 py-1 rounded-lg transition hover:underline"
+            style={{ color: ROYAL }}
+          >
+            {allExpanded ? 'Collapse all' : 'Expand all'}
+          </button>
+        </div>
+      )}
 
       {sorted.length === 0 ? (
         <Card className="p-8 text-center">
@@ -762,99 +985,149 @@ export function ClubHistoryPage({
             No history recorded yet
           </p>
           <p className="text-xs text-[var(--ack-muted)] mt-1">
-            {isStaff ? 'Tap "Add Year" to start building the club\'s history.' : "The coaching staff haven't added any history yet."}
+            {isStaff ? 'Tap "Add Year" to start building the club archive.' : "The coaching staff haven't added any history yet."}
           </p>
+        </Card>
+      ) : filteredYears.length === 0 ? (
+        <Card className="p-8 text-center">
+          <Search size={28} color="var(--ack-muted)" className="mx-auto mb-2.5" />
+          <p className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+            No matching history records
+          </p>
+          <p className="text-xs text-[var(--ack-muted)] mt-1">Try a different keyword or switch the filter back to All.</p>
+          {(search || sectionFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setSectionFilter('all');
+              }}
+              className="mt-3 text-xs font-bold px-3 py-1.5 rounded-full"
+              style={{ background: `${ROYAL}14`, color: ROYAL }}
+            >
+              Clear filters
+            </button>
+          )}
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {sorted.map((yr) => {
-            const isOpen = expandedYear === yr.id;
+          {filteredYears.map(({ yr, entries, allCount }) => {
+            const isOpen = forceExpand || Boolean(expandedIds[yr.id]);
+            const isLatest = yr.id === latestYearId;
+            const summaryLeaders = [yr.captain && `Capt. ${yr.captain}`, yr.coach && `Coach ${yr.coach}`].filter(Boolean).join(' · ');
+            const achEntries = entries.filter((e) => e.section === 'achievement');
+            const otherEntries = entries.filter((e) => e.section === 'other');
+
             return (
               <Card key={yr.id} className="overflow-hidden">
-                {/* Year header */}
-                <button
-                  className="w-full flex items-center justify-between px-4 py-3.5"
-                  onClick={() => setExpandedYear(isOpen ? null : yr.id)}
-                >
-                  <span className="font-extrabold text-lg" style={{ color: ROYAL, fontFamily: 'Poppins, sans-serif' }}>
-                    {yr.year}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {isStaff && (
-                      <>
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingYear(yr);
-                            setShowYearForm(true);
-                          }}
-                          className="p-1.5 rounded-lg"
-                          style={{ background: `${ROYAL}14`, color: ROYAL }}
-                          role="button"
-                        >
-                          <Edit3 size={13} />
-                        </span>
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmDeleteYear(yr.id);
-                          }}
-                          className="p-1.5 rounded-lg"
-                          style={{ background: `${DANGER}14`, color: DANGER }}
-                          role="button"
-                        >
-                          <Trash2 size={13} />
-                        </span>
-                      </>
-                    )}
+                {/* Accessible header row (no nested interactive elements) */}
+                <div className="flex items-center justify-between gap-2 px-4 py-3">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleYear(yr.id)}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-left py-0.5"
+                  >
                     <ChevronRight
                       size={16}
                       color="var(--ack-muted)"
+                      className="shrink-0"
                       style={{ transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }}
                     />
-                  </div>
-                </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-lg leading-none" style={{ color: ROYAL, fontFamily: 'Poppins, sans-serif' }}>
+                          {yr.year}
+                        </span>
+                        {isLatest && (
+                          <span
+                            className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
+                            style={{ background: `${GOLD}24`, color: 'var(--ack-heading)' }}
+                          >
+                            Latest
+                          </span>
+                        )}
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums"
+                          style={{ background: 'var(--ack-surface-2)', color: 'var(--ack-muted)' }}
+                        >
+                          {allCount} {allCount === 1 ? 'entry' : 'entries'}
+                        </span>
+                      </div>
+                      {summaryLeaders && <p className="text-xs text-[var(--ack-muted)] truncate mt-1">{summaryLeaders}</p>}
+                    </div>
+                  </button>
+
+                  {isStaff && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingYear(yr);
+                          setShowYearForm(true);
+                        }}
+                        aria-label={`Edit ${yr.year} leadership`}
+                        className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg transition active:scale-95"
+                        style={{ background: `${ROYAL}14`, color: ROYAL }}
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteYear(yr.id)}
+                        aria-label={`Delete ${yr.year} history`}
+                        className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg transition active:scale-95"
+                        style={{ background: `${DANGER}14`, color: DANGER }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 {isOpen && (
-                  <div className="px-4 pb-4 border-t border-[var(--ack-border)]">
-                    {/* Leadership */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 py-3 mb-3">
+                  <div className="px-4 pb-4 pt-3 border-t border-[var(--ack-border)]">
+                    {/* Leadership grid */}
+                    <div
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 rounded-xl mb-4"
+                      style={{ background: 'var(--ack-surface-2)' }}
+                    >
                       {[
                         { label: 'Captain', value: yr.captain },
                         { label: 'Vice Captain', value: yr.vice_captain },
                         { label: 'Coach', value: yr.coach },
                         { label: 'Assistant Coaches', value: yr.assistant_coaches },
                       ].map(({ label, value }) => (
-                        <div key={label} className="flex flex-col">
-                          <span className="text-[10px] font-bold uppercase tracking-wide text-[var(--ack-muted)]">{label}</span>
-                          <span className="text-sm font-semibold" style={{ color: 'var(--ack-heading)' }}>
+                        <div key={label} className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ack-muted)]">{label}</p>
+                          <p className="text-sm font-semibold mt-0.5 truncate" style={{ color: 'var(--ack-heading)' }}>
                             {value || <span className="text-[var(--ack-muted)] font-normal italic">—</span>}
-                          </span>
+                          </p>
                         </div>
                       ))}
                     </div>
 
-                    {/* Achievements section */}
-                    <HistoryEntryList
-                      entries={clubHistoryEntries}
-                      section="achievement"
-                      historyId={yr.id}
-                      isStaff={isStaff}
-                      onAdd={() => setAddEntryFor({ historyId: yr.id, section: 'achievement' })}
-                      onEdit={(e) => setEditingEntry(e)}
-                      onDelete={onDeleteEntry}
-                    />
+                    {sectionFilter !== 'other' && (
+                      <HistoryEntryList
+                        entries={achEntries}
+                        section="achievement"
+                        isStaff={isStaff}
+                        onAdd={() => setAddEntryFor({ historyId: yr.id, section: 'achievement' })}
+                        onEdit={(e) => setEditingEntry(e)}
+                        onRequestDelete={(e) => setConfirmDeleteEntry(e)}
+                      />
+                    )}
 
-                    {/* Other section */}
-                    <HistoryEntryList
-                      entries={clubHistoryEntries}
-                      section="other"
-                      historyId={yr.id}
-                      isStaff={isStaff}
-                      onAdd={() => setAddEntryFor({ historyId: yr.id, section: 'other' })}
-                      onEdit={(e) => setEditingEntry(e)}
-                      onDelete={onDeleteEntry}
-                    />
+                    {sectionFilter !== 'achievement' && (
+                      <HistoryEntryList
+                        entries={otherEntries}
+                        section="other"
+                        isStaff={isStaff}
+                        onAdd={() => setAddEntryFor({ historyId: yr.id, section: 'other' })}
+                        onEdit={(e) => setEditingEntry(e)}
+                        onRequestDelete={(e) => setConfirmDeleteEntry(e)}
+                      />
+                    )}
                   </div>
                 )}
               </Card>
@@ -867,6 +1140,7 @@ export function ClubHistoryPage({
       {showYearForm && (
         <YearFormModal
           existing={editingYear}
+          existingYears={existingYears}
           onClose={() => {
             setShowYearForm(false);
             setEditingYear(null);
@@ -881,12 +1155,38 @@ export function ClubHistoryPage({
           title="Delete this year's history?"
           message={`This permanently removes the ${
             clubHistory.find((y) => y.id === confirmDeleteYear)?.year ?? ''
-          } history record and all its achievements. This cannot be undone.`}
+          } history record and all its entries. This cannot be undone.`}
           confirmLabel="Delete"
           onCancel={() => setConfirmDeleteYear(null)}
           onConfirm={async () => {
-            await onDeleteYear(confirmDeleteYear);
-            setConfirmDeleteYear(null);
+            setActionError('');
+            try {
+              await onDeleteYear(confirmDeleteYear);
+            } catch (e) {
+              setActionError(getErrorMessage(e, 'Could not delete year record.'));
+            } finally {
+              setConfirmDeleteYear(null);
+            }
+          }}
+        />
+      )}
+
+      {/* Entry delete confirm */}
+      {confirmDeleteEntry && (
+        <ConfirmDialog
+          title="Delete this entry?"
+          message={`This permanently removes "${confirmDeleteEntry.title}". This cannot be undone.`}
+          confirmLabel="Delete"
+          onCancel={() => setConfirmDeleteEntry(null)}
+          onConfirm={async () => {
+            setActionError('');
+            try {
+              await onDeleteEntry(confirmDeleteEntry.id);
+            } catch (e) {
+              setActionError(getErrorMessage(e, 'Could not delete entry.'));
+            } finally {
+              setConfirmDeleteEntry(null);
+            }
           }}
         />
       )}
