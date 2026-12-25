@@ -17,6 +17,7 @@ import {
 import { Avatar, Card, ConfirmDialog, inputCls, Modal } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { ViewActiveLinkingCodesModal } from './linkingCodes';
+import { UserManagementPanel } from './userManagement';
 import { fieldLabelFor } from '../lib/changeRequests';
 import { getErrorMessage } from '../lib/errors';
 import { displayName } from '../lib/identity';
@@ -31,6 +32,7 @@ import {
   ParentStudentLink,
   Profile,
   Student,
+  UserPermissions,
 } from '../types';
 
 interface UserFilters {
@@ -68,6 +70,26 @@ interface AdminPanelProps {
   approveChangeRequest: (requestId: string, reviewerNotes?: string) => Promise<{ success?: boolean; message?: string }>;
   rejectChangeRequest: (requestId: string, reviewerNotes?: string) => Promise<{ success?: boolean; message?: string }>;
   onOpenStaffManager?: () => void;
+  userPermissions?: UserPermissions[];
+  onCreateStaffAccount?: (data: {
+    email: string;
+    password: string;
+    name: string;
+    role: 'captain' | 'coach' | 'vice_captain' | 'senior_player';
+    permissions?: Record<
+      'can_mark_attendance' | 'can_manage_students' | 'can_add_achievements' | 'can_register_tournaments' | 'can_promote_belts',
+      boolean
+    >;
+  }) => Promise<void>;
+  onResetStaffPassword?: (userId: string) => Promise<string>;
+  onDeleteStaffUser?: (userId: string) => Promise<void>;
+  onUpdateUserPermissions?: (
+    userId: string,
+    permissions: Record<
+      'can_mark_attendance' | 'can_manage_students' | 'can_add_achievements' | 'can_register_tournaments' | 'can_promote_belts',
+      boolean
+    >
+  ) => Promise<void>;
 }
 
 type AdminTab = 'people' | 'requests' | 'activity';
@@ -202,10 +224,16 @@ export function AdminPanelView(props: AdminPanelProps) {
     approveChangeRequest,
     rejectChangeRequest,
     onOpenStaffManager,
+    userPermissions = [],
+    onCreateStaffAccount,
+    onResetStaffPassword,
+    onDeleteStaffUser,
+    onUpdateUserPermissions,
   } = props;
 
   const { showToast, ToastComponent } = useToast();
   const [tab, setTab] = React.useState<AdminTab>('people');
+  const [showStaffModal, setShowStaffModal] = React.useState(false);
   const [allUsers, setAllUsers] = React.useState<AdminUserRow[]>([]);
   const [requests, setRequests] = React.useState<ParentChangeRequest[]>([]);
   const [pendingCount, setPendingCount] = React.useState(0);
@@ -471,14 +499,20 @@ export function AdminPanelView(props: AdminPanelProps) {
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <p className="text-xs text-[var(--ack-muted)]">Accounts, parent links, update requests &amp; audit log</p>
         <div className="flex items-center gap-2 shrink-0">
-          {onOpenStaffManager && (
+          {(onCreateStaffAccount || onOpenStaffManager) && (
             <button
               type="button"
-              onClick={onOpenStaffManager}
+              onClick={() => {
+                if (onCreateStaffAccount && onResetStaffPassword && onDeleteStaffUser && onUpdateUserPermissions) {
+                  setShowStaffModal(true);
+                } else {
+                  onOpenStaffManager?.();
+                }
+              }}
               className="px-2.5 py-1 rounded-full text-[11px] font-bold border border-[var(--ack-border)] bg-[var(--ack-card)] hover:border-[#245477]/40 transition"
               style={{ color: ROYAL }}
             >
-              Staff &amp; Permissions ↗
+              Staff &amp; Permissions
             </button>
           )}
           <span
@@ -722,6 +756,25 @@ export function AdminPanelView(props: AdminPanelProps) {
         <Modal title="Manage Account" onClose={() => setMobileModalOpen(false)} wide>
           {inspectorNode}
         </Modal>
+      )}
+
+      {/* Staff & Permissions Modal */}
+      {showStaffModal && onCreateStaffAccount && onResetStaffPassword && onDeleteStaffUser && onUpdateUserPermissions && (
+        <UserManagementPanel
+          profiles={profiles}
+          userPermissions={userPermissions}
+          onCreate={async (payload) => {
+            await onCreateStaffAccount(payload);
+            await loadUsers();
+          }}
+          onResetPassword={onResetStaffPassword}
+          onDeleteUser={async (id) => {
+            await onDeleteStaffUser(id);
+            await loadUsers();
+          }}
+          onUpdatePermissions={onUpdateUserPermissions}
+          onClose={() => setShowStaffModal(false)}
+        />
       )}
 
       {/* TAB 2: REQUESTS */}

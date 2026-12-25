@@ -244,7 +244,18 @@ export function App({ supabaseClient }) {
         getAllChangeRequests={data.getAllChangeRequests}
         approveChangeRequest={data.approveChangeRequest}
         rejectChangeRequest={data.rejectChangeRequest}
-        onOpenStaffManager={() => goToTab('profile')}
+        userPermissions={data.userPermissions}
+        onCreateStaffAccount={(payload) =>
+          data.createStaffAccount({
+            email: payload.email,
+            name: payload.name,
+            role: payload.role,
+            permissions: payload.permissions ?? null,
+          })
+        }
+        onResetStaffPassword={(userId) => data.resetParentPassword(userId, undefined)}
+        onDeleteStaffUser={data.deleteUser}
+        onUpdateUserPermissions={data.updateUserPermissions}
       />
     );
     headerTitle = 'Captain Panel';

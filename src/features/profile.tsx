@@ -286,13 +286,13 @@ export function ProfileView({
           <KeyRound size={16} color="var(--ack-heading)" />
           Account Security
         </button>
-        {canManageUsers && (
+        {canManageUsers && !canOpenAdminPanel && (
           <button
             onClick={() => setShowUserManagement(true)}
             className="w-full flex items-center gap-2 px-4 py-3.5 text-sm text-[var(--ack-text)]"
           >
             <Shield size={16} color="var(--ack-heading)" />
-            User Management
+            Staff &amp; Permissions
           </button>
         )}
         {canOpenAdminPanel && (
