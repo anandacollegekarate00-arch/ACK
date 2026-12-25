@@ -4,6 +4,7 @@ import { TrendCompositionChart } from '../components/charts';
 import { Card, StatCard } from '../components/ui';
 import { NAVY, ROYAL, GOLD, SUCCESS, DANGER, WARNING } from '../lib/theme';
 import { todayISO } from '../lib/dates';
+import { AnnouncementsCard } from './announcements';
 import { clubTrendSeries, clubTrendInsights, sessionsForToday, dayBreakdown } from '../lib/attendance';
 
 export function AttendanceTrend({ attendance, sessions, students, goToAnalytics }) {
@@ -149,6 +150,10 @@ export function Dashboard({
   attendance,
   achievements,
   sessions,
+  announcements = [],
+  onAddAnnouncement = undefined,
+  onUpdateAnnouncement = undefined,
+  onDeleteAnnouncement = undefined,
   canManageStudents = true,
   canRegisterTournaments = true,
   canManageSessions = true,
@@ -197,6 +202,16 @@ export function Dashboard({
         <StatCard icon={Check} label="Present Today" value={presentToday} tint={SUCCESS} />
         <StatCard icon={TrendingUp} label="Avg. Attendance (late = half)" value={`${avgAttendance}%`} tint={ROYAL} />
         <StatCard icon={Trophy} label="Achievements" value={achievements.length} tint={GOLD} />
+      </div>
+
+      <div className="mb-4">
+        <AnnouncementsCard
+          announcements={announcements}
+          canManage={canManageSessions}
+          onAdd={onAddAnnouncement}
+          onUpdate={onUpdateAnnouncement}
+          onDelete={onDeleteAnnouncement}
+        />
       </div>
 
       <AttendanceTrend attendance={attendance} sessions={sessions} students={activeStudents} goToAnalytics={() => goToTab('analytics')} />

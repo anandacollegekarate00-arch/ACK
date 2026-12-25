@@ -233,6 +233,8 @@ export function App({ supabaseClient }) {
           tournamentEvents={data.tournamentEvents}
           eventRegistrations={data.eventRegistrations}
           sessions={data.sessions}
+          announcements={data.announcements}
+          beltPromotions={data.beltPromotions}
           supabaseClient={supabaseClient}
           onSignOut={signOut}
           onRedeemLinkingCode={data.redeemLinkingCode}
@@ -336,6 +338,7 @@ export function App({ supabaseClient }) {
         eventRegistrations={data.eventRegistrations}
         profiles={data.profiles}
         parentLinks={data.parentLinks}
+        beltPromotions={data.beltPromotions}
         readOnly={studentsReadOnly}
         canPromoteBelts={canPromoteBelts}
         onUpdate={studentsReadOnly ? undefined : data.updateStudent}
@@ -345,6 +348,8 @@ export function App({ supabaseClient }) {
         onAddAchievement={achievementsReadOnly ? undefined : data.addAchievement}
         onUpdateAchievement={achievementsReadOnly ? undefined : data.updateAchievement}
         onDeleteAchievement={achievementsReadOnly ? undefined : data.deleteAchievement}
+        onAddBeltPromotion={!studentsReadOnly && canPromoteBelts ? data.addBeltPromotion : undefined}
+        onDeleteBeltPromotion={!studentsReadOnly && canPromoteBelts ? data.deleteBeltPromotion : undefined}
         onGenerateLinkingCode={staffUser ? data.generateLinkingCode : undefined}
         onManualLinkParentStudent={staffUser ? data.manualLinkParentStudent : undefined}
         onRevokeLinkingCode={staffUser ? data.revokeLinkingCode : undefined}
@@ -426,6 +431,10 @@ export function App({ supabaseClient }) {
         attendance={data.attendance}
         achievements={data.achievements}
         sessions={data.sessions}
+        announcements={data.announcements}
+        onAddAnnouncement={staffUser ? data.addAnnouncement : undefined}
+        onUpdateAnnouncement={staffUser ? data.updateAnnouncement : undefined}
+        onDeleteAnnouncement={staffUser ? data.deleteAnnouncement : undefined}
         canManageStudents={!studentsReadOnly}
         canRegisterTournaments={!tournamentsReadOnly}
         canManageSessions={staffUser}
@@ -537,6 +546,8 @@ export function App({ supabaseClient }) {
             event_registrations: data.eventRegistrations,
             club_history: data.clubHistory,
             club_history_entries: data.clubHistoryEntries,
+            announcements: data.announcements,
+            belt_promotions: data.beltPromotions,
           };
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);

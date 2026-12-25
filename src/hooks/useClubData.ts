@@ -15,6 +15,8 @@ export function useClubData(supabaseClient, enabled, userId) {
   const [userPermissions, setUserPermissions] = React.useState([]);
   const [clubHistory, setClubHistory] = React.useState([]);
   const [clubHistoryEntries, setClubHistoryEntries] = React.useState([]);
+  const [announcements, setAnnouncements] = React.useState([]);
+  const [beltPromotions, setBeltPromotions] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const mountedRef = React.useRef(true);
 
@@ -41,6 +43,8 @@ export function useClubData(supabaseClient, enabled, userId) {
         user_permissions: setUserPermissions,
         club_history: setClubHistory,
         club_history_entries: setClubHistoryEntries,
+        announcements: setAnnouncements,
+        belt_promotions: setBeltPromotions,
       };
       if (table === 'club_settings') {
         const req = supabaseClient.from('club_settings').select('*').eq('id', 1);
@@ -55,6 +59,10 @@ export function useClubData(supabaseClient, enabled, userId) {
       const { data, error } = await (signal && base.abortSignal ? base.abortSignal(signal) : base);
       if (!mountedRef.current || signal?.aborted) return;
       if (error) {
+        // Optional migration tables fail gracefully before 0027 is applied.
+        if (error.code === '42P01' && (table === 'announcements' || table === 'belt_promotions')) {
+          return;
+        }
         console.error(`Failed to load ${table}:`, error);
         return;
       }
@@ -80,6 +88,8 @@ export function useClubData(supabaseClient, enabled, userId) {
         refetch('user_permissions', signal),
         refetch('club_history', signal),
         refetch('club_history_entries', signal),
+        refetch('announcements', signal),
+        refetch('belt_promotions', signal),
       ]);
     },
     [refetch]
@@ -105,6 +115,8 @@ export function useClubData(supabaseClient, enabled, userId) {
         user_permissions: setUserPermissions,
         club_history: setClubHistory,
         club_history_entries: setClubHistoryEntries,
+        announcements: setAnnouncements,
+        belt_promotions: setBeltPromotions,
       };
       const { eventType, new: row, old: oldRow } = payload;
       if (table === 'club_settings' && row && eventType === 'UPDATE') {
@@ -163,6 +175,8 @@ export function useClubData(supabaseClient, enabled, userId) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'club_history_entries' }, handleEvent('club_history_entries'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments' }, handleEvent('tournaments'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_series' }, handleEvent('tournament_series'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, handleEvent('announcements'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'belt_promotions' }, handleEvent('belt_promotions'))
       .subscribe();
     return () => {
       cancelled = true;
@@ -201,6 +215,7 @@ export function useClubData(supabaseClient, enabled, userId) {
   const updateStudent = React.useCallback(
     async (student) => {
       const { id, ...rest } = student;
+      const previous = students.find((s) => s.id === id);
       const { data, error } = await supabaseClient.from('students').update(rest).eq('id', id).select();
       if (error) {
         if (error.code === '42501') {
@@ -211,10 +226,21 @@ export function useClubData(supabaseClient, enabled, userId) {
       if (!data || data.length === 0) {
         throw new Error('Could not update student. You may not have database permission.');
       }
+      // Best-effort belt promotion log when belt rank changes.
+      if (rest.belt && previous?.belt && rest.belt !== previous.belt) {
+        const { error: promoErr } = await supabaseClient.from('belt_promotions').insert({
+          student_id: id,
+          from_belt: previous.belt,
+          to_belt: rest.belt,
+          promoted_at: new Date().toISOString().slice(0, 10),
+          created_by: userId || null,
+        });
+        if (!promoErr) await refetch('belt_promotions');
+      }
       await refetch('students');
       return data[0];
     },
-    [refetch, supabaseClient]
+    [refetch, students, supabaseClient, userId]
   );
   // Mark a student as a former member: attendance marking stops (the UI hides
   // them from active roster) but their attendance/achievement history stays
@@ -973,6 +999,110 @@ export function useClubData(supabaseClient, enabled, userId) {
     [supabaseClient]
   );
 
+  // ── Announcements ──────────────────────────────────────────────────────────
+
+  const addAnnouncement = React.useCallback(
+    async (payload) => {
+      const { data, error } = await supabaseClient
+        .from('announcements')
+        .insert({ ...payload, created_by: userId || null })
+        .select()
+        .single();
+      if (error) {
+        if (error.code === '42P01') {
+          throw new Error('Announcements table is missing. Apply migration 0027 in Supabase SQL Editor.');
+        }
+        if (error.code === '42501') {
+          throw new Error('Permission denied posting announcement. Only coaching staff can manage announcements.');
+        }
+        throw error;
+      }
+      await refetch('announcements');
+      return data;
+    },
+    [refetch, supabaseClient, userId]
+  );
+
+  const updateAnnouncement = React.useCallback(
+    async (payload) => {
+      const { id, ...rest } = payload;
+      const { data, error } = await supabaseClient
+        .from('announcements')
+        .update({ ...rest, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied updating announcement. Only coaching staff can manage announcements.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not update announcement. It may have been deleted or you lack permission.');
+      }
+      await refetch('announcements');
+    },
+    [refetch, supabaseClient]
+  );
+
+  const deleteAnnouncement = React.useCallback(
+    async (id) => {
+      const { data, error } = await supabaseClient.from('announcements').delete().eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied deleting announcement. Only coaching staff can manage announcements.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not delete announcement. It may have been deleted or you lack permission.');
+      }
+      await refetch('announcements');
+    },
+    [refetch, supabaseClient]
+  );
+
+  // ── Belt Promotions ────────────────────────────────────────────────────────
+
+  const addBeltPromotion = React.useCallback(
+    async (payload) => {
+      const { data, error } = await supabaseClient
+        .from('belt_promotions')
+        .insert({ ...payload, created_by: userId || null })
+        .select()
+        .single();
+      if (error) {
+        if (error.code === '42P01') {
+          throw new Error('Belt grading history table is missing. Apply migration 0027 in Supabase SQL Editor.');
+        }
+        if (error.code === '42501') {
+          throw new Error('Permission denied logging belt promotion. Only coaching staff can manage grading records.');
+        }
+        throw error;
+      }
+      await refetch('belt_promotions');
+      return data;
+    },
+    [refetch, supabaseClient, userId]
+  );
+
+  const deleteBeltPromotion = React.useCallback(
+    async (id) => {
+      const { data, error } = await supabaseClient.from('belt_promotions').delete().eq('id', id).select();
+      if (error) {
+        if (error.code === '42501') {
+          throw new Error('Permission denied deleting grading record. Only coaching staff can manage grading records.');
+        }
+        throw error;
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Could not delete grading record. It may have been deleted or you lack permission.');
+      }
+      await refetch('belt_promotions');
+    },
+    [refetch, supabaseClient]
+  );
+
   return {
     students,
     attendance,
@@ -1031,6 +1161,13 @@ export function useClubData(supabaseClient, enabled, userId) {
     addClubHistoryEntry,
     updateClubHistoryEntry,
     deleteClubHistoryEntry,
+    announcements,
+    addAnnouncement,
+    updateAnnouncement,
+    deleteAnnouncement,
+    beltPromotions,
+    addBeltPromotion,
+    deleteBeltPromotion,
     // Admin panel functions
     getAllUsers,
     promoteToAdmin,

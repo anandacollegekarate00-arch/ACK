@@ -27,6 +27,7 @@ import { isAdminRole, isStaffRole } from '../lib/permissions';
 import { StudentProfilePage } from './/students';
 import { UserManagementPanel } from './userManagement';
 import { ChangeRequestsPanel, ChildSelector, EmptyState, LinkChildModal } from './parentDashboard';
+import { AnnouncementsCard } from './announcements';
 
 export function EditProfileModal({ profile, onClose, onSave }) {
   const [name, setName] = React.useState(profile.name || '');
@@ -394,6 +395,8 @@ export function ParentView({
   tournamentEvents,
   eventRegistrations,
   sessions = [],
+  announcements = [],
+  beltPromotions = [],
   supabaseClient: _supabaseClient,
   onSignOut,
   onRedeemLinkingCode,
@@ -482,6 +485,11 @@ export function ParentView({
 
           {activeStudent ? (
             <>
+              {announcements.length > 0 && (
+                <div className="px-4 sm:px-6 pt-4 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
+                  <AnnouncementsCard announcements={announcements} />
+                </div>
+              )}
               {sessions.length > 0 && (
                 <div className="px-4 sm:px-6 pt-4 max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto">
                   <Card className="p-4">
@@ -532,6 +540,7 @@ export function ParentView({
                 tournamentSeries={tournamentSeries}
                 tournamentEvents={tournamentEvents}
                 eventRegistrations={eventRegistrations}
+                beltPromotions={beltPromotions}
                 readOnly
                 isLinkedParentChild
                 onEditDetails={onSubmitChildInfoChange && onGetMyChangeRequests ? () => setShowEditDetailsModal(true) : undefined}

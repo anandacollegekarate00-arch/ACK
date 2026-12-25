@@ -22,6 +22,7 @@ import {
   Shield,
 } from '../icons';
 import { MiniBarChart } from '../components/charts';
+import { BeltHistoryCard } from './beltHistory';
 import {
   Avatar,
   BeltBadge,
@@ -924,6 +925,7 @@ export function StudentProfilePage({
   eventRegistrations = [],
   profiles = [],
   parentLinks = [],
+  beltPromotions = [],
   readOnly = false,
   canPromoteBelts = !readOnly,
   isLinkedParentChild = false,
@@ -934,6 +936,8 @@ export function StudentProfilePage({
   onAddAchievement = undefined,
   onUpdateAchievement = undefined,
   onDeleteAchievement = undefined,
+  onAddBeltPromotion = undefined,
+  onDeleteBeltPromotion = undefined,
   onGenerateLinkingCode = undefined,
   onManualLinkParentStudent = undefined,
   onRevokeLinkingCode = undefined,
@@ -1406,6 +1410,17 @@ export function StudentProfilePage({
       <div className="mb-4">
         <AttendanceCalendar studentId={student.id} attendance={attendance} />
       </div>
+
+      {(!readOnly || isLinkedParentChild) && (
+        <BeltHistoryCard
+          studentId={student.id}
+          currentBelt={student.belt}
+          promotions={beltPromotions}
+          canManage={!readOnly && canPromoteBelts}
+          onAdd={onAddBeltPromotion}
+          onDelete={onDeleteBeltPromotion}
+        />
+      )}
 
       {(!readOnly || isLinkedParentChild) && (
         <Card className="overflow-hidden">
