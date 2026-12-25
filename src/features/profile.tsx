@@ -560,10 +560,26 @@ const HISTORY_FILTERS: { id: HistoryFilter; label: string }[] = [
   { id: 'other', label: 'Other' },
 ];
 
+function splitCaptains(value?: string | null): [string, string] {
+  if (!value) return ['', ''];
+  const parts = value
+    .split(/\s*(?:,|&|\n)\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return [parts[0] || '', parts.slice(1).join(', ') || ''];
+}
+
+function joinCaptains(captain1: string, captain2: string): string | null {
+  const parts = [captain1.trim(), captain2.trim()].filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
 function YearFormModal({ existing = undefined, existingYears = [], onClose, onSave }) {
   const currentYear = new Date().getFullYear();
+  const [initialC1, initialC2] = React.useMemo(() => splitCaptains(existing?.captain), [existing?.captain]);
   const [year, setYear] = React.useState(existing?.year ?? currentYear);
-  const [captain, setCaptain] = React.useState(existing?.captain ?? '');
+  const [captain1, setCaptain1] = React.useState(initialC1);
+  const [captain2, setCaptain2] = React.useState(initialC2);
   const [viceCaptain, setViceCaptain] = React.useState(existing?.vice_captain ?? '');
   const [coach, setCoach] = React.useState(existing?.coach ?? '');
   const [assistants, setAssistants] = React.useState(existing?.assistant_coaches ?? '');
@@ -587,7 +603,7 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
       await onSave({
         ...(existing ? { id: existing.id } : {}),
         year: numYear,
-        captain: captain.trim() || null,
+        captain: joinCaptains(captain1, captain2),
         vice_captain: viceCaptain.trim() || null,
         coach: coach.trim() || null,
         assistant_coaches: assistants.trim() || null,
@@ -614,16 +630,21 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
         />
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
-        <Field label="Captain">
-          <input className={inputCls} value={captain} onChange={(e) => setCaptain(e.target.value)} placeholder="Full name" />
+        <Field label="Captain 1">
+          <input className={inputCls} value={captain1} onChange={(e) => setCaptain1(e.target.value)} placeholder="Full name" />
         </Field>
+        <Field label="Captain 2">
+          <input className={inputCls} value={captain2} onChange={(e) => setCaptain2(e.target.value)} placeholder="Full name" />
+        </Field>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
         <Field label="Vice Captain">
           <input className={inputCls} value={viceCaptain} onChange={(e) => setViceCaptain(e.target.value)} placeholder="Full name" />
         </Field>
+        <Field label="Coach">
+          <input className={inputCls} value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Full name" />
+        </Field>
       </div>
-      <Field label="Coach">
-        <input className={inputCls} value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Full name" />
-      </Field>
       <Field label="Assistant Coaches">
         <input className={inputCls} value={assistants} onChange={(e) => setAssistants(e.target.value)} placeholder="Name 1, Name 2, …" />
       </Field>
@@ -1014,7 +1035,9 @@ export function ClubHistoryPage({
           {filteredYears.map(({ yr, entries, allCount }) => {
             const isOpen = forceExpand || Boolean(expandedIds[yr.id]);
             const isLatest = yr.id === latestYearId;
-            const summaryLeaders = [yr.captain && `Capt. ${yr.captain}`, yr.coach && `Coach ${yr.coach}`].filter(Boolean).join(' · ');
+            const [c1, c2] = splitCaptains(yr.captain);
+            const captainLabel = [c1, c2].filter(Boolean).join(' & ');
+            const summaryLeaders = [captainLabel && `Capt. ${captainLabel}`, yr.coach && `Coach ${yr.coach}`].filter(Boolean).join(' · ');
             const achEntries = entries.filter((e) => e.section === 'achievement');
             const otherEntries = entries.filter((e) => e.section === 'other');
 
@@ -1089,11 +1112,12 @@ export function ClubHistoryPage({
                   <div className="px-4 pb-4 pt-3 border-t border-[var(--ack-border)]">
                     {/* Leadership grid */}
                     <div
-                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 rounded-xl mb-4"
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-3.5 rounded-xl mb-4"
                       style={{ background: 'var(--ack-surface-2)' }}
                     >
                       {[
-                        { label: 'Captain', value: yr.captain },
+                        { label: 'Captain 1', value: c1 },
+                        { label: 'Captain 2', value: c2 },
                         { label: 'Vice Captain', value: yr.vice_captain },
                         { label: 'Coach', value: yr.coach },
                         { label: 'Assistant Coaches', value: yr.assistant_coaches },
