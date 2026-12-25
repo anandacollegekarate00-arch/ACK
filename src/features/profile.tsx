@@ -397,6 +397,8 @@ export function ParentView({
   sessions = [],
   announcements = [],
   beltPromotions = [],
+  darkMode = false,
+  onToggleDarkMode = undefined,
   supabaseClient: _supabaseClient,
   onSignOut,
   onRedeemLinkingCode,
@@ -421,19 +423,20 @@ export function ParentView({
   return (
     <div className="min-h-dvh bg-[var(--ack-bg)]">
       <header
-        className="sticky top-0 z-30 border-b border-[var(--ack-border)]"
+        className="sticky top-0 z-30 border-b border-[var(--ack-glass-border)] backdrop-blur-xl"
         style={{
-          background: 'var(--ack-card)',
-          boxShadow: '0 2px 10px rgba(11,31,58,0.06)',
+          background: 'var(--ack-glass-bg)',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+          WebkitBackdropFilter: 'blur(16px)',
         }}
       >
         <div className="max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto flex items-center justify-between gap-3 px-4 sm:px-6 py-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ROYAL}12` }}>
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${ROYAL}1A` }}>
               <img src="/logos/crest.png" alt="Ananda College crest" className="w-5 h-5 object-contain" draggable={false} />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: ROYAL }}>
+              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ack-primary)' }}>
                 Parent Portal
               </p>
               <p
@@ -450,9 +453,21 @@ export function ParentView({
                 type="button"
                 onClick={() => setShowLinkModal(true)}
                 className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95"
-                style={{ background: `${ROYAL}14`, color: ROYAL }}
+                style={{ background: `${ROYAL}1A`, color: 'var(--ack-primary)' }}
               >
                 <Plus size={13} /> Link Child
+              </button>
+            )}
+            {onToggleDarkMode && (
+              <button
+                type="button"
+                onClick={onToggleDarkMode}
+                className="w-8 h-8 rounded-xl flex items-center justify-center transition hover:bg-[var(--ack-surface-2)] shrink-0 active:scale-95"
+                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-pressed={darkMode}
+                title={darkMode ? 'Light mode' : 'Dark mode'}
+              >
+                <Moon size={16} color={darkMode ? '#FBBF24' : 'var(--ack-muted)'} />
               </button>
             )}
             <button

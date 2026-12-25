@@ -235,6 +235,8 @@ export function App({ supabaseClient }) {
           sessions={data.sessions}
           announcements={data.announcements}
           beltPromotions={data.beltPromotions}
+          darkMode={darkMode}
+          onToggleDarkMode={toggleDarkMode}
           supabaseClient={supabaseClient}
           onSignOut={signOut}
           onRedeemLinkingCode={data.redeemLinkingCode}
