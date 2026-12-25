@@ -8,13 +8,16 @@ interface DatePickerProps {
   value: string; // ISO date string YYYY-MM-DD
   onChange: (date: string) => void;
   label?: string;
+  maxDate?: string;
 }
 
-export function DatePicker({ value, onChange, label: _label }: DatePickerProps) {
+export function DatePicker({ value, onChange, label: _label, maxDate }: DatePickerProps) {
   const [showCalendar, setShowCalendar] = React.useState(false);
 
+  const safeValue = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : todayISO();
+
   const displayDate = React.useMemo(() => {
-    const [y, m, d] = value.split('-').map(Number);
+    const [y, m, d] = safeValue.split('-').map(Number);
     const utcDate = new Date(Date.UTC(y, m - 1, d));
     return utcDate.toLocaleDateString('en-GB', {
       timeZone: ACK_TZ,
@@ -23,7 +26,7 @@ export function DatePicker({ value, onChange, label: _label }: DatePickerProps) 
       month: 'short',
       year: 'numeric',
     });
-  }, [value]);
+  }, [safeValue]);
 
   return (
     <>
@@ -40,7 +43,8 @@ export function DatePicker({ value, onChange, label: _label }: DatePickerProps) 
 
       {showCalendar && (
         <CalendarModal
-          value={value}
+          value={safeValue}
+          maxDate={maxDate}
           onChange={(newDate) => {
             onChange(newDate);
             setShowCalendar(false);
@@ -56,9 +60,10 @@ interface CalendarModalProps {
   value: string;
   onChange: (date: string) => void;
   onClose: () => void;
+  maxDate?: string;
 }
 
-function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
+function CalendarModal({ value, onChange, onClose, maxDate }: CalendarModalProps) {
   // Parse the current value to get the month view
   const [viewYear, setViewYear] = React.useState(() => parseInt(value.split('-')[0]));
   const [viewMonth, setViewMonth] = React.useState(() => parseInt(value.split('-')[1]) - 1); // 0-indexed
@@ -210,26 +215,34 @@ function CalendarModal({ value, onChange, onClose }: CalendarModalProps) {
 
         {/* Calendar grid */}
         <div className="grid grid-cols-7 gap-1">
-          {calendarDays.map((day, idx) => (
-            <button
-              key={idx}
-              onClick={() => onChange(day.date)}
-              className="aspect-square rounded-lg flex items-center justify-center text-xs font-semibold transition-all active:scale-95"
-              style={{
-                background: day.isSelected
-                  ? ROYAL
-                  : day.isToday
-                    ? `${ROYAL}18`
-                    : day.isCurrentMonth
-                      ? 'var(--ack-surface-2)'
-                      : 'transparent',
-                color: day.isSelected ? '#fff' : day.isToday ? ROYAL : day.isCurrentMonth ? 'var(--ack-heading)' : 'var(--ack-muted)',
-                opacity: day.isCurrentMonth ? 1 : 0.4,
-              }}
-            >
-              {day.day}
-            </button>
-          ))}
+          {calendarDays.map((day, idx) => {
+            const isDisabled = Boolean(maxDate && day.date > maxDate);
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={isDisabled}
+                onClick={() => onChange(day.date)}
+                aria-label={day.isToday ? `${day.date} (Today)` : day.date}
+                aria-current={day.isToday ? 'date' : undefined}
+                className="aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-semibold transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+                style={{
+                  background: day.isSelected
+                    ? ROYAL
+                    : day.isToday
+                      ? `${ROYAL}18`
+                      : day.isCurrentMonth
+                        ? 'var(--ack-surface-2)'
+                        : 'transparent',
+                  color: day.isSelected ? '#fff' : day.isToday ? ROYAL : day.isCurrentMonth ? 'var(--ack-heading)' : 'var(--ack-muted)',
+                  opacity: isDisabled ? 0.3 : day.isCurrentMonth ? 1 : 0.45,
+                  border: day.isToday && !day.isSelected ? `1.5px solid ${ROYAL}` : '1.5px solid transparent',
+                }}
+              >
+                <span>{day.day}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </Modal>

@@ -326,9 +326,11 @@ function StatusBadge({ status }: { status: string }) {
 export function AttendanceView({ students, attendance, sessions, onMark, onRemoveMark, onMarkAllAbsent, currentUser, readOnly = false }) {
   const { showToast, ToastComponent } = useToast();
   const [date, setDate] = React.useState(() => {
-    // Restore last-viewed date from sessionStorage so navigating away and
-    // back doesn't silently reset to today.
-    return sessionStorage.getItem('ack-attendance-date') || todayISO();
+    // Restore last-viewed date from sessionStorage only if it's a valid ISO date not in the future.
+    const today = todayISO();
+    const saved = sessionStorage.getItem('ack-attendance-date');
+    if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved) && saved <= today) return saved;
+    return today;
   });
 
   // Keep sessionStorage in sync whenever the date changes
@@ -525,17 +527,8 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
         >
           <ChevronLeft size={16} color="var(--ack-heading)" />
         </button>
-        <div className="flex-1 flex items-center justify-center gap-2">
-          <DatePicker value={date} onChange={setDate} />
-          {!isToday && (
-            <button
-              onClick={() => setDate(todayISO())}
-              className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-              style={{ background: `${ROYAL}18`, color: ROYAL }}
-            >
-              Today
-            </button>
-          )}
+        <div className="flex-1 flex items-center justify-center">
+          <DatePicker value={date} onChange={setDate} maxDate={todayISO()} />
         </div>
         <button
           onClick={() => shiftDate(1)}
@@ -546,6 +539,17 @@ export function AttendanceView({ students, attendance, sessions, onMark, onRemov
           <ChevronRight size={16} color="var(--ack-heading)" />
         </button>
       </div>
+      {!isToday && (
+        <div className="flex justify-center -mt-1.5 mb-3">
+          <button
+            onClick={() => setDate(todayISO())}
+            className="text-[11px] font-bold px-3 py-1 rounded-full transition active:scale-95"
+            style={{ background: `${ROYAL}14`, color: ROYAL }}
+          >
+            Back to Today ({todayISO()})
+          </button>
+        </div>
+      )}
 
       {/* ── Session tabs ── */}
       {dateSessions.length > 0 && (
