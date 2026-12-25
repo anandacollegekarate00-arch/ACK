@@ -560,31 +560,55 @@ const HISTORY_FILTERS: { id: HistoryFilter; label: string }[] = [
   { id: 'other', label: 'Other' },
 ];
 
-function splitCaptains(value?: string | null): [string, string] {
-  if (!value) return ['', ''];
-  const parts = value
+function splitNames(value?: string | null): string[] {
+  if (!value) return [];
+  return value
     .split(/\s*(?:,|&|\n)\s*/)
     .map((p) => p.trim())
     .filter(Boolean);
+}
+
+function joinNames(names: string[]): string | null {
+  const parts = names.map((n) => n.trim()).filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+function splitCaptains(value?: string | null): [string, string] {
+  const parts = splitNames(value);
   return [parts[0] || '', parts.slice(1).join(', ') || ''];
 }
 
 function joinCaptains(captain1: string, captain2: string): string | null {
-  const parts = [captain1.trim(), captain2.trim()].filter(Boolean);
-  return parts.length > 0 ? parts.join(', ') : null;
+  return joinNames([captain1, captain2]);
 }
 
 function YearFormModal({ existing = undefined, existingYears = [], onClose, onSave }) {
   const currentYear = new Date().getFullYear();
   const [initialC1, initialC2] = React.useMemo(() => splitCaptains(existing?.captain), [existing?.captain]);
+  const initialVCs = React.useMemo(() => {
+    const parsed = splitNames(existing?.vice_captain);
+    return parsed.length > 0 ? parsed : [''];
+  }, [existing?.vice_captain]);
   const [year, setYear] = React.useState(existing?.year ?? currentYear);
   const [captain1, setCaptain1] = React.useState(initialC1);
   const [captain2, setCaptain2] = React.useState(initialC2);
-  const [viceCaptain, setViceCaptain] = React.useState(existing?.vice_captain ?? '');
+  const [viceCaptains, setViceCaptains] = React.useState<string[]>(initialVCs);
   const [coach, setCoach] = React.useState(existing?.coach ?? '');
   const [assistants, setAssistants] = React.useState(existing?.assistant_coaches ?? '');
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
+
+  function updateViceCaptain(index: number, value: string) {
+    setViceCaptains((prev) => prev.map((item, i) => (i === index ? value : item)));
+  }
+
+  function addViceCaptainField() {
+    setViceCaptains((prev) => [...prev, '']);
+  }
+
+  function removeViceCaptainField(index: number) {
+    setViceCaptains((prev) => (prev.length <= 1 ? [''] : prev.filter((_, i) => i !== index)));
+  }
 
   async function submit() {
     setError('');
@@ -604,7 +628,7 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
         ...(existing ? { id: existing.id } : {}),
         year: numYear,
         captain: joinCaptains(captain1, captain2),
-        vice_captain: viceCaptain.trim() || null,
+        vice_captain: joinNames(viceCaptains),
         coach: coach.trim() || null,
         assistant_coaches: assistants.trim() || null,
       });
@@ -637,14 +661,45 @@ function YearFormModal({ existing = undefined, existingYears = [], onClose, onSa
           <input className={inputCls} value={captain2} onChange={(e) => setCaptain2(e.target.value)} placeholder="Full name" />
         </Field>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
-        <Field label="Vice Captain">
-          <input className={inputCls} value={viceCaptain} onChange={(e) => setViceCaptain(e.target.value)} placeholder="Full name" />
-        </Field>
-        <Field label="Coach">
-          <input className={inputCls} value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Full name" />
-        </Field>
+      <div className="mb-3">
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="text-xs font-semibold text-[var(--ack-muted)]">Vice Captain(s)</label>
+          <button
+            type="button"
+            onClick={addViceCaptainField}
+            className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full transition active:scale-95"
+            style={{ background: `${ROYAL}14`, color: ROYAL }}
+          >
+            <Plus size={11} /> Add another
+          </button>
+        </div>
+        <div className="space-y-2">
+          {viceCaptains.map((vc, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <input
+                className={inputCls}
+                value={vc}
+                onChange={(e) => updateViceCaptain(idx, e.target.value)}
+                placeholder={viceCaptains.length > 1 ? `Vice Captain ${idx + 1}` : 'Full name'}
+              />
+              {viceCaptains.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => removeViceCaptainField(idx)}
+                  aria-label={`Remove vice captain ${idx + 1}`}
+                  className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg shrink-0 transition active:scale-95"
+                  style={{ background: `${DANGER}14`, color: DANGER }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
+      <Field label="Coach">
+        <input className={inputCls} value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Full name" />
+      </Field>
       <Field label="Assistant Coaches">
         <input className={inputCls} value={assistants} onChange={(e) => setAssistants(e.target.value)} placeholder="Name 1, Name 2, …" />
       </Field>
@@ -1118,13 +1173,13 @@ export function ClubHistoryPage({
                       {[
                         { label: 'Captain 1', value: c1 },
                         { label: 'Captain 2', value: c2 },
-                        { label: 'Vice Captain', value: yr.vice_captain },
+                        { label: splitNames(yr.vice_captain).length > 1 ? 'Vice Captains' : 'Vice Captain', value: yr.vice_captain },
                         { label: 'Coach', value: yr.coach },
                         { label: 'Assistant Coaches', value: yr.assistant_coaches },
                       ].map(({ label, value }) => (
                         <div key={label} className="min-w-0">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ack-muted)]">{label}</p>
-                          <p className="text-sm font-semibold mt-0.5 truncate" style={{ color: 'var(--ack-heading)' }}>
+                          <p className="text-sm font-semibold mt-0.5 break-words" style={{ color: 'var(--ack-heading)' }}>
                             {value || <span className="text-[var(--ack-muted)] font-normal italic">—</span>}
                           </p>
                         </div>
