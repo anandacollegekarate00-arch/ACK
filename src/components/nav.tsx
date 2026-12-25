@@ -23,8 +23,12 @@ export const GlassHeader = React.memo(function GlassHeader({
 }) {
   return (
     <header
-      className="sticky top-0 z-30 bg-[var(--ack-card)]/95 backdrop-blur-md border-b border-[var(--ack-glass-border)] px-4 sm:px-5 py-3 flex items-center gap-3 safe-top"
-      style={{ boxShadow: '0 1px 3px rgba(36,84,119,0.06)', WebkitBackdropFilter: 'blur(12px)' }}
+      className="sticky top-0 z-30 backdrop-blur-xl border-b border-[var(--ack-glass-border)] px-4 sm:px-5 py-3 flex items-center gap-3 safe-top"
+      style={{
+        background: 'var(--ack-glass-bg)',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+        WebkitBackdropFilter: 'blur(16px)',
+      }}
     >
       {onBack ? (
         <button
@@ -85,8 +89,8 @@ export const BottomNav = React.memo(function BottomNav({ tab, setTab }: { tab: s
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-3 left-3 right-3 sm:sticky sm:top-0 sm:h-screen sm:w-20 sm:left-0 sm:right-auto sm:bottom-auto z-40 bg-[var(--ack-card)]/95 backdrop-blur-md border border-[var(--ack-glass-border)] sm:border-r sm:border-t-0 sm:border-b-0 rounded-2xl sm:rounded-none flex sm:flex-col justify-around sm:justify-start sm:pt-8 sm:gap-5 shadow-[0_4px_16px_rgba(36,84,119,0.12)] sm:shadow-none safe-bottom"
-      style={{ WebkitBackdropFilter: 'blur(12px)' }}
+      className="fixed bottom-3 left-3 right-3 sm:sticky sm:top-0 sm:h-screen sm:w-20 sm:left-0 sm:right-auto sm:bottom-auto z-40 backdrop-blur-xl border border-[var(--ack-glass-border)] sm:border-r sm:border-t-0 sm:border-b-0 rounded-2xl sm:rounded-none flex sm:flex-col justify-around sm:justify-start sm:pt-8 sm:gap-5 shadow-[0_8px_28px_rgba(0,0,0,0.18)] sm:shadow-none safe-bottom"
+      style={{ background: 'var(--ack-glass-bg)', WebkitBackdropFilter: 'blur(16px)' }}
     >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;

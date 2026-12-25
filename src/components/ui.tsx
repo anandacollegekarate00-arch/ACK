@@ -43,10 +43,7 @@ export const LevelBadge = React.memo(function LevelBadge({ level }: { level: str
 
 export function Card({ children, className = '', style = undefined }) {
   return (
-    <div
-      className={`bg-[var(--ack-card)] border border-[var(--ack-glass-border)] rounded-2xl shadow-[0_4px_16px_rgba(36,84,119,0.08)] ${className}`}
-      style={style}
-    >
+    <div className={`bg-[var(--ack-card)] border border-[var(--ack-glass-border)] rounded-2xl ack-card ${className}`} style={style}>
       {children}
     </div>
   );
@@ -153,8 +150,8 @@ export function Modal({ title, onClose, children, wide = false, required = false
                 className="flex items-center gap-1 pl-1.5 pr-2.5 min-h-[40px] rounded-full active:scale-90 transition shrink-0"
                 aria-label={`Close ${title}`}
               >
-                <ArrowLeft size={17} color={ROYAL} />
-                <span className="text-sm font-semibold" style={{ color: ROYAL }}>
+                <ArrowLeft size={17} color="var(--ack-primary)" />
+                <span className="text-sm font-semibold" style={{ color: 'var(--ack-primary)' }}>
                   Back
                 </span>
               </button>
