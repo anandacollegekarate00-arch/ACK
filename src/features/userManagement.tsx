@@ -3,6 +3,7 @@ import { RefreshCw, Trash2, Shield } from '../icons';
 import { Avatar, PrimaryButton, Field, inputCls, Modal, ConfirmDialog } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { ROYAL, DANGER, WARNING } from '../lib/theme';
+import { getErrorMessage } from '../lib/errors';
 
 import { Profile, UserPermissions } from '../types';
 
@@ -88,7 +89,7 @@ export function UserManagementPanel({
         can_promote_belts: false,
       });
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not create account.');
+      setError(getErrorMessage(e, 'Could not create account.'));
     } finally {
       setBusy(false);
     }
@@ -247,7 +248,7 @@ export function UserManagementPanel({
               await onDeleteUser(confirmDeleteTarget.id);
               showToast('User deleted successfully');
             } catch (e: unknown) {
-              showToast('Error: ' + (e instanceof Error ? e.message : 'Could not delete user.'), 'error');
+              showToast('Error: ' + getErrorMessage(e, 'Could not delete user.'), 'error');
             } finally {
               setConfirmDeleteTarget(null);
             }
@@ -267,7 +268,7 @@ export function UserManagementPanel({
               const newPw = await onResetPassword(confirmResetTarget.id);
               showToast(`Password reset — new temporary password: ${newPw}`);
             } catch (e: unknown) {
-              showToast('Error: ' + (e instanceof Error ? e.message : 'Could not reset password.'), 'error');
+              showToast('Error: ' + getErrorMessage(e, 'Could not reset password.'), 'error');
             } finally {
               setConfirmResetTarget(null);
             }
@@ -325,7 +326,7 @@ function EditPermissionsModal({
       await onSave(user.id, perms);
       onClose();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not save permissions.');
+      setError(getErrorMessage(e, 'Could not save permissions.'));
     } finally {
       setSaving(false);
     }
